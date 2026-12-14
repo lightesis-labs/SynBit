@@ -1,0 +1,168 @@
+{
+ "model": "claude-sonnet-5-5",
+ "target": "synbit-doc",
+ "run": 1,
+ "repairs": 2,
+ "tasks": {
+  "mulhi": {
+   "attempts": [
+    {
+     "source": "def k(t: index, a: u32s, b: u32s) -> u32:\n    x = a[t]\n    y = b[t]\n    xl = x & 65535\n    xh = x >> 16\n    yl = y & 65535\n    yh = y >> 16\n    ll = xl * yl\n    lh = xl * yh\n    hl = xh * yl\n    hh = xh * yh\n    mid = (ll >> 16) + (lh & 65535) + (hl & 65535)\n    return hh + (lh >> 16) + (hl >> 16) + (mid >> 16)\n",
+     "ok": true
+    }
+   ],
+   "input": 1787,
+   "output": 269
+  },
+  "modpow": {
+   "attempts": [
+    {
+     "source": "def addmod(x: u32, y: u32, m: u32) -> u32:\n    d: u32 = m - y\n    if x >= d:\n        return x - d\n    return x + y\n\ndef mulmod(x: u32, y: u32, m: u32) -> u32:\n    r: u32 = 0\n    p: u32 = x\n    q: u32 = y\n    while q != 0:\n        if (q & 1) != 0:\n            r = addmod(r, p, m)\n        p = addmod(p, p, m)\n        q = q >> 1\n    return r\n\ndef modpow(t: index, a: u32s, e: u32s, m: u32s) -> u32:\n    md: u32 = m[t]\n    base: u32 = a[t] % md\n    ex: u32 = e[t]\n    res: u32 = 1\n    res = res % md\n    while ex != 0:\n        if (ex & 1) != 0:\n            res = mulmod(res, base, md)\n        ex = ex >> 1\n        if ex != 0:\n            base = mulmod(base, base, md)\n    return res\n",
+     "ok": true
+    }
+   ],
+   "input": 1834,
+   "output": 632
+  },
+  "box_floor": {
+   "attempts": [
+    {
+     "source": "def box_floor(t: index, a: i32s) -> i32:\n    i = i32(t)\n    lo = max(i - 2, 0)\n    hi = min(i + 3, len(a))\n    c = hi - lo\n    q = 0\n    r = 0\n    for j in range(lo, hi):\n        x = a[j]\n        q += x // c\n        r += x % c\n    return q + r // c\n",
+     "ok": true
+    }
+   ],
+   "input": 1799,
+   "output": 487
+  },
+  "median9": {
+   "attempts": [
+    {
+     "source": "def med3(x: i32, y: i32, z: i32) -> i32:\n    return max(min(x, y), min(max(x, y), z))\n\ndef median9(t: index, a: i32s) -> i32:\n    n = i32(len(a))\n    s = i32(t)\n    x0 = a[s % n]\n    x1 = a[(s + 1) % n]\n    x2 = a[(s + 2) % n]\n    x3 = a[(s + 3) % n]\n    x4 = a[(s + 4) % n]\n    x5 = a[(s + 5) % n]\n    x6 = a[(s + 6) % n]\n    x7 = a[(s + 7) % n]\n    x8 = a[(s + 8) % n]\n    lo0 = min(x0, min(x1, x2))\n    lo1 = min(x3, min(x4, x5))\n    lo2 = min(x6, min(x7, x8))\n    md0 = med3(x0, x1, x2)\n    md1 = med3(x3, x4, x5)\n    md2 = med3(x6, x7, x8)\n    hi0 = max(x0, max(x1, x2))\n    hi1 = max(x3, max(x4, x5))\n    hi2 = max(x6, max(x7, x8))\n    lo = max(lo0, max(lo1, lo2))\n    md = med3(md0, md1, md2)\n    hi = min(hi0, min(hi1, hi2))\n    return med3(lo, md, hi)\n",
+     "ok": true
+    }
+   ],
+   "input": 1778,
+   "output": 939
+  },
+  "edit_distance": {
+   "attempts": [
+    {
+     "source": "def eq_mask(p: u32, c: u32) -> u32:\n    x: u32 = p ^ (c * 21845)\n    e: u32 = ~(x | (x >> 1)) & 21845\n    e = (e | (e >> 1)) & 13107\n    e = (e | (e >> 2)) & 3855\n    e = (e | (e >> 4)) & 255\n    return e\n\ndef edit_distance(t: index, a: u32s, b: u32s) -> i32:\n    p: u32 = a[t]\n    s: u32 = b[t]\n    vp: u32 = 255\n    vn: u32 = 0\n    score = 8\n    for j in range(8):\n        c: u32 = (s >> (2 * j)) & 3\n        x: u32 = eq_mask(p, c) | vn\n        d: u32 = (((x & vp) + vp) ^ vp) | x\n        hn: u32 = vp & d\n        hp: u32 = vn | ~(vp | d)\n        if (hp & 128) != 0:\n            score += 1\n        elif (hn & 128) != 0:\n            score -= 1\n        y: u32 = (hp << 1) | 1\n        vn = y & d\n        vp = (hn << 1) | ~(y | d)\n    return score\n",
+     "ok": true
+    }
+   ],
+   "input": 1835,
+   "output": 898
+  },
+  "life_step": {
+   "attempts": [
+    {
+     "source": "def life_step(t: index, g: i32s, w: i32, h: i32) -> i32:\n    x = i32(t) % w\n    y = i32(t) // w\n    xl = (x + w - 1) % w\n    xr = (x + 1) % w\n    yu = ((y + h - 1) % h) * w\n    yd = ((y + 1) % h) * w\n    yc = y * w\n    s = g[yu + xl] + g[yu + x] + g[yu + xr] + g[yc + xl] + g[yc + xr] + g[yd + xl] + g[yd + x] + g[yd + xr]\n    if s == 3 or (s == 2 and g[t] == 1):\n        return 1\n    return 0\n",
+     "ok": true
+    }
+   ],
+   "input": 1807,
+   "output": 233
+  },
+  "run_length": {
+   "attempts": [
+    {
+     "source": "def run_length(t: index, a: i32s) -> i32:\n    v = a[t]\n    n = len(a)\n    l = t - 1\n    while l >= 0:\n        if a[l] != v:\n            break\n        l += -1\n    r = t + 1\n    while r < n:\n        if a[r] != v:\n            break\n        r += 1\n    return r - l - 1\n",
+     "ok": true
+    }
+   ],
+   "input": 1771,
+   "output": 223
+  },
+  "lis_row": {
+   "attempts": [
+    {
+     "source": "def lis_row(t: index, a: i32s) -> i32:\n    base = i32(t) * 12\n    lo: u32 = 0\n    hi: u32 = 0\n    res = 0\n    for i in range(12):\n        x = a[base + i]\n        best = 1\n        for j in range(i):\n            if a[base + j] < x:\n                d = 0\n                if j < 8:\n                    d = i32((lo >> (j * 4)) & 15)\n                else:\n                    d = i32((hi >> ((j - 8) * 4)) & 15)\n                best = max(best, d + 1)\n        if i < 8:\n            lo = lo | (u32(best) << (i * 4))\n        else:\n            hi = hi | (u32(best) << ((i - 8) * 4))\n        res = max(res, best)\n    return res\n",
+     "ok": true
+    }
+   ],
+   "input": 1788,
+   "output": 473
+  },
+  "inversions_row": {
+   "attempts": [
+    {
+     "source": "def inversions_row(t: index, a: i32s) -> i32:\n    base = t * 16\n    count = 0\n    for i in range(15):\n        x = a[base + i]\n        for j in range(i + 1, 16):\n            if x > a[base + j]:\n                count += 1\n    return count\n",
+     "ok": true
+    }
+   ],
+   "input": 1779,
+   "output": 173
+  },
+  "spmv": {
+   "attempts": [
+    {
+     "source": "def spmv(t: index, row_ptr: i32s, col: i32s, val: i32s, x: i32s) -> i32:\n    s = 0\n    for j in range(row_ptr[t], row_ptr[t + 1]):\n        s += val[j] * x[col[j]]\n    return s\n",
+     "ok": true
+    }
+   ],
+   "input": 1843,
+   "output": 97
+  },
+  "group_argmax": {
+   "attempts": [
+    {
+     "source": "def group_argmax(t: index, keys: i32s, values: i32s, best: i32s) -> None:\n    packed = values[t] * 32768 + (32767 - i32(t))\n    atomic_max(best, keys[t], packed)\n",
+     "ok": true
+    }
+   ],
+   "input": 1856,
+   "output": 194
+  },
+  "relax_edges": {
+   "attempts": [
+    {
+     "source": "def relax_edges(t: index, dist: i32s, eu: i32s, ev: i32s, ew: i32s, new: i32s) -> None:\n    du = dist[eu[t]]\n    if du != 2147483647:\n        w = ew[t]\n        if w < 2147483647 - du:\n            atomic_min(new, ev[t], du + w)\n",
+     "ok": true
+    }
+   ],
+   "input": 1905,
+   "output": 275
+  },
+  "crc32": {
+   "attempts": [
+    {
+     "source": "def crc32(t: index, a: u32s) -> u32:\n    c: u32 = a[t] ^ 4294967295\n    for i in range(32):\n        m: u32 = 0\n        if c & 1 != 0:\n            m = 3988292384\n        c = (c >> 1) ^ m\n    return c ^ 4294967295\n",
+     "ok": true
+    }
+   ],
+   "input": 1785,
+   "output": 304
+  },
+  "in_polygon": {
+   "attempts": [
+    {
+     "source": "def in_polygon(t: index, px: i32s, py: i32s, vx: i32s, vy: i32s) -> i32:\n    x = px[t]\n    y = py[t]\n    n = len(vx)\n    inside = 0\n    ax = vx[n - 1]\n    ay = vy[n - 1]\n    for i in range(n):\n        bx = vx[i]\n        by = vy[i]\n        if (ay > y) != (by > y):\n            c = (bx - ax) * (y - ay) - (x - ax) * (by - ay)\n            if (c > 0) == (by > ay):\n                inside = inside ^ 1\n        ax = bx\n        ay = by\n    return inside\n",
+     "ok": true
+    }
+   ],
+   "input": 1846,
+   "output": 536
+  },
+  "civil_date": {
+   "attempts": [
+    {
+     "source": "def civil_date(t: index, days: i32s) -> i32:\n    z = days[t] + 719468\n    era = z // 146097\n    doe = z - era * 146097\n    yoe = (doe - doe // 1460 + doe // 36524 - doe // 146096) // 365\n    y = yoe + era * 400\n    doy = doe - (365 * yoe + yoe // 4 - yoe // 100)\n    mp = (5 * doy + 2) // 153\n    d = doy - (153 * mp + 2) // 5 + 1\n    m = mp + 3 if mp < 10 else mp - 9\n    if m <= 2:\n        y += 1\n    return y * 10000 + m * 100 + d\n",
+     "ok": true
+    }
+   ],
+   "input": 1804,
+   "output": 431
+  },
+  "morton": {
+   "attempts": [
+    {
+     "source": "def spread(v: u32) -> u32:\n    v = v & 0xFFFF\n    v = (v | (v << 8)) & 0x00FF00FF\n    v = (v | (v << 4)) & 0x0F0F0F0F\n    v = (v | (v << 2)) & 0x33333333\n    v = (v | (v << 1)) & 0x55555555\n    return v\n\ndef morton(t: index, x: u32s, y: u32s) -> u32:\n    return spread(x[t]) | (spread(y[t]) << 1)\n",
+     "ok": true
+    }
+   ],
+   "input": 1807,
+   "output": 176
+  }
+ }
+}

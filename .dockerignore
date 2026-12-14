@@ -1,0 +1,16 @@
+# Only what the image copies; local build outputs and data stay out of it.
+*
+!rust/Cargo.toml
+!rust/Cargo.lock
+!rust/src
+!server/Cargo.toml
+!server/Cargo.lock
+!server/src
+!synbit
+!docker
+**/__pycache__
+**/*.pyc
+**/*.dll
+**/*.so
+**/*.pyd
+**/target

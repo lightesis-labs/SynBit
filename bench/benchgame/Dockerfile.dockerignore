@@ -1,0 +1,13 @@
+# Used instead of the root .dockerignore when building bench/benchgame/Dockerfile.
+*
+!rust/Cargo.toml
+!rust/Cargo.lock
+!rust/src
+!synbit
+!bench/benchgame
+**/__pycache__
+**/*.pyc
+**/*.dll
+**/*.so
+**/*.pyd
+**/target

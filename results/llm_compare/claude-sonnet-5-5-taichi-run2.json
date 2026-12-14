@@ -1,0 +1,168 @@
+{
+ "model": "claude-sonnet-5-5",
+ "target": "taichi",
+ "run": 2,
+ "repairs": 2,
+ "tasks": {
+  "mulhi": {
+   "attempts": [
+    {
+     "source": "@ti.kernel\ndef mulhi(a: ti.types.ndarray(dtype=ti.u32, ndim=1), b: ti.types.ndarray(dtype=ti.u32, ndim=1), out: ti.types.ndarray(dtype=ti.u32, ndim=1), n: ti.i32):\n    for t in range(n):\n        x = ti.cast(a[t], ti.u64)\n        y = ti.cast(b[t], ti.u64)\n        out[t] = ti.cast(ti.bit_shr(x * y, 32), ti.u32)\n",
+     "ok": true
+    }
+   ],
+   "input": 867,
+   "output": 569
+  },
+  "modpow": {
+   "attempts": [
+    {
+     "source": "@ti.func\ndef mulmod(x: ti.i64, y: ti.i64, m: ti.i64) -> ti.i64:\n    # Requires 0 <= x, y < m < 2**32. Every intermediate stays below 2**49,\n    # so signed 64-bit arithmetic is exact.\n    hi = (x * (y >> 16)) % m\n    return ((hi << 16) + x * (y & 0xFFFF)) % m\n\n\n@ti.kernel\ndef modpow(a: ti.types.ndarray(dtype=ti.u32, ndim=1), e: ti.types.ndarray(dtype=ti.u32, ndim=1), m: ti.types.ndarray(dtype=ti.u32, ndim=1), out: ti.types.ndarray(dtype=ti.u32, ndim=1), n: ti.i32):\n    for t in range(n):\n        mask = (ti.i64(1) << 32) - 1\n        mod = ti.cast(m[t], ti.i64) & mask\n        base = (ti.cast(a[t], ti.i64) & mask) % mod\n        exp = ti.cast(e[t], ti.i64) & mask\n        result = ti.i64(1) % mod\n        while exp > 0:\n            if exp & 1:\n                result = mulmod(result, base, mod)\n            exp >>= 1\n            if exp > 0:\n                base = mulmod(base, base, mod)\n        out[t] = ti.cast(result, ti.u32)\n",
+     "ok": true
+    }
+   ],
+   "input": 938,
+   "output": 1697
+  },
+  "box_floor": {
+   "attempts": [
+    {
+     "source": "@ti.kernel\ndef box_floor(a: ti.types.ndarray(dtype=ti.i32, ndim=1), out: ti.types.ndarray(dtype=ti.i32, ndim=1), n: ti.i32):\n    for t in range(n):\n        lo = ti.max(t - 2, 0)\n        hi = ti.min(t + 3, n)\n        s = ti.cast(0, ti.i64)\n        for i in range(lo, hi):\n            s += ti.cast(a[i], ti.i64)\n        out[t] = ti.cast(s // ti.cast(hi - lo, ti.i64), ti.i32)\n",
+     "ok": true
+    }
+   ],
+   "input": 857,
+   "output": 490
+  },
+  "median9": {
+   "attempts": [
+    {
+     "source": "@ti.func\ndef sort2(x, y):\n    return ti.min(x, y), ti.max(x, y)\n\n\n@ti.kernel\ndef median9(a: ti.types.ndarray(dtype=ti.i32, ndim=1), out: ti.types.ndarray(dtype=ti.i32, ndim=1), n: ti.i32):\n    for t in range(n):\n        p0 = a[t]\n        p1 = a[(t + 1) % n]\n        p2 = a[(t + 2) % n]\n        p3 = a[(t + 3) % n]\n        p4 = a[(t + 4) % n]\n        p5 = a[(t + 5) % n]\n        p6 = a[(t + 6) % n]\n        p7 = a[(t + 7) % n]\n        p8 = a[(t + 8) % n]\n\n        p1, p2 = sort2(p1, p2)\n        p4, p5 = sort2(p4, p5)\n        p7, p8 = sort2(p7, p8)\n        p0, p1 = sort2(p0, p1)\n        p3, p4 = sort2(p3, p4)\n        p6, p7 = sort2(p6, p7)\n        p1, p2 = sort2(p1, p2)\n        p4, p5 = sort2(p4, p5)\n        p7, p8 = sort2(p7, p8)\n        p0, p3 = sort2(p0, p3)\n        p5, p8 = sort2(p5, p8)\n        p4, p7 = sort2(p4, p7)\n        p3, p6 = sort2(p3, p6)\n        p1, p4 = sort2(p1, p4)\n        p2, p5 = sort2(p2, p5)\n        p4, p7 = sort2(p4, p7)\n        p4, p2 = sort2(p4, p2)\n        p6, p4 = sort2(p6, p4)\n        p4, p2 = sort2(p4, p2)\n\n        out[t] = p4\n",
+     "ok": true
+    }
+   ],
+   "input": 837,
+   "output": 927
+  },
+  "edit_distance": {
+   "attempts": [
+    {
+     "source": "@ti.func\ndef even_bits(x):\n    x = x & ti.u32(0x5555)\n    x = (x | (x >> 1)) & ti.u32(0x3333)\n    x = (x | (x >> 2)) & ti.u32(0x0F0F)\n    x = (x | (x >> 4)) & ti.u32(0x00FF)\n    return x\n\n\n@ti.kernel\ndef edit_distance(a: ti.types.ndarray(dtype=ti.u32, ndim=1), b: ti.types.ndarray(dtype=ti.u32, ndim=1), out: ti.types.ndarray(dtype=ti.i32, ndim=1), n: ti.i32):\n    for t in range(n):\n        av = a[t]\n        bv = b[t]\n        lo = even_bits(av)\n        hi = even_bits(av >> 1)\n\n        # Myers bit-parallel algorithm, pattern length 8\n        pv = ti.u32(0xFF)\n        mv = ti.u32(0)\n        score = ti.i32(8)\n\n        for j in range(8):\n            m0 = ((bv >> (2 * j)) & ti.u32(1)) * ti.u32(0xFF)\n            m1 = ((bv >> (2 * j + 1)) & ti.u32(1)) * ti.u32(0xFF)\n            eq = ~(lo ^ m0) & ~(hi ^ m1) & ti.u32(0xFF)\n\n            xv = eq | mv\n            xh = (((eq & pv) + pv) ^ pv) | eq\n            ph = mv | ~(xh | pv)\n            mh = pv & xh\n\n            score += ti.cast((ph >> 7) & ti.u32(1), ti.i32)\n            score -= ti.cast((mh >> 7) & ti.u32(1), ti.i32)\n\n            ph = (ph << 1) | ti.u32(1)\n            mh = mh << 1\n            pv = mh | ~(xv | ph)\n            mv = ph & xv\n\n        out[t] = score\n",
+     "ok": true
+    }
+   ],
+   "input": 915,
+   "output": 1596
+  },
+  "life_step": {
+   "attempts": [
+    {
+     "source": "@ti.kernel\ndef life_step(g: ti.types.ndarray(dtype=ti.i32, ndim=1), w: ti.i32, h: ti.i32, out: ti.types.ndarray(dtype=ti.i32, ndim=1), n: ti.i32):\n    for t in range(n):\n        x = t % w\n        y = t // w\n        xl = (x + w - 1) % w\n        xr = (x + 1) % w\n        up = ((y + h - 1) % h) * w\n        mid = y * w\n        down = ((y + 1) % h) * w\n        s = (g[up + xl] + g[up + x] + g[up + xr]\n             + g[mid + xl] + g[mid + xr]\n             + g[down + xl] + g[down + x] + g[down + xr])\n        alive = 0\n        if s == 3 or (s == 2 and g[t] == 1):\n            alive = 1\n        out[t] = alive\n",
+     "ok": true
+    }
+   ],
+   "input": 872,
+   "output": 312
+  },
+  "run_length": {
+   "attempts": [
+    {
+     "source": "@ti.func\ndef is_head(a: ti.types.ndarray(dtype=ti.i32, ndim=1), t: ti.i32):\n    head = True\n    if t > 0:\n        head = a[t] != a[t - 1]\n    return head\n\n\n@ti.kernel\ndef run_length(a: ti.types.ndarray(dtype=ti.i32, ndim=1), out: ti.types.ndarray(dtype=ti.i32, ndim=1), n: ti.i32):\n    # out[t] = parent pointer toward the start of the run\n    for t in range(n):\n        if is_head(a, t):\n            out[t] = t\n        else:\n            out[t] = t - 1\n\n    # Pointer jumping; static unrolling keeps each inner loop parallel.\n    # In-place races are harmless: every value read is a valid ancestor.\n    for _ in ti.static(range(31)):\n        for t in range(n):\n            out[t] = out[out[t]]\n\n    # The last element of each run stores -length at the run's start\n    for t in range(n):\n        tail = True\n        if t < n - 1:\n            tail = a[t] != a[t + 1]\n        if tail:\n            s = t\n            if not is_head(a, t):\n                s = out[t]\n            out[s] = -(t - s + 1)\n\n    # Non-heads fetch the length from their head\n    for t in range(n):\n        if not is_head(a, t):\n            out[t] = -out[out[t]]\n\n    # Heads flip their own value back to positive\n    for t in range(n):\n        if is_head(a, t):\n            out[t] = -out[t]\n",
+     "ok": true
+    }
+   ],
+   "input": 830,
+   "output": 1798
+  },
+  "lis_row": {
+   "attempts": [
+    {
+     "source": "@ti.kernel\ndef lis_row(a: ti.types.ndarray(dtype=ti.i32, ndim=1), out: ti.types.ndarray(dtype=ti.i32, ndim=1), n: ti.i32):\n    for t in range(n):\n        base = t * 12\n        length = ti.Vector([0] * 12, dt=ti.i32)\n        best = 0\n        for i in range(12):\n            x = a[base + i]\n            cur = 1\n            for j in range(i):\n                if a[base + j] < x:\n                    cur = ti.max(cur, length[j] + 1)\n            length[i] = cur\n            best = ti.max(best, cur)\n        out[t] = best\n",
+     "ok": true
+    }
+   ],
+   "input": 847,
+   "output": 455
+  },
+  "inversions_row": {
+   "attempts": [
+    {
+     "source": "@ti.kernel\ndef inversions_row(a: ti.types.ndarray(dtype=ti.i32, ndim=1), out: ti.types.ndarray(dtype=ti.i32, ndim=1), n: ti.i32):\n    for t in range(n):\n        base = t * 16\n        row = ti.Vector([0] * 16, dt=ti.i32)\n        for i in ti.static(range(16)):\n            row[i] = a[base + i]\n\n        count = 0\n        for i in ti.static(range(15)):\n            for j in ti.static(range(i + 1, 16)):\n                count += ti.cast(row[i] > row[j], ti.i32)\n        out[t] = count\n",
+     "ok": true
+    }
+   ],
+   "input": 840,
+   "output": 616
+  },
+  "spmv": {
+   "attempts": [
+    {
+     "source": "@ti.kernel\ndef spmv(row_ptr: ti.types.ndarray(dtype=ti.i32, ndim=1), col: ti.types.ndarray(dtype=ti.i32, ndim=1), val: ti.types.ndarray(dtype=ti.i32, ndim=1), x: ti.types.ndarray(dtype=ti.i32, ndim=1), out: ti.types.ndarray(dtype=ti.i32, ndim=1), n: ti.i32):\n    for t in range(n):\n        acc = ti.i32(0)\n        for k in range(row_ptr[t], row_ptr[t + 1]):\n            acc += val[k] * x[col[k]]\n        out[t] = acc\n",
+     "ok": true
+    }
+   ],
+   "input": 969,
+   "output": 247
+  },
+  "group_argmax": {
+   "attempts": [
+    {
+     "source": "@ti.kernel\ndef group_argmax(keys: ti.types.ndarray(dtype=ti.i32, ndim=1), values: ti.types.ndarray(dtype=ti.i32, ndim=1), best: ti.types.ndarray(dtype=ti.i32, ndim=1), n: ti.i32):\n    for t in range(n):\n        ti.atomic_max(best[keys[t]], values[t] * 32768 + (32767 - t))\n",
+     "ok": true
+    }
+   ],
+   "input": 932,
+   "output": 354
+  },
+  "relax_edges": {
+   "attempts": [
+    {
+     "source": "@ti.kernel\ndef relax_edges(dist: ti.types.ndarray(dtype=ti.i32, ndim=1), eu: ti.types.ndarray(dtype=ti.i32, ndim=1), ev: ti.types.ndarray(dtype=ti.i32, ndim=1), ew: ti.types.ndarray(dtype=ti.i32, ndim=1), new: ti.types.ndarray(dtype=ti.i32, ndim=1), n: ti.i32):\n    for t in range(n):\n        du = dist[eu[t]]\n        w = ew[t]\n        # Skips unreached sources (w > 0) and sums that would overflow i32\n        if du < 2147483647 - w:\n            ti.atomic_min(new[ev[t]], du + w)\n",
+     "ok": true
+    }
+   ],
+   "input": 1023,
+   "output": 400
+  },
+  "crc32": {
+   "attempts": [
+    {
+     "source": "@ti.kernel\ndef crc32(a: ti.types.ndarray(dtype=ti.u32, ndim=1), out: ti.types.ndarray(dtype=ti.u32, ndim=1), n: ti.i32):\n    for t in range(n):\n        crc: ti.u32 = a[t] ^ ti.u32(0xFFFFFFFF)\n        for _ in range(32):\n            lsb: ti.u32 = crc & ti.u32(1)\n            crc = ti.bit_shr(crc, 1) ^ (lsb * ti.u32(0xEDB88320))\n        out[t] = crc ^ ti.u32(0xFFFFFFFF)\n",
+     "ok": true
+    }
+   ],
+   "input": 846,
+   "output": 532
+  },
+  "in_polygon": {
+   "attempts": [
+    {
+     "source": "@ti.kernel\ndef in_polygon(px: ti.types.ndarray(dtype=ti.i32, ndim=1), py: ti.types.ndarray(dtype=ti.i32, ndim=1), vx: ti.types.ndarray(dtype=ti.i32, ndim=1), vy: ti.types.ndarray(dtype=ti.i32, ndim=1), out: ti.types.ndarray(dtype=ti.i32, ndim=1), n: ti.i32):\n    m = vx.shape[0]\n    for t in range(n):\n        x = px[t]\n        y = py[t]\n        inside = 0\n        x1 = vx[m - 1]\n        y1 = vy[m - 1]\n        for i in range(m):\n            x2 = vx[i]\n            y2 = vy[i]\n            if (y1 > y) != (y2 > y):\n                # |cross| <= 8e8, so it is exact in i32\n                cross = (x2 - x1) * (y - y1) - (x - x1) * (y2 - y1)\n                if (cross > 0) == (y2 > y1):\n                    inside ^= 1\n            x1 = x2\n            y1 = y2\n        out[t] = inside\n",
+     "ok": true
+    }
+   ],
+   "input": 972,
+   "output": 683
+  },
+  "civil_date": {
+   "attempts": [
+    {
+     "source": "@ti.kernel\ndef civil_date(days: ti.types.ndarray(dtype=ti.i32, ndim=1), out: ti.types.ndarray(dtype=ti.i32, ndim=1), n: ti.i32):\n    for t in range(n):\n        z = days[t] + 719468\n        era = z // 146097\n        doe = z - era * 146097\n        yoe = (doe - doe // 1460 + doe // 36524 - doe // 146096) // 365\n        doy = doe - (365 * yoe + yoe // 4 - yoe // 100)\n        mp = (5 * doy + 2) // 153\n        day = doy - (153 * mp + 2) // 5 + 1\n        month = mp + 3\n        year = yoe + era * 400\n        if mp >= 10:\n            month = mp - 9\n            year += 1\n        out[t] = year * 10000 + month * 100 + day\n",
+     "ok": true
+    }
+   ],
+   "input": 863,
+   "output": 360
+  },
+  "morton": {
+   "attempts": [
+    {
+     "source": "@ti.func\ndef spread(v: ti.u32) -> ti.u32:\n    v = v & ti.u32(0x0000FFFF)\n    v = (v | (v << 8)) & ti.u32(0x00FF00FF)\n    v = (v | (v << 4)) & ti.u32(0x0F0F0F0F)\n    v = (v | (v << 2)) & ti.u32(0x33333333)\n    v = (v | (v << 1)) & ti.u32(0x55555555)\n    return v\n\n\n@ti.kernel\ndef morton(x: ti.types.ndarray(dtype=ti.u32, ndim=1), y: ti.types.ndarray(dtype=ti.u32, ndim=1), out: ti.types.ndarray(dtype=ti.u32, ndim=1), n: ti.i32):\n    for t in range(n):\n        out[t] = spread(x[t]) | (spread(y[t]) << 1)\n",
+     "ok": true
+    }
+   ],
+   "input": 888,
+   "output": 317
+  }
+ }
+}

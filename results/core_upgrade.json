@@ -1,0 +1,93 @@
+{
+ "gpu": "NVIDIA GeForce RTX 4070, 610.88",
+ "os": "Windows-11-10.0.26300-SP0",
+ "python": "3.14.5",
+ "repeats": 5,
+ "kernel": "def f(i: index, k: u32, a: u32s) -> u32:\n    a[i] = a[i] * k + u32(1)\n    return a[i] ^ u32(i)",
+ "rows": [
+  {
+   "backend": "cpu",
+   "n": 1024,
+   "old_ms": 0.309,
+   "new_ms": 0.039,
+   "speedup": 7.9
+  },
+  {
+   "backend": "cpu",
+   "n": 65536,
+   "old_ms": 25.605,
+   "new_ms": 1.016,
+   "speedup": 25.2
+  },
+  {
+   "backend": "cpu",
+   "n": 1048576,
+   "old_ms": 497.685,
+   "new_ms": 16.618,
+   "speedup": 29.9
+  },
+  {
+   "backend": "cpu",
+   "n": 4194304,
+   "old_ms": 12144.587,
+   "new_ms": 101.046,
+   "speedup": 120.2
+  },
+  {
+   "backend": "gpu",
+   "n": 1024,
+   "old_ms": 283.904,
+   "new_ms": 0.218,
+   "speedup": 1300.5
+  },
+  {
+   "backend": "gpu",
+   "n": 65536,
+   "old_ms": 315.601,
+   "new_ms": 2.115,
+   "speedup": 149.2
+  },
+  {
+   "backend": "gpu",
+   "n": 1048576,
+   "old_ms": 2068.113,
+   "new_ms": 11.527,
+   "speedup": 179.4
+  },
+  {
+   "backend": "gpu",
+   "n": 4194304,
+   "old_ms": 7895.91,
+   "new_ms": 36.26,
+   "speedup": 217.8
+  },
+  {
+   "backend": "vulkan",
+   "n": 1024,
+   "old_ms": 31.68,
+   "new_ms": 5.221,
+   "speedup": 6.1
+  },
+  {
+   "backend": "vulkan",
+   "n": 65536,
+   "old_ms": 112.17,
+   "new_ms": 7.441,
+   "speedup": 15.1
+  },
+  {
+   "backend": "vulkan",
+   "n": 1048576,
+   "old_ms": 1403.394,
+   "new_ms": 11.18,
+   "speedup": 125.5
+  },
+  {
+   "backend": "vulkan",
+   "n": 4194304,
+   "old_ms": 6689.506,
+   "new_ms": 67.579,
+   "speedup": 99.0
+  }
+ ]
+}

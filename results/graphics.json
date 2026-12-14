@@ -1,0 +1,30 @@
+{
+  "gpu": "NVIDIA GeForce RTX 4070",
+  "repeats": 15,
+  "render": {
+    "width": 1280,
+    "height": 720,
+    "ms": {
+      "synbit_cuda": 1.452399999834597,
+      "synbit_vulkan": 14.420128,
+      "cuda_cpp_newton": 0.7282000005943701,
+      "cuda_cpp_sqrtf": 0.2426999999443069
+    },
+    "pixels_differing_from_synbit": {
+      "cuda_cpp_newton": 0,
+      "cuda_cpp_sqrtf": 2
+    },
+    "instructions": 215,
+    "registers": 47,
+    "source_lines": 58
+  },
+  "wave": {
+    "width": 1024,
+    "steps": 500,
+    "ms_per_step": {
+      "synbit_cuda": 0.06393840000964701,
+      "cuda_cpp": 0.02732059999834746,
+      "synbit_vulkan": 0.0150876
+    }
+  }
+}

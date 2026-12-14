@@ -1,0 +1,234 @@
+{
+ "model": "claude-haiku-5-5",
+ "target": "synbit",
+ "run": 2,
+ "repairs": 2,
+ "tasks": {
+  "mulhi": {
+   "attempts": [
+    {
+     "source": "def mulhi(t: index, a: u32s, b: u32s) -> u32:\n    x = a[t]\n    y = b[t]\n    xl = x & 0xFFFF\n    xh = x >> 16\n    yl = y & 0xFFFF\n    yh = y >> 16\n    p0 = xl * yl\n    p1 = xl * yh\n    p2 = xh * yl\n    p3 = xh * yh\n    mid = (p0 >> 16) + (p1 & 0xFFFF) + (p2 & 0xFFFF)\n    return p3 + (p1 >> 16) + (p2 >> 16) + (mid >> 16)\n",
+     "ok": true
+    }
+   ],
+   "input": 754,
+   "output": 773
+  },
+  "modpow": {
+   "attempts": [
+    {
+     "source": "def mulmod(x: u32, y: u32, m: u32) -> u32:\n    # Overflow-safe (x * y) mod m using only 32-bit arithmetic.\n    x = x % m\n    y = y % m\n    r = 0\n    while y > 0:\n        if y & 1:\n            if r >= m - x:\n                r = r - (m - x)\n            else:\n                r = r + x\n        if x >= m - x:\n            x = x - (m - x)\n        else:\n            x = x + x\n        y = y >> 1\n    return r\n\n\ndef modpow(t: index, a: u32s, e: u32s, m: u32s) -> u32:\n    mod = m[t]\n    base = a[t] % mod\n    exp = e[t]\n    result = 1 % mod  # 0^0 = 1, reduced mod m\n    while exp > 0:\n        if exp & 1:\n            result = mulmod(result, base, mod)\n        base = mulmod(base, base, mod)\n        exp = exp >> 1\n    return result\n",
+     "ok": false,
+     "error": "RuntimeError: compile: type mismatch i32 / u32 (line 8)"
+    },
+    {
+     "source": "def mulmod(x: u32, y: u32, m: u32) -> u32:\n    # Overflow-safe (x * y) mod m using only 32-bit arithmetic.\n    x: u32 = x % m\n    y: u32 = y % m\n    r: u32 = 0\n    while y > 0:\n        if y & 1:\n            if r >= m - x:\n                r = r - (m - x)\n            else:\n                r = r + x\n        if x >= m - x:\n            x = x - (m - x)\n        else:\n            x = x + x\n        y = y >> 1\n    return r\n\n\ndef modpow(t: index, a: u32s, e: u32s, m: u32s) -> u32:\n    mod: u32 = m[t]\n    base: u32 = a[t] % mod\n    exp: u32 = e[t]\n    result: u32 = 1 % mod  # 0^0 = 1, reduced mod m\n    while exp > 0:\n        if exp & 1:\n            result = mulmod(result, base, mod)\n        base = mulmod(base, base, mod)\n        exp = exp >> 1\n    return result\n",
+     "ok": false,
+     "error": "RuntimeError: compile: mulmod: unknown name u32 (a helper sees only its parameters and locals) (line 3)"
+    },
+    {
+     "source": "def mulmod(x: u32, y: u32, m: u32) -> u32:\n    x = x % m\n    y = y % m\n    r = x ^ x\n    while y > 0:\n        if (y & 1) != 0:\n            if r >= m - x:\n                r = r - (m - x)\n            else:\n                r = r + x\n        if x >= m - x:\n            x = x - (m - x)\n        else:\n            x = x + x\n        y = y >> 1\n    return r\n\n\ndef modpow(t: index, a: u32s, e: u32s, m: u32s) -> u32:\n    mod = m[t]\n    base = a[t] % mod\n    exp = e[t]\n    one = mod // mod\n    result = one % mod\n    while exp > 0:\n        if (exp & 1) != 0:\n            result = mulmod(result, base, mod)\n        base = mulmod(base, base, mod)\n        exp = exp >> 1\n    return result\n",
+     "ok": true
+    }
+   ],
+   "input": 3539,
+   "output": 4483
+  },
+  "box_floor": {
+   "attempts": [
+    {
+     "source": "def box_floor(t: index, a: i32s) -> i32:\n    n = len(a)\n    lo = t - 2\n    if lo < 0:\n        lo = 0\n    hi = t + 2\n    if hi > n - 1:\n        hi = n - 1\n    s = 0\n    cnt = 0\n    for j in range(lo, hi + 1):\n        s += a[j]\n        cnt += 1\n    return s // cnt\n",
+     "ok": true
+    }
+   ],
+   "input": 765,
+   "output": 610
+  },
+  "median9": {
+   "attempts": [
+    {
+     "source": "def window9(t: index, a: i32s) -> list:\n    n = len(a)\n    vals = []\n    for k in range(9):\n        vals.append(a[(t + k) % n])\n    return vals\n\n\ndef median9(t: index, a: i32s) -> i32:\n    v = sorted(window9(t, a))\n    return v[4]\n",
+     "ok": false,
+     "error": "RuntimeError: compile: expected exactly one kernel: a function whose first parameter is annotated `index` (line 9)"
+    },
+    {
+     "source": "def window9(s: i32, a: i32s) -> list:\n    n = len(a)\n    vals = []\n    for k in range(9):\n        vals.append(a[(s + k) % n])\n    return vals\n\n\ndef median9(t: index, a: i32s) -> i32:\n    v = window9(t, a)\n    for p in range(8):\n        for j in range(8):\n            if v[j] > v[j + 1]:\n                tmp = v[j]\n                v[j] = v[j + 1]\n                v[j + 1] = tmp\n    return v[4]\n",
+     "ok": false,
+     "error": "RuntimeError: compile: window9: return type must be i32, u32, f32 or None (line 1)"
+    },
+    {
+     "source": "def at(s: i32, a: i32s) -> i32:\n    return a[s % len(a)]\n\n\ndef median9(t: index, a: i32s) -> i32:\n    v0 = at(t + 0, a)\n    v1 = at(t + 1, a)\n    v2 = at(t + 2, a)\n    v3 = at(t + 3, a)\n    v4 = at(t + 4, a)\n    v5 = at(t + 5, a)\n    v6 = at(t + 6, a)\n    v7 = at(t + 7, a)\n    v8 = at(t + 8, a)\n\n    # Layer 1\n    if v0 > v3:\n        tmp = v0\n        v0 = v3\n        v3 = tmp\n    if v1 > v7:\n        tmp = v1\n        v1 = v7\n        v7 = tmp\n    if v2 > v5:\n        tmp = v2\n        v2 = v5\n        v5 = tmp\n    if v4 > v8:\n        tmp = v4\n        v4 = v8\n        v8 = tmp\n\n    # Layer 2\n    if v0 > v7:\n        tmp = v0\n        v0 = v7\n        v7 = tmp\n    if v2 > v4:\n        tmp = v2\n        v2 = v4\n        v4 = tmp\n    if v3 > v8:\n        tmp = v3\n        v3 = v8\n        v8 = tmp\n    if v5 > v6:\n        tmp = v5\n        v5 = v6\n        v6 = tmp\n\n    # Layer 3\n    if v0 > v2:\n        tmp = v0\n        v0 = v2\n        v2 = tmp\n    if v1 > v3:\n        tmp = v1\n        v1 = v3\n        v3 = tmp\n    if v4 > v5:\n        tmp = v4\n        v4 = v5\n        v5 = tmp\n    if v7 > v8:\n        tmp = v7\n        v7 = v8\n        v8 = tmp\n\n    # Layer 4\n    if v1 > v4:\n        tmp = v1\n        v1 = v4\n        v4 = tmp\n    if v3 > v6:\n        tmp = v3\n        v3 = v6\n        v6 = tmp\n    if v5 > v7:\n        tmp = v5\n        v5 = v7\n        v7 = tmp\n\n    # Layer 5\n    if v0 > v1:\n        tmp = v0\n        v0 = v1\n        v1 = tmp\n    if v2 > v4:\n        tmp = v2\n        v2 = v4\n        v4 = tmp\n    if v3 > v5:\n        tmp = v3\n        v3 = v5\n        v5 = tmp\n    if v6 > v8:\n        tmp = v6\n        v6 = v8\n        v8 = tmp\n\n    # Layer 6\n    if v2 > v3:\n        tmp = v2\n        v2 = v3\n        v3 = tmp\n    if v4 > v5:\n        tmp = v4\n        v4 = v5\n        v5 = tmp\n    if v6 > v7:\n        tmp = v6\n        v6 = v7\n        v7 = tmp\n\n    # Layer 7\n    if v1 > v2:\n        tmp = v1\n        v1 = v2\n        v2 = tmp\n    if v3 > v4:\n        tmp = v3\n        v3 = v4\n        v4 = tmp\n    if v5 > v6:\n        tmp = v5\n        v5 = v6\n        v6 = tmp\n\n    return v4\n",
+     "ok": true
+    }
+   ],
+   "input": 2766,
+   "output": 4446
+  },
+  "edit_distance": {
+   "attempts": [
+    {
+     "source": "def sym(x: u32, i: i32) -> u32:\n    return (x >> (2 * i)) & 3\n\ndef min3(x: i32, y: i32, z: i32) -> i32:\n    m = x if x < y else y\n    return m if m < z else z\n\ndef edit_distance(t: index, a: u32s, b: u32s) -> i32:\n    x = a[t]\n    y = b[t]\n    prev = [0, 1, 2, 3, 4, 5, 6, 7, 8]\n    for i in range(8):\n        cur = [0, 0, 0, 0, 0, 0, 0, 0, 0]\n        cur[0] = i + 1\n        si = sym(x, i)\n        for j in range(8):\n            cost = 0 if si == sym(y, j) else 1\n            cur[j + 1] = min3(prev[j] + cost, prev[j + 1] + 1, cur[j] + 1)\n        prev = cur\n    return prev[8]\n",
+     "ok": false,
+     "error": "RuntimeError: compile: unsupported expression: List (line 11)"
+    },
+    {
+     "source": "def sym(x: u32, i: i32) -> u32:\n    return (x >> (2 * i)) & 3\n\ndef same(x: u32, i: i32, y: u32, j: i32) -> i32:\n    return 1 if sym(x, i) == sym(y, j) else 0\n\ndef step(diag: i32, up: i32, left: i32, eq: i32) -> i32:\n    d = diag + 1 - eq\n    u = up + 1\n    l = left + 1\n    m = d if d < u else u\n    return m if m < l else l\n\ndef edit_distance(t: index, a: u32s, b: u32s) -> i32:\n    x = a[t]\n    y = b[t]\n    p0 = 0\n    p1 = 1\n    p2 = 2\n    p3 = 3\n    p4 = 4\n    p5 = 5\n    p6 = 6\n    p7 = 7\n    p8 = 8\n\n    # row 1\n    c0 = 1\n    c1 = step(p0, p1, c0, same(x, 0, y, 0))\n    c2 = step(p1, p2, c1, same(x, 0, y, 1))\n    c3 = step(p2, p3, c2, same(x, 0, y, 2))\n    c4 = step(p3, p4, c3, same(x, 0, y, 3))\n    c5 = step(p4, p5, c4, same(x, 0, y, 4))\n    c6 = step(p5, p6, c5, same(x, 0, y, 5))\n    c7 = step(p6, p7, c6, same(x, 0, y, 6))\n    c8 = step(p7, p8, c7, same(x, 0, y, 7))\n\n    # row 2\n    p0 = 2\n    p1 = step(c0, c1, p0, same(x, 1, y, 0))\n    p2 = step(c1, c2, p1, same(x, 1, y, 1))\n    p3 = step(c2, c3, p2, same(x, 1, y, 2))\n    p4 = step(c3, c4, p3, same(x, 1, y, 3))\n    p5 = step(c4, c5, p4, same(x, 1, y, 4))\n    p6 = step(c5, c6, p5, same(x, 1, y, 5))\n    p7 = step(c6, c7, p6, same(x, 1, y, 6))\n    p8 = step(c7, c8, p7, same(x, 1, y, 7))\n\n    # row 3\n    c0 = 3\n    c1 = step(p0, p1, c0, same(x, 2, y, 0))\n    c2 = step(p1, p2, c1, same(x, 2, y, 1))\n    c3 = step(p2, p3, c2, same(x, 2, y, 2))\n    c4 = step(p3, p4, c3, same(x, 2, y, 3))\n    c5 = step(p4, p5, c4, same(x, 2, y, 4))\n    c6 = step(p5, p6, c5, same(x, 2, y, 5))\n    c7 = step(p6, p7, c6, same(x, 2, y, 6))\n    c8 = step(p7, p8, c7, same(x, 2, y, 7))\n\n    # row 4\n    p0 = 4\n    p1 = step(c0, c1, p0, same(x, 3, y, 0))\n    p2 = step(c1, c2, p1, same(x, 3, y, 1))\n    p3 = step(c2, c3, p2, same(x, 3, y, 2))\n    p4 = step(c3, c4, p3, same(x, 3, y, 3))\n    p5 = step(c4, c5, p4, same(x, 3, y, 4))\n    p6 = step(c5, c6, p5, same(x, 3, y, 5))\n    p7 = step(c6, c7, p6, same(x, 3, y, 6))\n    p8 = step(c7, c8, p7, same(x, 3, y, 7))\n\n    # row 5\n    c0 = 5\n    c1 = step(p0, p1, c0, same(x, 4, y, 0))\n    c2 = step(p1, p2, c1, same(x, 4, y, 1))\n    c3 = step(p2, p3, c2, same(x, 4, y, 2))\n    c4 = step(p3, p4, c3, same(x, 4, y, 3))\n    c5 = step(p4, p5, c4, same(x, 4, y, 4))\n    c6 = step(p5, p6, c5, same(x, 4, y, 5))\n    c7 = step(p6, p7, c6, same(x, 4, y, 6))\n    c8 = step(p7, p8, c7, same(x, 4, y, 7))\n\n    # row 6\n    p0 = 6\n    p1 = step(c0, c1, p0, same(x, 5, y, 0))\n    p2 = step(c1, c2, p1, same(x, 5, y, 1))\n    p3 = step(c2, c3, p2, same(x, 5, y, 2))\n    p4 = step(c3, c4, p3, same(x, 5, y, 3))\n    p5 = step(c4, c5, p4, same(x, 5, y, 4))\n    p6 = step(c5, c6, p5, same(x, 5, y, 5))\n    p7 = step(c6, c7, p6, same(x, 5, y, 6))\n    p8 = step(c7, c8, p7, same(x, 5, y, 7))\n\n    # row 7\n    c0 = 7\n    c1 = step(p0, p1, c0, same(x, 6, y, 0))\n    c2 = step(p1, p2, c1, same(x, 6, y, 1))\n    c3 = step(p2, p3, c2, same(x, 6, y, 2))\n    c4 = step(p3, p4, c3, same(x, 6, y, 3))\n    c5 = step(p4, p5, c4, same(x, 6, y, 4))\n    c6 = step(p5, p6, c5, same(x, 6, y, 5))\n    c7 = step(p6, p7, c6, same(x, 6, y, 6))\n    c8 = step(p7, p8, c7, same(x, 6, y, 7))\n\n    # row 8\n    p0 = 8\n    p1 = step(c0, c1, p0, same(x, 7, y, 0))\n    p2 = step(c1, c2, p1, same(x, 7, y, 1))\n    p3 = step(c2, c3, p2, same(x, 7, y, 2))\n    p4 = step(c3, c4, p3, same(x, 7, y, 3))\n    p5 = step(c4, c5, p4, same(x, 7, y, 4))\n    p6 = step(c5, c6, p5, same(x, 7, y, 5))\n    p7 = step(c6, c7, p6, same(x, 7, y, 6))\n    p8 = step(c7, c8, p7, same(x, 7, y, 7))\n\n    return p8\n",
+     "ok": false,
+     "error": "RuntimeError: compile: type mismatch u32 / i32 (line 2)"
+    },
+    {
+     "source": "def eq(x: u32, sx: u32, y: u32, sy: u32) -> i32:\n    return 1 if ((x >> sx) & 3) == ((y >> sy) & 3) else 0\n\ndef step(diag: i32, up: i32, left: i32, e: i32) -> i32:\n    d = diag + 1 - e\n    u = up + 1\n    l = left + 1\n    m = d if d < u else u\n    return m if m < l else l\n\ndef edit_distance(t: index, a: u32s, b: u32s) -> i32:\n    x = a[t]\n    y = b[t]\n    p0 = 0\n    p1 = 1\n    p2 = 2\n    p3 = 3\n    p4 = 4\n    p5 = 5\n    p6 = 6\n    p7 = 7\n    p8 = 8\n\n    # row 1\n    c0 = 1\n    c1 = step(p0, p1, c0, eq(x, 0, y, 0))\n    c2 = step(p1, p2, c1, eq(x, 0, y, 2))\n    c3 = step(p2, p3, c2, eq(x, 0, y, 4))\n    c4 = step(p3, p4, c3, eq(x, 0, y, 6))\n    c5 = step(p4, p5, c4, eq(x, 0, y, 8))\n    c6 = step(p5, p6, c5, eq(x, 0, y, 10))\n    c7 = step(p6, p7, c6, eq(x, 0, y, 12))\n    c8 = step(p7, p8, c7, eq(x, 0, y, 14))\n\n    # row 2\n    p0 = 2\n    p1 = step(c0, c1, p0, eq(x, 2, y, 0))\n    p2 = step(c1, c2, p1, eq(x, 2, y, 2))\n    p3 = step(c2, c3, p2, eq(x, 2, y, 4))\n    p4 = step(c3, c4, p3, eq(x, 2, y, 6))\n    p5 = step(c4, c5, p4, eq(x, 2, y, 8))\n    p6 = step(c5, c6, p5, eq(x, 2, y, 10))\n    p7 = step(c6, c7, p6, eq(x, 2, y, 12))\n    p8 = step(c7, c8, p7, eq(x, 2, y, 14))\n\n    # row 3\n    c0 = 3\n    c1 = step(p0, p1, c0, eq(x, 4, y, 0))\n    c2 = step(p1, p2, c1, eq(x, 4, y, 2))\n    c3 = step(p2, p3, c2, eq(x, 4, y, 4))\n    c4 = step(p3, p4, c3, eq(x, 4, y, 6))\n    c5 = step(p4, p5, c4, eq(x, 4, y, 8))\n    c6 = step(p5, p6, c5, eq(x, 4, y, 10))\n    c7 = step(p6, p7, c6, eq(x, 4, y, 12))\n    c8 = step(p7, p8, c7, eq(x, 4, y, 14))\n\n    # row 4\n    p0 = 4\n    p1 = step(c0, c1, p0, eq(x, 6, y, 0))\n    p2 = step(c1, c2, p1, eq(x, 6, y, 2))\n    p3 = step(c2, c3, p2, eq(x, 6, y, 4))\n    p4 = step(c3, c4, p3, eq(x, 6, y, 6))\n    p5 = step(c4, c5, p4, eq(x, 6, y, 8))\n    p6 = step(c5, c6, p5, eq(x, 6, y, 10))\n    p7 = step(c6, c7, p6, eq(x, 6, y, 12))\n    p8 = step(c7, c8, p7, eq(x, 6, y, 14))\n\n    # row 5\n    c0 = 5\n    c1 = step(p0, p1, c0, eq(x, 8, y, 0))\n    c2 = step(p1, p2, c1, eq(x, 8, y, 2))\n    c3 = step(p2, p3, c2, eq(x, 8, y, 4))\n    c4 = step(p3, p4, c3, eq(x, 8, y, 6))\n    c5 = step(p4, p5, c4, eq(x, 8, y, 8))\n    c6 = step(p5, p6, c5, eq(x, 8, y, 10))\n    c7 = step(p6, p7, c6, eq(x, 8, y, 12))\n    c8 = step(p7, p8, c7, eq(x, 8, y, 14))\n\n    # row 6\n    p0 = 6\n    p1 = step(c0, c1, p0, eq(x, 10, y, 0))\n    p2 = step(c1, c2, p1, eq(x, 10, y, 2))\n    p3 = step(c2, c3, p2, eq(x, 10, y, 4))\n    p4 = step(c3, c4, p3, eq(x, 10, y, 6))\n    p5 = step(c4, c5, p4, eq(x, 10, y, 8))\n    p6 = step(c5, c6, p5, eq(x, 10, y, 10))\n    p7 = step(c6, c7, p6, eq(x, 10, y, 12))\n    p8 = step(c7, c8, p7, eq(x, 10, y, 14))\n\n    # row 7\n    c0 = 7\n    c1 = step(p0, p1, c0, eq(x, 12, y, 0))\n    c2 = step(p1, p2, c1, eq(x, 12, y, 2))\n    c3 = step(p2, p3, c2, eq(x, 12, y, 4))\n    c4 = step(p3, p4, c3, eq(x, 12, y, 6))\n    c5 = step(p4, p5, c4, eq(x, 12, y, 8))\n    c6 = step(p5, p6, c5, eq(x, 12, y, 10))\n    c7 = step(p6, p7, c6, eq(x, 12, y, 12))\n    c8 = step(p7, p8, c7, eq(x, 12, y, 14))\n\n    # row 8\n    p0 = 8\n    p1 = step(c0, c1, p0, eq(x, 14, y, 0))\n    p2 = step(c1, c2, p1, eq(x, 14, y, 2))\n    p3 = step(c2, c3, p2, eq(x, 14, y, 4))\n    p4 = step(c3, c4, p3, eq(x, 14, y, 6))\n    p5 = step(c4, c5, p4, eq(x, 14, y, 8))\n    p6 = step(c5, c6, p5, eq(x, 14, y, 10))\n    p7 = step(c6, c7, p6, eq(x, 14, y, 12))\n    p8 = step(c7, c8, p7, eq(x, 14, y, 14))\n\n    return p8\n",
+     "ok": false,
+     "error": "RuntimeError: compile: unsupported expression: IfExp (line 2)"
+    }
+   ],
+   "input": 5396,
+   "output": 11378
+  },
+  "life_step": {
+   "attempts": [
+    {
+     "source": "def wrap(x: i32, m: i32) -> i32:\n    return ((x % m) + m) % m\n\ndef neighbor(g: i32s, w: i32, h: i32, r: i32, c: i32) -> i32:\n    return g[wrap(r, h) * w + wrap(c, w)]\n\ndef life_step(t: index, g: i32s, w: i32, h: i32) -> i32:\n    r = t // w\n    c = t % w\n    count = 0\n    for dr in range(3):\n        for dc in range(3):\n            if dr != 1 or dc != 1:\n                count += neighbor(g, w, h, r + dr - 1, c + dc - 1)\n    alive = g[t]\n    if alive == 1:\n        if count == 2 or count == 3:\n            return 1\n        return 0\n    if count == 3:\n        return 1\n    return 0\n",
+     "ok": true
+    }
+   ],
+   "input": 772,
+   "output": 1121
+  },
+  "run_length": {
+   "attempts": [
+    {
+     "source": "def run_length(t: index, a: i32s) -> i32:\n    n = len(a)\n    v = a[t]\n    lo = t\n    while lo > 0 and a[lo - 1] == v:\n        lo = lo - 1\n    hi = t\n    while hi + 1 < n and a[hi + 1] == v:\n        hi = hi + 1\n    return hi - lo + 1\n",
+     "ok": true
+    }
+   ],
+   "input": 739,
+   "output": 540
+  },
+  "lis_row": {
+   "attempts": [
+    {
+     "source": "def lis_row(t: index, a: i32s) -> i32:\n    base = t * 12\n    dp = [1] * 12\n    best = 1\n    for i in range(12):\n        for j in range(i):\n            if a[base + j] < a[base + i] and dp[j] + 1 > dp[i]:\n                dp[i] = dp[j] + 1\n        if dp[i] > best:\n            best = dp[i]\n    return best\n",
+     "ok": false,
+     "error": "RuntimeError: compile: unsupported expression: List (line 3)"
+    },
+    {
+     "source": "def lis_row(t: index, a: i32s) -> i32:\n    base = t * 12\n    v0 = a[base + 0]\n    v1 = a[base + 1]\n    v2 = a[base + 2]\n    v3 = a[base + 3]\n    v4 = a[base + 4]\n    v5 = a[base + 5]\n    v6 = a[base + 6]\n    v7 = a[base + 7]\n    v8 = a[base + 8]\n    v9 = a[base + 9]\n    v10 = a[base + 10]\n    v11 = a[base + 11]\n\n    d0 = 1\n    d1 = 1\n    d2 = 1\n    d3 = 1\n    d4 = 1\n    d5 = 1\n    d6 = 1\n    d7 = 1\n    d8 = 1\n    d9 = 1\n    d10 = 1\n    d11 = 1\n\n    if v0 < v1 and d0 + 1 > d1:\n        d1 = d0 + 1\n\n    if v0 < v2 and d0 + 1 > d2:\n        d2 = d0 + 1\n    if v1 < v2 and d1 + 1 > d2:\n        d2 = d1 + 1\n\n    if v0 < v3 and d0 + 1 > d3:\n        d3 = d0 + 1\n    if v1 < v3 and d1 + 1 > d3:\n        d3 = d1 + 1\n    if v2 < v3 and d2 + 1 > d3:\n        d3 = d2 + 1\n\n    if v0 < v4 and d0 + 1 > d4:\n        d4 = d0 + 1\n    if v1 < v4 and d1 + 1 > d4:\n        d4 = d1 + 1\n    if v2 < v4 and d2 + 1 > d4:\n        d4 = d2 + 1\n    if v3 < v4 and d3 + 1 > d4:\n        d4 = d3 + 1\n\n    if v0 < v5 and d0 + 1 > d5:\n        d5 = d0 + 1\n    if v1 < v5 and d1 + 1 > d5:\n        d5 = d1 + 1\n    if v2 < v5 and d2 + 1 > d5:\n        d5 = d2 + 1\n    if v3 < v5 and d3 + 1 > d5:\n        d5 = d3 + 1\n    if v4 < v5 and d4 + 1 > d5:\n        d5 = d4 + 1\n\n    if v0 < v6 and d0 + 1 > d6:\n        d6 = d0 + 1\n    if v1 < v6 and d1 + 1 > d6:\n        d6 = d1 + 1\n    if v2 < v6 and d2 + 1 > d6:\n        d6 = d2 + 1\n    if v3 < v6 and d3 + 1 > d6:\n        d6 = d3 + 1\n    if v4 < v6 and d4 + 1 > d6:\n        d6 = d4 + 1\n    if v5 < v6 and d5 + 1 > d6:\n        d6 = d5 + 1\n\n    if v0 < v7 and d0 + 1 > d7:\n        d7 = d0 + 1\n    if v1 < v7 and d1 + 1 > d7:\n        d7 = d1 + 1\n    if v2 < v7 and d2 + 1 > d7:\n        d7 = d2 + 1\n    if v3 < v7 and d3 + 1 > d7:\n        d7 = d3 + 1\n    if v4 < v7 and d4 + 1 > d7:\n        d7 = d4 + 1\n    if v5 < v7 and d5 + 1 > d7:\n        d7 = d5 + 1\n    if v6 < v7 and d6 + 1 > d7:\n        d7 = d6 + 1\n\n    if v0 < v8 and d0 + 1 > d8:\n        d8 = d0 + 1\n    if v1 < v8 and d1 + 1 > d8:\n        d8 = d1 + 1\n    if v2 < v8 and d2 + 1 > d8:\n        d8 = d2 + 1\n    if v3 < v8 and d3 + 1 > d8:\n        d8 = d3 + 1\n    if v4 < v8 and d4 + 1 > d8:\n        d8 = d4 + 1\n    if v5 < v8 and d5 + 1 > d8:\n        d8 = d5 + 1\n    if v6 < v8 and d6 + 1 > d8:\n        d8 = d6 + 1\n    if v7 < v8 and d7 + 1 > d8:\n        d8 = d7 + 1\n\n    if v0 < v9 and d0 + 1 > d9:\n        d9 = d0 + 1\n    if v1 < v9 and d1 + 1 > d9:\n        d9 = d1 + 1\n    if v2 < v9 and d2 + 1 > d9:\n        d9 = d2 + 1\n    if v3 < v9 and d3 + 1 > d9:\n        d9 = d3 + 1\n    if v4 < v9 and d4 + 1 > d9:\n        d9 = d4 + 1\n    if v5 < v9 and d5 + 1 > d9:\n        d9 = d5 + 1\n    if v6 < v9 and d6 + 1 > d9:\n        d9 = d6 + 1\n    if v7 < v9 and d7 + 1 > d9:\n        d9 = d7 + 1\n    if v8 < v9 and d8 + 1 > d9:\n        d9 = d8 + 1\n\n    if v0 < v10 and d0 + 1 > d10:\n        d10 = d0 + 1\n    if v1 < v10 and d1 + 1 > d10:\n        d10 = d1 + 1\n    if v2 < v10 and d2 + 1 > d10:\n        d10 = d2 + 1\n    if v3 < v10 and d3 + 1 > d10:\n        d10 = d3 + 1\n    if v4 < v10 and d4 + 1 > d10:\n        d10 = d4 + 1\n    if v5 < v10 and d5 + 1 > d10:\n        d10 = d5 + 1\n    if v6 < v10 and d6 + 1 > d10:\n        d10 = d6 + 1\n    if v7 < v10 and d7 + 1 > d10:\n        d10 = d7 + 1\n    if v8 < v10 and d8 + 1 > d10:\n        d10 = d8 + 1\n    if v9 < v10 and d9 + 1 > d10:\n        d10 = d9 + 1\n\n    if v0 < v11 and d0 + 1 > d11:\n        d11 = d0 + 1\n    if v1 < v11 and d1 + 1 > d11:\n        d11 = d1 + 1\n    if v2 < v11 and d2 + 1 > d11:\n        d11 = d2 + 1\n    if v3 < v11 and d3 + 1 > d11:\n        d11 = d3 + 1\n    if v4 < v11 and d4 + 1 > d11:\n        d11 = d4 + 1\n    if v5 < v11 and d5 + 1 > d11:\n        d11 = d5 + 1\n    if v6 < v11 and d6 + 1 > d11:\n        d11 = d6 + 1\n    if v7 < v11 and d7 + 1 > d11:\n        d11 = d7 + 1\n    if v8 < v11 and d8 + 1 > d11:\n        d11 = d8 + 1\n    if v9 < v11 and d9 + 1 > d11:\n        d11 = d9 + 1\n    if v10 < v11 and d10 + 1 > d11:\n        d11 = d10 + 1\n\n    best = d0\n    if d1 > best:\n        best = d1\n    if d2 > best:\n        best = d2\n    if d3 > best:\n        best = d3\n    if d4 > best:\n        best = d4\n    if d5 > best:\n        best = d5\n    if d6 > best:\n        best = d6\n    if d7 > best:\n        best = d7\n    if d8 > best:\n        best = d8\n    if d9 > best:\n        best = d9\n    if d10 > best:\n        best = d10\n    if d11 > best:\n        best = d11\n    return best\n",
+     "ok": true
+    }
+   ],
+   "input": 1682,
+   "output": 4404
+  },
+  "inversions_row": {
+   "attempts": [
+    {
+     "source": "def inversions_row(t: index, a: i32s) -> i32:\n    base = t * 16\n    count = 0\n    for i in range(16):\n        for j in range(i + 1, 16):\n            if a[base + i] > a[base + j]:\n                count += 1\n    return count\n",
+     "ok": true
+    }
+   ],
+   "input": 747,
+   "output": 434
+  },
+  "spmv": {
+   "attempts": [
+    {
+     "source": "def spmv(t: index, row_ptr: i32s, col: i32s, val: i32s, x: i32s) -> i32:\n    acc: i32 = 0\n    start = row_ptr[t]\n    end = row_ptr[t + 1]\n    for k in range(start, end):\n        acc = acc + val[k] * x[col[k]]\n    return acc\n",
+     "ok": false,
+     "error": "RuntimeError: compile: unsupported statement: AnnAssign (line 2)"
+    },
+    {
+     "source": "def spmv(t: index, row_ptr: i32s, col: i32s, val: i32s, x: i32s) -> i32:\n    acc = 0\n    start = row_ptr[t]\n    end = row_ptr[t + 1]\n    for k in range(start, end):\n        acc = acc + val[k] * x[col[k]]\n    return acc\n",
+     "ok": true
+    }
+   ],
+   "input": 1777,
+   "output": 580
+  },
+  "group_argmax": {
+   "attempts": [
+    {
+     "source": "def pack_score(i: index, value: i32) -> i32:\n    # Larger value wins; on ties, smaller i wins (larger 32767 - i).\n    return value * 32768 + (32767 - i)\n\n\ndef group_argmax(t: index, keys: i32s, values: i32s, best: i32s) -> None:\n    atomic_max(best, keys[t], pack_score(t, values[t]))\n",
+     "ok": false,
+     "error": "RuntimeError: compile: expected exactly one kernel: a function whose first parameter is annotated `index` (line 6)"
+    },
+    {
+     "source": "def group_argmax(t: index, keys: i32s, values: i32s, best: i32s) -> None:\n    atomic_max(best, keys[t], values[t] * 32768 + (32767 - t))\n",
+     "ok": true
+    }
+   ],
+   "input": 1825,
+   "output": 1607
+  },
+  "relax_edges": {
+   "attempts": [
+    {
+     "source": "def atomic_min_i32(arr: i32s, idx: index, val: i32) -> None:\n    # Lowers arr[idx] to val if val is smaller, as one atomic operation.\n    atomic_min(arr, idx, val)\n\n\ndef relax_edges(t: index, dist: i32s, eu: i32s, ev: i32s, ew: i32s, new: i32s) -> None:\n    INF: i32 = 2147483647\n    u: i32 = eu[t]\n    v: i32 = ev[t]\n    w: i32 = ew[t]\n    du: i32 = dist[u]\n    if du == INF:\n        return\n    if du > INF - w:\n        return\n    atomic_min_i32(new, v, du + w)\n",
+     "ok": false,
+     "error": "RuntimeError: compile: atomic_min_i32: parameter idx must be annotated i32/u32/f32/i32s/u32s/f32s (line 1)"
+    },
+    {
+     "source": "def atomic_min_i32(arr: i32s, idx: i32, val: i32) -> None:\n    # Lowers arr[idx] to val if val is smaller, as one atomic operation.\n    atomic_min(arr, idx, val)\n\n\ndef relax_edges(t: index, dist: i32s, eu: i32s, ev: i32s, ew: i32s, new: i32s) -> None:\n    INF: i32 = 2147483647\n    u: i32 = eu[t]\n    v: i32 = ev[t]\n    w: i32 = ew[t]\n    du: i32 = dist[u]\n    if du == INF:\n        return\n    if du > INF - w:\n        return\n    atomic_min_i32(new, v, du + w)\n",
+     "ok": false,
+     "error": "RuntimeError: compile: unsupported statement: AnnAssign (line 7)"
+    },
+    {
+     "source": "def relax_edges(t: index, dist: i32s, eu: i32s, ev: i32s, ew: i32s, new: i32s) -> None:\n    INF = 2147483647\n    u = eu[t]\n    v = ev[t]\n    w = ew[t]\n    du = dist[u]\n    if du > INF - w:\n        return\n    atomic_min(new, v, du + w)\n",
+     "ok": true
+    }
+   ],
+   "input": 3494,
+   "output": 2599
+  },
+  "crc32": {
+   "attempts": [
+    {
+     "source": "def crc32_byte(crc: u32, b: u32) -> u32:\n    crc = crc ^ b\n    for _ in range(8):\n        if crc & 1:\n            crc = (crc >> 1) ^ 0xEDB88320\n        else:\n            crc = crc >> 1\n    return crc\n\ndef crc32(t: index, a: u32s) -> u32:\n    v = a[t]\n    crc = 0xFFFFFFFF\n    crc = crc32_byte(crc, v & 0xFF)\n    crc = crc32_byte(crc, (v >> 8) & 0xFF)\n    crc = crc32_byte(crc, (v >> 16) & 0xFF)\n    crc = crc32_byte(crc, (v >> 24) & 0xFF)\n    return crc ^ 0xFFFFFFFF\n",
+     "ok": false,
+     "error": "RuntimeError: compile: type mismatch i32 / u32 (line 2)"
+    },
+    {
+     "source": "def crc32(t: index, a: u32s) -> u32:\n    v = a[t]\n    crc = 0xFFFFFFFF\n    for i in range(4):\n        crc = crc ^ ((v >> (i * 8)) & 0xFF)\n        for _ in range(8):\n            if crc & 1:\n                crc = (crc >> 1) ^ 0xEDB88320\n            else:\n                crc = crc >> 1\n    return crc ^ 0xFFFFFFFF\n",
+     "ok": false,
+     "error": "RuntimeError: compile: type mismatch u32 / i32 (line 5)"
+    },
+    {
+     "source": "def crc32_byte(crc: u32, b: u32) -> u32:\n    crc = crc ^ u32(b)\n    for _ in range(8):\n        if (crc & u32(1)) != u32(0):\n            crc = (crc >> u32(1)) ^ u32(0xEDB88320)\n        else:\n            crc = crc >> u32(1)\n    return crc\n\ndef crc32(t: index, a: u32s) -> u32:\n    v = u32(a[t])\n    crc = u32(0xFFFFFFFF)\n    crc = crc32_byte(crc, v & u32(0xFF))\n    crc = crc32_byte(crc, (v >> u32(8)) & u32(0xFF))\n    crc = crc32_byte(crc, (v >> u32(16)) & u32(0xFF))\n    crc = crc32_byte(crc, (v >> u32(24)) & u32(0xFF))\n    return crc ^ u32(0xFFFFFFFF)\n",
+     "ok": true
+    }
+   ],
+   "input": 3079,
+   "output": 3786
+  },
+  "in_polygon": {
+   "attempts": [
+    {
+     "source": "def edge_crosses_right(px: i32, py: i32, ax: i32, ay: i32, bx: i32, by: i32) -> i32:\n    # Half-open rule: edge counts only if it straddles the horizontal line y = py.\n    if (ay > py) == (by > py):\n        return 0\n    # cross = (x_int - px) * (by - ay), exact in integers.\n    # |cross| <= 2 * 20000 * 20000 = 8e8, which fits in i32.\n    cross = (bx - ax) * (py - ay) - (px - ax) * (by - ay)\n    # Point is not on the boundary, so cross != 0 here.\n    if by > ay:\n        if cross > 0:\n            return 1\n        return 0\n    if cross < 0:\n        return 1\n    return 0\n\n\ndef in_polygon(t: index, px: i32s, py: i32s, vx: i32s, vy: i32s) -> i32:\n    x = px[t]\n    y = py[t]\n    n = len(vx)\n    count = 0\n    j = n - 1\n    for i in range(n):\n        count += edge_crosses_right(x, y, vx[j], vy[j], vx[i], vy[i])\n        j = i\n    return count % 2\n",
+     "ok": true
+    }
+   ],
+   "input": 812,
+   "output": 1522
+  },
+  "civil_date": {
+   "attempts": [
+    {
+     "source": "def civil_days_to_ymd_key(z: i32) -> i32:\n    z = z + 719468\n    era = z // 146097\n    doe = z - era * 146097\n    yoe = (doe - doe // 1460 + doe // 36524 - doe // 146096) // 365\n    y = yoe + era * 400\n    doy = doe - (365 * yoe + yoe // 4 - yoe // 100)\n    mp = (5 * doy + 2) // 153\n    d = doy - (153 * mp + 2) // 5 + 1\n    m = mp + 3\n    if mp >= 10:\n        m = mp - 9\n    if m <= 2:\n        y = y + 1\n    return y * 10000 + m * 100 + d\n\n\ndef civil_date(t: index, days: i32s) -> i32:\n    return civil_days_to_ymd_key(days[t])\n",
+     "ok": true
+    }
+   ],
+   "input": 771,
+   "output": 732
+  },
+  "morton": {
+   "attempts": [
+    {
+     "source": "def spread16(v: u32) -> u32:\n    v = v & 0x0000FFFF\n    v = (v | (v << 8)) & 0x00FF00FF\n    v = (v | (v << 4)) & 0x0F0F0F0F\n    v = (v | (v << 2)) & 0x33333333\n    v = (v | (v << 1)) & 0x55555555\n    return v\n\ndef morton(t: index, x: u32s, y: u32s) -> u32:\n    return spread16(x[t]) | (spread16(y[t]) << 1)\n",
+     "ok": true
+    }
+   ],
+   "input": 774,
+   "output": 539
+  }
+ }
+}

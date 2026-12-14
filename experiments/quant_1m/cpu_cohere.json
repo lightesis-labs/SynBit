@@ -1,0 +1,130 @@
+{
+ "faiss": "1.16.1",
+ "threads": 20,
+ "runs": [
+  {
+   "method": "flat_sq8",
+   "candidates": 10,
+   "build_s": 1.2,
+   "batch1_ms": 2525.274,
+   "batch16_ms": 7555.62,
+   "recall10": 0.992
+  },
+  {
+   "method": "flat_sq8",
+   "candidates": 100,
+   "build_s": 1.2,
+   "batch1_ms": 4936.169,
+   "batch16_ms": 7086.92,
+   "recall10": 1.0
+  },
+  {
+   "method": "flat_binary",
+   "candidates": 10,
+   "batch1_ms": 113.456,
+   "batch16_ms": 157.171,
+   "recall10": 0.5415
+  },
+  {
+   "method": "flat_binary",
+   "candidates": 100,
+   "batch1_ms": 113.716,
+   "batch16_ms": 167.474,
+   "recall10": 0.9075
+  },
+  {
+   "method": "flat_binary",
+   "candidates": 500,
+   "batch1_ms": 105.771,
+   "batch16_ms": 220.017,
+   "recall10": 0.9745
+  },
+  {
+   "method": "flat_binary",
+   "candidates": 1000,
+   "batch1_ms": 121.597,
+   "batch16_ms": 260.323,
+   "recall10": 0.99
+  },
+  {
+   "method": "hnsw_sq8",
+   "candidates": 10,
+   "build_s": 1366.8,
+   "index_MB": 1040,
+   "efSearch": 32,
+   "batch1_ms": 2.615,
+   "batch16_ms": 19.033,
+   "recall10": 0.9245
+  },
+  {
+   "method": "hnsw_sq8",
+   "candidates": 10,
+   "build_s": 1366.8,
+   "index_MB": 1040,
+   "efSearch": 64,
+   "batch1_ms": 6.302,
+   "batch16_ms": 22.043,
+   "recall10": 0.9585
+  },
+  {
+   "method": "hnsw_sq8",
+   "candidates": 10,
+   "build_s": 1366.8,
+   "index_MB": 1040,
+   "efSearch": 128,
+   "batch1_ms": 12.921,
+   "batch16_ms": 32.591,
+   "recall10": 0.97
+  },
+  {
+   "method": "hnsw_sq8",
+   "candidates": 100,
+   "build_s": 1366.8,
+   "index_MB": 1040,
+   "efSearch": 128,
+   "batch1_ms": 10.179,
+   "batch16_ms": 39.228,
+   "recall10": 0.977
+  },
+  {
+   "method": "hnsw_sq8",
+   "candidates": 10,
+   "build_s": 1366.8,
+   "index_MB": 1040,
+   "efSearch": 256,
+   "batch1_ms": 20.074,
+   "batch16_ms": 50.62,
+   "recall10": 0.9765
+  },
+  {
+   "method": "hnsw_sq8",
+   "candidates": 100,
+   "build_s": 1366.8,
+   "index_MB": 1040,
+   "efSearch": 256,
+   "batch1_ms": 19.38,
+   "batch16_ms": 56.745,
+   "recall10": 0.984
+  },
+  {
+   "method": "hnsw_sq8",
+   "candidates": 10,
+   "build_s": 1366.8,
+   "index_MB": 1040,
+   "efSearch": 512,
+   "batch1_ms": 44.922,
+   "batch16_ms": 88.241,
+   "recall10": 0.9835
+  },
+  {
+   "method": "hnsw_sq8",
+   "candidates": 100,
+   "build_s": 1366.8,
+   "index_MB": 1040,
+   "efSearch": 512,
+   "batch1_ms": 36.725,
+   "batch16_ms": 89.99,
+   "recall10": 0.9915
+  }
+ ]
+}

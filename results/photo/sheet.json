@@ -1,0 +1,82 @@
+[
+ {
+  "chuong_trinh": "mandelbrot",
+  "so_tu": 59,
+  "o_mm": 1.016,
+  "synbit_o": [
+   47,
+   72
+  ],
+  "qr_phien_ban": 11,
+  "qr_o": [
+   61,
+   61
+  ],
+  "synbit_mm2": 3493,
+  "qr_mm2": 3841
+ },
+ {
+  "chuong_trinh": "scan",
+  "so_tu": 27,
+  "o_mm": 0.593,
+  "synbit_o": [
+   47,
+   72
+  ],
+  "qr_phien_ban": 7,
+  "qr_o": [
+   45,
+   45
+  ],
+  "synbit_mm2": 1189,
+  "qr_mm2": 711
+ },
+ {
+  "chuong_trinh": "lookup",
+  "so_tu": 36,
+  "o_mm": 0.423,
+  "synbit_o": [
+   47,
+   72
+  ],
+  "qr_phien_ban": 8,
+  "qr_o": [
+   49,
+   49
+  ],
+  "synbit_mm2": 606,
+  "qr_mm2": 430
+ },
+ {
+  "chuong_trinh": "histogram",
+  "so_tu": 55,
+  "o_mm": 0.296,
+  "synbit_o": [
+   47,
+   72
+  ],
+  "qr_phien_ban": 11,
+  "qr_o": [
+   61,
+   61
+  ],
+  "synbit_mm2": 297,
+  "qr_mm2": 327
+ },
+ {
+  "chuong_trinh": "prefix",
+  "so_tu": 30,
+  "o_mm": 0.254,
+  "synbit_o": [
+   47,
+   72
+  ],
+  "qr_phien_ban": 7,
+  "qr_o": [
+   45,
+   45
+  ],
+  "synbit_mm2": 218,
+  "qr_mm2": 131
+ }
+]

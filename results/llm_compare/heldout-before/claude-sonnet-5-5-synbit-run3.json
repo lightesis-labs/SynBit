@@ -1,0 +1,198 @@
+{
+ "model": "claude-sonnet-5-5",
+ "target": "synbit",
+ "run": 3,
+ "repairs": 2,
+ "tasks": {
+  "bitrev8": {
+   "attempts": [
+    {
+     "source": "def bitrev8(t: index, a: u32s) -> u32:\n    x = a[t]\n    x = ((x >> 1) & 0x55555555) | ((x & 0x55555555) << 1)\n    x = ((x >> 2) & 0x33333333) | ((x & 0x33333333) << 2)\n    x = ((x >> 4) & 0x0F0F0F0F) | ((x & 0x0F0F0F0F) << 4)\n    return x\n",
+     "ok": true
+    }
+   ],
+   "input": 714,
+   "output": 205
+  },
+  "gray_decode": {
+   "attempts": [
+    {
+     "source": "def gray_decode(t: index, a: u32s) -> u32:\n    x = a[t]\n    x ^= x >> 16\n    x ^= x >> 8\n    x ^= x >> 4\n    x ^= x >> 2\n    x ^= x >> 1\n    return x\n",
+     "ok": true
+    }
+   ],
+   "input": 706,
+   "output": 138
+  },
+  "lcm_wrap": {
+   "attempts": [
+    {
+     "source": "def gcd_u32(x: u32, y: u32) -> u32:\n    while y != 0:\n        x, y = y, x % y\n    return x\n\ndef lcm_wrap(t: index, a: u32s, b: u32s) -> u32:\n    x = a[t]\n    y = b[t]\n    return (x // gcd_u32(x, y)) * y\n",
+     "ok": false,
+     "error": "RuntimeError: compile: unsupported assignment target (line 3)"
+    },
+    {
+     "source": "def gcd_u32(x: u32, y: u32) -> u32:\n    while y != 0:\n        r = x % y\n        x = y\n        y = r\n    return x\n\ndef lcm_wrap(t: index, a: u32s, b: u32s) -> u32:\n    x = a[t]\n    y = b[t]\n    g = gcd_u32(x, y)\n    q = x // g\n    return q * y\n",
+     "ok": true
+    }
+   ],
+   "input": 1615,
+   "output": 415
+  },
+  "icbrt": {
+   "attempts": [
+    {
+     "source": "def icbrt(t: index, a: u32s) -> u32:\n    x = a[t]\n    y = 0\n    for i in range(11):\n        s = 30 - 3 * i\n        y = 2 * y\n        b = 3 * y * (y + 1) + 1\n        if (x >> s) >= b:\n            x = x - (b << s)\n            y = y + 1\n    return y\n",
+     "ok": false,
+     "error": "RuntimeError: compile: type mismatch u32 / i32 (line 8)"
+    },
+    {
+     "source": "def icbrt(t: index, a: u32s) -> u32:\n    x = a[t]\n    y = u32(0)\n    for i in range(11):\n        s = u32(30 - 3 * i)\n        y = y * u32(2)\n        b = u32(3) * y * (y + u32(1)) + u32(1)\n        if (x >> s) >= b:\n            x = x - (b << s)\n            y = y + u32(1)\n    return y\n",
+     "ok": true
+    }
+   ],
+   "input": 1598,
+   "output": 809
+  },
+  "clz_ctz": {
+   "attempts": [
+    {
+     "source": "def clz_ctz(t: index, a: u32s) -> i32:\n    x = a[t]\n    if x == 0:\n        return 3232\n    lead = 0\n    while (x >> (31 - lead)) & 1 == 0:\n        lead += 1\n    trail = 0\n    while (x >> trail) & 1 == 0:\n        trail += 1\n    return lead * 100 + trail\n",
+     "ok": false,
+     "error": "RuntimeError: compile: type mismatch u32 / i32 (line 6)"
+    },
+    {
+     "source": "def clz_ctz(t: index, a: u32s) -> i32:\n    x = a[t]\n    if x == 0:\n        return 3232\n    y = x\n    lead = 0\n    while (y >> 31) == 0:\n        y = y << 1\n        lead += 1\n    z = x\n    trail = 0\n    while (z & 1) == 0:\n        z = z >> 1\n        trail += 1\n    return lead * 100 + trail\n",
+     "ok": true
+    }
+   ],
+   "input": 1666,
+   "output": 732
+  },
+  "xorshift": {
+   "attempts": [
+    {
+     "source": "def xorshift(t: index, a: u32s, k: i32s) -> u32:\n    x = a[t]\n    for _ in range(k[t]):\n        x ^= x << 13\n        x ^= x >> 17\n        x ^= x << 5\n    return x\n",
+     "ok": true
+    }
+   ],
+   "input": 773,
+   "output": 197
+  },
+  "digit_sum_base": {
+   "attempts": [
+    {
+     "source": "def digit_sum_base(t: index, a: i32s, b: i32) -> i32:\n    x = a[t]\n    n = x\n    if x < 0:\n        n = -x\n    s = 0\n    while n > 0:\n        s = s + n % b\n        n = n // b\n    if x < 0:\n        s = -s\n    return s\n",
+     "ok": true
+    }
+   ],
+   "input": 746,
+   "output": 271
+  },
+  "sat_mul": {
+   "attempts": [
+    {
+     "source": "def sat_mul(t: index, a: i32s, b: i32s) -> i32:\n    x = a[t]\n    y = b[t]\n    neg = (x < 0) != (y < 0)\n\n    # Magnitudes as bit patterns (INT_MIN stays 0x80000000, which the limbs read correctly)\n    ux = 0 - x if x < 0 else x\n    uy = 0 - y if y < 0 else y\n\n    xh = (ux >> 16) & 65535\n    xl = ux & 65535\n    yh = (uy >> 16) & 65535\n    yl = uy & 65535\n\n    # When at most one high limb is nonzero, mid fits in i32\n    mid = xh * yl + xl * yh\n    low = xl * yl\n    mag = (mid << 16) + low\n\n    over = (xh != 0 and yh != 0) or mid >= 32768 or low < 0 or mag < 0\n\n    if over:\n        return -2147483647 - 1 if neg else 2147483647\n    return 0 - mag if neg else mag\n",
+     "ok": false,
+     "error": "RuntimeError: compile: unsupported expression: IfExp (line 7)"
+    },
+    {
+     "source": "def sat_mul(t: index, a: i32s, b: i32s) -> i32:\n    x = a[t]\n    y = b[t]\n\n    neg = 0\n    ux = x\n    if x < 0:\n        neg = 1\n        ux = 0 - x\n    uy = y\n    if y < 0:\n        neg = 1 - neg\n        uy = 0 - y\n\n    xh = (ux >> 16) & 65535\n    xl = ux & 65535\n    yh = (uy >> 16) & 65535\n    yl = uy & 65535\n\n    mid = xh * yl + xl * yh\n    low = xl * yl\n    mag = (mid << 16) + low\n\n    over = 0\n    if xh != 0:\n        if yh != 0:\n            over = 1\n    if mid >= 32768:\n        over = 1\n    if low < 0:\n        over = 1\n    if mag < 0:\n        over = 1\n\n    result = mag\n    if neg == 1:\n        result = 0 - mag\n    if over == 1:\n        result = 2147483647\n        if neg == 1:\n            result = -2147483647 - 1\n    return result\n",
+     "ok": true
+    }
+   ],
+   "input": 1838,
+   "output": 1975
+  },
+  "distinct_count": {
+   "attempts": [
+    {
+     "source": "def distinct_count(t: index, a: i32s) -> i32:\n    count = 0\n    for i in range(16):\n        x = a[t * 16 + i]\n        seen = 0\n        for j in range(i):\n            if a[t * 16 + j] == x:\n                seen = 1\n        if seen == 0:\n            count += 1\n    return count\n",
+     "ok": true
+    }
+   ],
+   "input": 715,
+   "output": 208
+  },
+  "second_distinct": {
+   "attempts": [
+    {
+     "source": "def second_distinct(t: index, a: i32s) -> i32:\n    base = t * 10\n    m1 = a[base]\n    m2 = -2147483648\n    for i in range(1, 10):\n        v = a[base + i]\n        if v > m1:\n            m2 = m1\n            m1 = v\n        elif v < m1 and v > m2:\n            m2 = v\n    return m2\n",
+     "ok": true
+    }
+   ],
+   "input": 732,
+   "output": 345
+  },
+  "nibble_matches": {
+   "attempts": [
+    {
+     "source": "def nibble_matches(t: index, a: u32s, b: u32s) -> i32:\n    x = a[t] ^ b[t]\n    x = x | (x >> 1)\n    x = x | (x >> 2)\n    x = x & 0x11111111\n    x = x + (x >> 16)\n    x = x + (x >> 8)\n    x = x + (x >> 4)\n    return 8 - (x & 15)\n",
+     "ok": false,
+     "error": "RuntimeError: compile: type mismatch i32 / u32 (line 9)"
+    },
+    {
+     "source": "def nibble_matches(t: index, a: u32s, b: u32s) -> i32:\n    x = a[t] ^ b[t]\n    x = x | (x >> 1)\n    x = x | (x >> 2)\n    x = x & 0x11111111\n    x = x + (x >> 16)\n    x = x + (x >> 8)\n    x = x + (x >> 4)\n    return 8 - i32(x & 15)\n",
+     "ok": true
+    }
+   ],
+   "input": 1620,
+   "output": 767
+  },
+  "weekday": {
+   "attempts": [
+    {
+     "source": "def weekday(t: index, y: i32s, m: i32s, d: i32s) -> i32:\n    yy = y[t]\n    mm = m[t]\n    if mm < 3:\n        mm += 12\n        yy -= 1\n    h = d[t] + (13 * (mm + 1)) // 5 + yy + yy // 4 - yy // 100 + yy // 400\n    return (h + 5) % 7\n",
+     "ok": true
+    }
+   ],
+   "input": 753,
+   "output": 295
+  },
+  "max_subarray": {
+   "attempts": [
+    {
+     "source": "def max_subarray(t: index, a: i32s) -> i32:\n    base = t * 32\n    cur = a[base]\n    best = cur\n    for i in range(1, 32):\n        x = a[base + i]\n        cur = max(x, cur + x)\n        best = max(best, cur)\n    return best\n",
+     "ok": true
+    }
+   ],
+   "input": 723,
+   "output": 206
+  },
+  "group_totals": {
+   "attempts": [
+    {
+     "source": "def group_totals(t: index, keys: i32s, values: i32s, totals: i32s) -> None:\n    # Assumes SynBit provides atomic_add(array, index, amount); many threads share each key.\n    k = keys[t]\n    atomic_add(totals, k, values[t])\n    atomic_add(totals, 16 + k, 1)\n",
+     "ok": true
+    }
+   ],
+   "input": 785,
+   "output": 408
+  },
+  "nearest": {
+   "attempts": [
+    {
+     "source": "def nearest(t: index, px: i32s, py: i32s, cx: i32s, cy: i32s) -> i32:\n    x = px[t]\n    y = py[t]\n    best = 0\n    best_d = 2147483647\n    for j in range(len(cx)):\n        dx = cx[j] - x\n        dy = cy[j] - y\n        d = dx * dx + dy * dy\n        if d < best_d:\n            best_d = d\n            best = j\n    return best\n",
+     "ok": true
+    }
+   ],
+   "input": 776,
+   "output": 258
+  },
+  "rotl_and_count": {
+   "attempts": [
+    {
+     "source": "def popcount32(x: u32) -> i32:\n    c = 0\n    while x != 0:\n        x = x & (x - 1)\n        c = c + 1\n    return c\n\ndef rotl_and_count(t: index, a: u32s, b: u32s, r: i32s) -> i32:\n    x = a[t]\n    s = r[t] & 31\n    if s != 0:\n        x = ((x << s) | (x >> (32 - s))) & 0xFFFFFFFF\n    return popcount32(x & b[t])\n",
+     "ok": false,
+     "error": "RuntimeError: compile: type mismatch u32 / i32 (line 12)"
+    },
+    {
+     "source": "def popcount32(x: u32) -> i32:\n    c = 0\n    while x != 0:\n        x = x & (x - 1)\n        c = c + 1\n    return c\n\ndef rotl_and_count(t: index, a: u32s, b: u32s, r: i32s) -> i32:\n    x = a[t]\n    s = u32(r[t] & 31)\n    if s != 0:\n        x = (x << s) | (x >> (32 - s))\n    return popcount32(x & b[t])\n",
+     "ok": true
+    }
+   ],
+   "input": 1721,
+   "output": 837
+  }
+ }
+}

@@ -1,0 +1,206 @@
+[
+ {
+  "kernel": "mandel",
+  "threads": 1,
+  "ms": {
+   "scalar": {
+    "median": 940.52,
+    "best": 931.64
+   },
+   "ispc8": {
+    "median": 326.79,
+    "best": 323.7
+   },
+   "ispc16": {
+    "median": 432.44,
+    "best": 430.26
+   },
+   "hand": {
+    "median": 108.97,
+    "best": 107.65
+   }
+  }
+ },
+ {
+  "kernel": "mandel",
+  "threads": 16,
+  "ms": {
+   "scalar": {
+    "median": 85.0,
+    "best": 83.07
+   },
+   "ispc8": {
+    "median": 29.52,
+    "best": 28.91
+   },
+   "ispc16": {
+    "median": 39.82,
+    "best": 38.99
+   },
+   "hand": {
+    "median": 9.41,
+    "best": 8.73
+   }
+  }
+ },
+ {
+  "kernel": "mandel_pixel",
+  "threads": 1,
+  "ms": {
+   "scalar": {
+    "median": 1003.43,
+    "best": 998.08
+   },
+   "ispc8": {
+    "median": 340.82,
+    "best": 339.5
+   },
+   "ispc16": {
+    "median": 400.62,
+    "best": 395.64
+   }
+  }
+ },
+ {
+  "kernel": "mandel_pixel",
+  "threads": 16,
+  "ms": {
+   "scalar": {
+    "median": 90.77,
+    "best": 88.39
+   },
+   "ispc8": {
+    "median": 32.2,
+    "best": 29.8
+   },
+   "ispc16": {
+    "median": 39.98,
+    "best": 36.89
+   }
+  }
+ },
+ {
+  "kernel": "times_a",
+  "threads": 1,
+  "ms": {
+   "scalar": {
+    "median": 52.86,
+    "best": 51.96
+   },
+   "ispc8": {
+    "median": 7.04,
+    "best": 6.88
+   },
+   "ispc16": {
+    "median": 26.31,
+    "best": 25.68
+   },
+   "hand": {
+    "median": 4.83,
+    "best": 4.62
+   }
+  }
+ },
+ {
+  "kernel": "times_a",
+  "threads": 16,
+  "ms": {
+   "scalar": {
+    "median": 5.85,
+    "best": 5.21
+   },
+   "ispc8": {
+    "median": 1.27,
+    "best": 1.13
+   },
+   "ispc16": {
+    "median": 18.55,
+    "best": 17.26
+   },
+   "hand": {
+    "median": 1.44,
+    "best": 0.88
+   }
+  }
+ },
+ {
+  "kernel": "times_at",
+  "threads": 1,
+  "ms": {
+   "scalar": {
+    "median": 52.73,
+    "best": 51.59
+   },
+   "ispc8": {
+    "median": 6.83,
+    "best": 6.79
+   },
+   "ispc16": {
+    "median": 26.49,
+    "best": 25.87
+   },
+   "hand": {
+    "median": 4.67,
+    "best": 4.63
+   }
+  }
+ },
+ {
+  "kernel": "times_at",
+  "threads": 16,
+  "ms": {
+   "scalar": {
+    "median": 12.02,
+    "best": 4.8
+   },
+   "ispc8": {
+    "median": 7.86,
+    "best": 1.09
+   },
+   "ispc16": {
+    "median": 24.14,
+    "best": 16.43
+   },
+   "hand": {
+    "median": 7.55,
+    "best": 0.75
+   }
+  }
+ },
+ {
+  "kernel": "fannkuch",
+  "threads": 1,
+  "ms": {
+   "scalar": {
+    "median": 174.86,
+    "best": 172.57
+   },
+   "ispc8": {
+    "median": 202.28,
+    "best": 199.34
+   },
+   "ispc16": {
+    "median": 255.62,
+    "best": 254.08
+   }
+  }
+ },
+ {
+  "kernel": "fannkuch",
+  "threads": 16,
+  "ms": {
+   "scalar": {
+    "median": 19.01,
+    "best": 18.11
+   },
+   "ispc8": {
+    "median": 23.84,
+    "best": 22.57
+   },
+   "ispc16": {
+    "median": 40.8,
+    "best": 39.81
+   }
+  }
+ }
+]

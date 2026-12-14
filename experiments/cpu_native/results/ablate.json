@@ -1,0 +1,10 @@
+{
+ "median_ms": {
+  "ispc8": 325.3,
+  "ispc8 without budget": 325.1,
+  "hand": 107.9,
+  "hand keeping left lanes": 226.4
+ },
+ "repeats": 7,
+ "threads": 1
+}

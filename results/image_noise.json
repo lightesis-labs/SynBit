@@ -1,0 +1,96 @@
+{
+ "program": "mandelbrot",
+ "words_used": 59,
+ "image": [
+  39,
+  64
+ ],
+ "trials": 500,
+ "correct_percent": {
+  "flips 0.001": {
+   "now": 94.6,
+   "lenient": 95.0,
+   "soft": 95.6,
+   "x4": 100.0,
+   "x8": 100.0
+  },
+  "flips 0.003": {
+   "now": 70.8,
+   "lenient": 72.6,
+   "soft": 73.4,
+   "x4": 100.0,
+   "x8": 100.0
+  },
+  "flips 0.01": {
+   "now": 1.0,
+   "lenient": 2.0,
+   "soft": 2.2,
+   "x4": 100.0,
+   "x8": 100.0
+  },
+  "flips 0.03": {
+   "now": 0.0,
+   "lenient": 0.0,
+   "soft": 0.0,
+   "x4": 100.0,
+   "x8": 100.0
+  },
+  "flips 0.1": {
+   "now": 0.0,
+   "lenient": 0.0,
+   "soft": 0.0,
+   "x4": 100.0,
+   "x8": 100.0
+  },
+  "grey noise 0.15": {
+   "now": 99.6,
+   "lenient": 99.8,
+   "soft": 100.0,
+   "x4": 100.0,
+   "x8": 100.0
+  },
+  "grey noise 0.2": {
+   "now": 21.0,
+   "lenient": 24.8,
+   "soft": 97.2,
+   "x4": 100.0,
+   "x8": 100.0
+  },
+  "grey noise 0.3": {
+   "now": 0.0,
+   "lenient": 0.0,
+   "soft": 0.0,
+   "x4": 100.0,
+   "x8": 100.0
+  },
+  "grey noise 0.5": {
+   "now": 0.0,
+   "lenient": 0.0,
+   "soft": 0.0,
+   "x4": 100.0,
+   "x8": 100.0
+  },
+  "grey noise 0.8": {
+   "now": 0.0,
+   "lenient": 0.0,
+   "soft": 0.0,
+   "x4": 96.8,
+   "x8": 100.0
+  },
+  "blur 3x3": {
+   "now": 0.0,
+   "lenient": 0.0,
+   "soft": 0.0,
+   "x4": 100.0,
+   "x8": 100.0
+  },
+  "shift 1px": {
+   "now": 0.0,
+   "lenient": 0.0,
+   "soft": 0.0,
+   "x4": 100.0,
+   "x8": 100.0
+  }
+ },
+ "accepted_but_wrong": 0
+}

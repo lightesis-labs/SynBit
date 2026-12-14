@@ -1,0 +1,106 @@
+{
+ "n": 16777216,
+ "repeats": 20,
+ "seed": 2026,
+ "rows": [
+  {
+   "name": "fused filter+map+sum",
+   "launches": 5,
+   "cuda_ms": 2.428649997455068,
+   "vulkan_ms": 0.19672,
+   "cuda_GBps": 27.6
+  },
+  {
+   "name": "step 1 of unfused: collect kept values",
+   "launches": 11,
+   "cuda_ms": 3.14579999394482,
+   "vulkan_ms": 2.4980640000000003,
+   "cuda_GBps": 21.3,
+   "note": "then step 2 sums 8390012 kept values"
+  },
+  {
+   "name": "step 2 of unfused: sum kept values",
+   "launches": 5,
+   "cuda_ms": 0.8129500056384131,
+   "vulkan_ms": 0.064576
+  },
+  {
+   "name": "sum, 16384 workers, fan 32",
+   "launches": 4,
+   "cuda_ms": 1.3564500040956773,
+   "vulkan_ms": 0.3252,
+   "cuda_GBps": 49.5
+  },
+  {
+   "name": "sum, 65536 workers, fan 32",
+   "launches": 5,
+   "cuda_ms": 1.057049994415138,
+   "vulkan_ms": 0.163072,
+   "cuda_GBps": 63.5
+  },
+  {
+   "name": "sum, 262144 workers, fan 32",
+   "launches": 5,
+   "cuda_ms": 1.1177000051247887,
+   "vulkan_ms": 0.173984,
+   "cuda_GBps": 60.0
+  },
+  {
+   "name": "sum, pairwise tree (agent layer)",
+   "launches": 24,
+   "cuda_ms": 24.025749997235835,
+   "vulkan_ms": 0.383104,
+   "cuda_GBps": 2.8
+  },
+  {
+   "name": "scan, chunk 4",
+   "launches": 23,
+   "cuda_ms": 6.510699997306801,
+   "vulkan_ms": 0.748256,
+   "cuda_GBps": 10.3
+  },
+  {
+   "name": "scan, chunk 8",
+   "launches": 15,
+   "cuda_ms": 4.905449997750111,
+   "vulkan_ms": 0.9532480000000001,
+   "cuda_GBps": 13.7
+  },
+  {
+   "name": "scan, chunk 16",
+   "launches": 11,
+   "cuda_ms": 4.145000006246846,
+   "vulkan_ms": 1.0078079999999998,
+   "cuda_GBps": 16.2
+  },
+  {
+   "name": "scan, chunk 32",
+   "launches": 9,
+   "cuda_ms": 4.912000003969297,
+   "vulkan_ms": 1.706576,
+   "cuda_GBps": 13.7
+  },
+  {
+   "name": "scan, chunk 128",
+   "launches": 7,
+   "cuda_ms": 4.5804499968653545,
+   "vulkan_ms": 1.6263839999999998,
+   "cuda_GBps": 14.7
+  },
+  {
+   "name": "scan, Hillis-Steele (agent layer)",
+   "launches": 24,
+   "cuda_ms": 16.015100001823157,
+   "vulkan_ms": 13.11928,
+   "cuda_GBps": 4.2
+  },
+  {
+   "name": "numpy cumsum (CPU, one thread)",
+   "cpu_ms": 119.10280000302009
+  },
+  {
+   "name": "numpy filter+square+sum (CPU)",
+   "cpu_ms": 294.1322999977274
+  }
+ ]
+}

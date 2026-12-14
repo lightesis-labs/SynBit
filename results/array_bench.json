@@ -1,0 +1,80 @@
+{
+ "repeat": 7,
+ "python": "3.14.5",
+ "numpy": "2.5.5",
+ "ms": {
+  "65536": {
+   "numpy": {
+    "filter_sum": 0.05,
+    "dot": 0.0,
+    "filter_array": 0.04,
+    "long_chain_sum": 0.18
+   },
+   "cpu": {
+    "filter_sum": 29.62,
+    "dot": 52.19,
+    "filter_array": 34.0,
+    "filter_sum_stored_first": 55.71,
+    "long_chain_sum": 51.87
+   },
+   "gpu": {
+    "filter_sum": 1.41,
+    "dot": 1.15,
+    "filter_array": 0.37,
+    "filter_sum_stored_first": 1.47,
+    "long_chain_sum": 1.61
+   },
+   "vulkan": {
+    "filter_sum": 1.85,
+    "dot": 1.75,
+    "filter_array": 0.63,
+    "filter_sum_stored_first": 2.14,
+    "long_chain_sum": 2.29
+   }
+  },
+  "1048576": {
+   "numpy": {
+    "filter_sum": 7.33,
+    "dot": 0.14,
+    "filter_array": 7.38,
+    "long_chain_sum": 38.94
+   },
+   "gpu": {
+    "filter_sum": 2.09,
+    "dot": 1.62,
+    "filter_array": 4.9,
+    "filter_sum_stored_first": 4.99,
+    "long_chain_sum": 3.3
+   },
+   "vulkan": {
+    "filter_sum": 46.46,
+    "dot": 42.62,
+    "filter_array": 18.02,
+    "filter_sum_stored_first": 41.34,
+    "long_chain_sum": 35.26
+   }
+  },
+  "16777216": {
+   "numpy": {
+    "filter_sum": 448.76,
+    "dot": 57.63,
+    "filter_array": 503.65,
+    "long_chain_sum": 2973.57
+   },
+   "gpu": {
+    "filter_sum": 26.2,
+    "dot": 23.57,
+    "filter_array": 329.74,
+    "filter_sum_stored_first": 274.21,
+    "long_chain_sum": 32.0
+   },
+   "vulkan": {
+    "filter_sum": 45.68,
+    "dot": 94.1,
+    "filter_array": 205.92,
+    "filter_sum_stored_first": 152.03,
+    "long_chain_sum": 54.35
+   }
+  }
+ }
+}

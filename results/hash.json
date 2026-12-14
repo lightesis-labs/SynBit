@@ -1,0 +1,180 @@
+{
+ "seed": 2026,
+ "repeats": 15,
+ "logical_processors": 20,
+ "compile_ms": {
+  "sha256": 569.6,
+  "chacha20": 17.2,
+  "aes_ctr": 7.8,
+  "speck32": 0.7
+ },
+ "memory_ceiling_64_mib": {
+  "words": 16777216,
+  "gpu": {
+   "empty_launch_ms": 0.113,
+   "copy_ms": 0.686,
+   "copy_gb_s": 234.2,
+   "copy_one_thread_per_64_bytes_ms": 1.283,
+   "strided_gb_s": 114.7
+  },
+  "vulkan": {
+   "empty_launch_ms": 0.592,
+   "copy_ms": 1.202,
+   "copy_gb_s": 220.0,
+   "copy_one_thread_per_64_bytes_ms": 1.337,
+   "strided_gb_s": 180.2
+  }
+ },
+ "sha256_1m_x_32_bytes": {
+  "messages": 1048576,
+  "bytes_each": 32,
+  "hashlib_loop_ms": 1887.937,
+  "hashlib_threads_ms": 1837.5,
+  "gpu": {
+   "correct": true,
+   "call_ms": 178.462,
+   "resident_ms": 7.514,
+   "resident_reused_ms": 0.483
+  },
+  "vulkan": {
+   "correct": true,
+   "call_ms": 305.891,
+   "resident_ms": 5.736,
+   "resident_reused_ms": 4.021
+  }
+ },
+ "sha256_64k_x_1_kib": {
+  "messages": 65536,
+  "bytes_each": 1024,
+  "hashlib_loop_ms": 203.462,
+  "hashlib_threads_ms": 291.55,
+  "gpu": {
+   "correct": true,
+   "call_ms": 446.49,
+   "resident_ms": 11.788,
+   "resident_reused_ms": 1.044
+  },
+  "vulkan": {
+   "correct": true,
+   "call_ms": 533.489,
+   "resident_ms": 4.655,
+   "resident_reused_ms": 6.328
+  }
+ },
+ "sha256_1k_x_32_bytes": {
+  "messages": 1024,
+  "bytes_each": 32,
+  "hashlib_loop_ms": 1.649,
+  "hashlib_threads_ms": 12.844,
+  "gpu": {
+   "correct": true,
+   "call_ms": 3.616,
+   "resident_ms": 1.701,
+   "resident_reused_ms": 1.441
+  },
+  "vulkan": {
+   "correct": true,
+   "call_ms": 13.032,
+   "resident_ms": 4.573,
+   "resident_reused_ms": 4.827
+  }
+ },
+ "chacha20_64_mib": {
+  "cipher": "chacha20",
+  "bytes": 67108864,
+  "openssl_1_ms": 233.067,
+  "openssl_threads_ms": 62.719,
+  "gpu": {
+   "correct": true,
+   "call_ms": 165.126,
+   "resident_ms": 5.957,
+   "resident_reused_ms": 1.151
+  },
+  "vulkan": {
+   "correct": true,
+   "call_ms": 250.627,
+   "resident_ms": 14.824,
+   "resident_reused_ms": 2.579
+  }
+ },
+ "chacha20_1_mib": {
+  "cipher": "chacha20",
+  "bytes": 1048576,
+  "openssl_1_ms": 1.306,
+  "openssl_threads_ms": 3.436,
+  "gpu": {
+   "correct": true,
+   "call_ms": 5.313,
+   "resident_ms": 2.296,
+   "resident_reused_ms": 0.306
+  },
+  "vulkan": {
+   "correct": true,
+   "call_ms": 7.854,
+   "resident_ms": 2.677,
+   "resident_reused_ms": 3.713
+  }
+ },
+ "aes_64_mib": {
+  "cipher": "aes-256-ctr",
+  "bytes": 67108864,
+  "openssl_1_ms": 115.214,
+  "openssl_threads_ms": 44.811,
+  "gpu": {
+   "correct": true,
+   "call_ms": 210.849,
+   "resident_ms": 28.527,
+   "resident_reused_ms": 6.143
+  },
+  "vulkan": {
+   "correct": true,
+   "call_ms": 254.672,
+   "resident_ms": 23.14,
+   "resident_reused_ms": 10.943
+  }
+ },
+ "aes_1_mib": {
+  "cipher": "aes-256-ctr",
+  "bytes": 1048576,
+  "openssl_1_ms": 1.419,
+  "openssl_threads_ms": 2.906,
+  "gpu": {
+   "correct": true,
+   "call_ms": 8.1,
+   "resident_ms": 3.37,
+   "resident_reused_ms": 1.251
+  },
+  "vulkan": {
+   "correct": true,
+   "call_ms": 20.42,
+   "resident_ms": 4.784,
+   "resident_reused_ms": 5.16
+  }
+ },
+ "speck32_4m_words": {
+  "words": 4194304,
+  "numpy_ms": 7266.103,
+  "gpu": {
+   "correct": true,
+   "resident_ms": 6.869,
+   "resident_reused_ms": 0.937
+  },
+  "vulkan": {
+   "correct": true,
+   "resident_ms": 18.627,
+   "resident_reused_ms": 9.747
+  }
+ },
+ "chain_1m_speck_groupby_chacha": {
+  "rows": 1048576,
+  "cpu_chain_ms": 1714.169,
+  "gpu": {
+   "correct": true,
+   "resident_ms": 59.725
+  },
+  "vulkan": {
+   "correct": true,
+   "resident_ms": 184.212
+  }
+ }
+}

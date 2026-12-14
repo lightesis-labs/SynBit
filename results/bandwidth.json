@@ -1,0 +1,104 @@
+{
+ "gpu": "NVIDIA GeForce RTX 4070",
+ "driver": "610.88",
+ "gpu_load_before": "4 %, 4541 MiB",
+ "cpu_busy_before_pct": 55,
+ "file_bytes": 2147483648,
+ "ram_copy_GBs": {
+  "1": 3.2972326188681302,
+  "4": 4.624195196623577,
+  "8": 6.070223617745747
+ },
+ "link": [
+  {
+   "bytes": 4096,
+   "pageable_to_gpu_GBs": 0.44521752226784705,
+   "pageable_from_gpu_GBs": 0.19883498246399,
+   "pinned_to_gpu_GBs": 0.20791888796028285,
+   "pinned_from_gpu_GBs": 0.21557895694214926
+  },
+  {
+   "bytes": 65536,
+   "pageable_to_gpu_GBs": 4.228128593262272,
+   "pageable_from_gpu_GBs": 1.6507809934268942,
+   "pinned_to_gpu_GBs": 2.6532794700572215,
+   "pinned_from_gpu_GBs": 2.7652330839268178
+  },
+  {
+   "bytes": 1048576,
+   "pageable_to_gpu_GBs": 7.0754119201525905,
+   "pageable_from_gpu_GBs": 3.2564472798754074,
+   "pinned_to_gpu_GBs": 13.273113098017447,
+   "pinned_from_gpu_GBs": 11.20273508190473
+  },
+  {
+   "bytes": 16777216,
+   "pageable_to_gpu_GBs": 3.2709225617125726,
+   "pageable_from_gpu_GBs": 2.9808144399769785,
+   "pinned_to_gpu_GBs": 5.406772808421756,
+   "pinned_from_gpu_GBs": 10.043831412358388
+  },
+  {
+   "bytes": 268435456,
+   "pageable_to_gpu_GBs": 1.3595199968600697,
+   "pageable_from_gpu_GBs": 1.6480606288280188,
+   "pinned_to_gpu_GBs": 11.479253525050188,
+   "pinned_from_gpu_GBs": 10.738277304975423
+  }
+ ],
+ "pcie_gen_width_under_load": "4, 16",
+ "gpu_memory": {
+  "copy_read_plus_write_GBs": 399.1605291949393,
+  "kernel_read_GBs": 181.54397234080162,
+  "latency_us": {
+   "to_gpu_4B": 17.099999240599573,
+   "from_gpu_4B": 19.60000372491777,
+   "empty_kernel_and_wait": 30.000010156072676
+  }
+ },
+ "disks": [
+  {
+   "dir": "C:\\Users\\thang\\AppData\\Local\\Temp",
+   "write_GBs": 3.090745034288102,
+   "read_GBs_by_depth": {
+    "1": 3.5233599277964185,
+    "4": 5.972626799388957,
+    "8": 5.9284479826491205
+   },
+   "cached_read_GBs": 0.9882435389332913,
+   "to_gpu": {
+    "naive_GBs": 1.0914247050687507,
+    "overlapped_GBs": 4.11188952672374
+   }
+  },
+  {
+   "dir": "H:\\SynBit",
+   "write_GBs": 2.241568556712458,
+   "read_GBs_by_depth": {
+    "1": 2.4159679971467014,
+    "4": 3.5332315469958155,
+    "8": 3.509519897332755
+   },
+   "cached_read_GBs": 1.0581136441918588,
+   "to_gpu": {
+    "naive_GBs": 0.9275579892255307,
+    "overlapped_GBs": 3.293120382232227
+   }
+  },
+  {
+   "dir": "D:\\bandwidth_npjhqY",
+   "write_GBs": 0.10294838944374377,
+   "read_GBs_by_depth": {
+    "1": 0.15204589400962332,
+    "4": 0.13160450343691066,
+    "8": 0.13095890167359606
+   },
+   "cached_read_GBs": 1.1352471894664182,
+   "to_gpu": {
+    "naive_GBs": 0.13775716149446723,
+    "overlapped_GBs": 0.1379758592642054
+   }
+  }
+ ],
+ "cpu_busy_after_pct": 41
+}

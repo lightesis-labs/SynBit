@@ -1,0 +1,75 @@
+{
+ "model": "claude-haiku-5-5",
+ "spec": false,
+ "tokens": {
+  "calls": 24,
+  "input": 18886,
+  "output": 9014
+ },
+ "tasks": 16,
+ "pass_at_1": 0.625,
+ "pass_after_repairs": 0.9375,
+ "mean_repair_rounds_when_passed": 0.4,
+ "per_task": {
+  "square": [
+   "pass"
+  ],
+  "clamp": [
+   "pass"
+  ],
+  "digit_sum": [
+   "pass"
+  ],
+  "popcount": [
+   "compile",
+   "compile",
+   "pass"
+  ],
+  "lower_bound": [
+   "pass"
+  ],
+  "window_sum": [
+   "pass"
+  ],
+  "gcd": [
+   "pass"
+  ],
+  "axpy_f32": [
+   "pass"
+  ],
+  "collatz_steps": [
+   "pass"
+  ],
+  "divisor_count": [
+   "pass"
+  ],
+  "saturating_add": [
+   "wrong",
+   "pass"
+  ],
+  "isqrt": [
+   "compile",
+   "pass"
+  ],
+  "fnv1a": [
+   "compile",
+   "compile",
+   "compile"
+  ],
+  "matmul": [
+   "compile",
+   "pass"
+  ],
+  "mandelbrot": [
+   "compile",
+   "pass"
+  ],
+  "histogram": [
+   "pass"
+  ]
+ },
+ "prompt_chars": 7909,
+ "prompt_words": 1206,
+ "answer_chars": 4330,
+ "answer_words": 841
+}

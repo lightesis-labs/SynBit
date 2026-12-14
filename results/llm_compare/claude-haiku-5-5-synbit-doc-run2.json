@@ -1,0 +1,189 @@
+{
+ "model": "claude-haiku-5-5",
+ "target": "synbit-doc",
+ "run": 2,
+ "repairs": 2,
+ "tasks": {
+  "mulhi": {
+   "attempts": [
+    {
+     "source": "def mulhi(t: index, a: u32s, b: u32s) -> u32:\n    x = a[t]\n    y = b[t]\n    al = x % 65536\n    ah = x // 65536\n    bl = y % 65536\n    bh = y // 65536\n    lo = al * bl\n    tt = ah * bl + lo // 65536\n    t1 = tt // 65536\n    t0 = tt % 65536\n    w = al * bh + t0\n    return ah * bh + t1 + w // 65536\n",
+     "ok": true
+    }
+   ],
+   "input": 1573,
+   "output": 1283
+  },
+  "modpow": {
+   "attempts": [
+    {
+     "source": "def addmod(x: u32, y: u32, m: u32) -> u32:\n    # x, y < m; returns (x + y) mod m without overflowing 32 bits\n    if x >= m - y:\n        return x - (m - y)\n    return x + y\n\ndef mulmod(x: u32, y: u32, m: u32) -> u32:\n    # x, y < m; returns (x * y) mod m by double-and-add, MSB first\n    r: u32 = u32(0)\n    for i in range(31, -1, -1):\n        r = addmod(r, r, m)\n        if ((y >> u32(i)) & u32(1)) == u32(1):\n            r = addmod(r, x, m)\n    return r\n\ndef modpow(t: index, a: u32s, e: u32s, m: u32s) -> u32:\n    mod: u32 = m[t]\n    base: u32 = a[t] % mod\n    exp: u32 = e[t]\n    result: u32 = u32(1) % mod\n    for i in range(32):\n        if (exp & u32(1)) == u32(1):\n            result = mulmod(result, base, mod)\n        base = mulmod(base, base, mod)\n        exp = exp >> u32(1)\n    return result\n",
+     "ok": false,
+     "error": "RuntimeError: compile: mulmod: unknown name u32 (a helper sees only its parameters and locals) (line 9)"
+    },
+    {
+     "source": "def addmod(x: u32, y: u32, m: u32) -> u32:\n    # x, y < m; returns (x + y) mod m without overflowing 32 bits\n    if x >= m - y:\n        return x - (m - y)\n    return x + y\n\ndef mulmod(x: u32, y: u32, m: u32, zero: u32, top: u32, one: u32) -> u32:\n    # x, y < m; returns (x * y) mod m by double-and-add, MSB first\n    r: u32 = zero\n    hb: u32 = top\n    for i in range(32):\n        r = addmod(r, r, m)\n        if (y & hb) != zero:\n            r = addmod(r, x, m)\n        hb = hb >> one\n    return r\n\ndef modpow(t: index, a: u32s, e: u32s, m: u32s) -> u32:\n    mod: u32 = m[t]\n    zero: u32 = u32(0)\n    one: u32 = u32(1)\n    top: u32 = one << u32(31)\n    base: u32 = a[t] % mod\n    exp: u32 = e[t]\n    result: u32 = one % mod\n    for i in range(32):\n        if (exp & one) == one:\n            result = mulmod(result, base, mod, zero, top, one)\n        base = mulmod(base, base, mod, zero, top, one)\n        exp = exp >> one\n    return result\n",
+     "ok": false,
+     "error": "RuntimeError: compile: mulmod: unknown name u32 (a helper sees only its parameters and locals) (line 9)"
+    },
+    {
+     "source": "def modpow(t: index, a: u32s, e: u32s, m: u32s) -> u32:\n    mod: u32 = m[t]\n    base: u32 = a[t] % mod\n    ex: u32 = e[t]\n    one: u32 = u32(1) % mod\n    result: u32 = one\n    for i in range(32):\n        # result = result * (bit ? base : 1) mod mod, via double-and-add\n        op: u32 = one\n        if (ex & u32(1)) == u32(1):\n            op = base\n        x: u32 = result\n        y: u32 = op\n        r: u32 = u32(0)\n        for j in range(32):\n            # r = 2r mod mod\n            if r >= mod - r:\n                r = r - (mod - r)\n            else:\n                r = r + r\n            # r = r + x if bit j of y is set\n            if ((y >> u32(31 - j)) & u32(1)) == u32(1):\n                if r >= mod - x:\n                    r = r - (mod - x)\n                else:\n                    r = r + x\n        result = r\n\n        # base = base * base mod mod, via double-and-add\n        x2: u32 = base\n        y2: u32 = base\n        r2: u32 = u32(0)\n        for j in range(32):\n            if r2 >= mod - r2:\n                r2 = r2 - (mod - r2)\n            else:\n                r2 = r2 + r2\n            if ((y2 >> u32(31 - j)) & u32(1)) == u32(1):\n                if r2 >= mod - x2:\n                    r2 = r2 - (mod - x2)\n                else:\n                    r2 = r2 + x2\n        base = r2\n\n        ex = ex >> u32(1)\n    return result\n",
+     "ok": false,
+     "error": "RuntimeError: compile: unsupported statement: AnnAssign (line 2)"
+    }
+   ],
+   "input": 6262,
+   "output": 7340
+  },
+  "box_floor": {
+   "attempts": [
+    {
+     "source": "def box_floor(t: index, a: i32s) -> i32:\n    n = i32(len(a))\n    ti = i32(t)\n    lo = max(ti - 2, 0)\n    hi = min(ti + 2, n - 1)\n    s = 0\n    c = 0\n    for j in range(lo, hi + 1):\n        s += a[j]\n        c += 1\n    return s // c\n",
+     "ok": true
+    }
+   ],
+   "input": 1584,
+   "output": 801
+  },
+  "median9": {
+   "attempts": [
+    {
+     "source": "def median9(t: index, a: i32s) -> i32:\n    n = len(a)\n    p0 = a[t % n]\n    p1 = a[(t + 1) % n]\n    p2 = a[(t + 2) % n]\n    p3 = a[(t + 3) % n]\n    p4 = a[(t + 4) % n]\n    p5 = a[(t + 5) % n]\n    p6 = a[(t + 6) % n]\n    p7 = a[(t + 7) % n]\n    p8 = a[(t + 8) % n]\n    s = 0\n    s = min(p1, p2); p2 = max(p1, p2); p1 = s\n    s = min(p4, p5); p5 = max(p4, p5); p4 = s\n    s = min(p7, p8); p8 = max(p7, p8); p7 = s\n    s = min(p0, p1); p1 = max(p0, p1); p0 = s\n    s = min(p3, p4); p4 = max(p3, p4); p3 = s\n    s = min(p6, p7); p7 = max(p6, p7); p6 = s\n    s = min(p1, p2); p2 = max(p1, p2); p1 = s\n    s = min(p4, p5); p5 = max(p4, p5); p4 = s\n    s = min(p7, p8); p8 = max(p7, p8); p7 = s\n    s = min(p0, p3); p3 = max(p0, p3); p0 = s\n    s = min(p5, p8); p8 = max(p5, p8); p5 = s\n    s = min(p4, p7); p7 = max(p4, p7); p4 = s\n    s = min(p3, p6); p6 = max(p3, p6); p3 = s\n    s = min(p1, p4); p4 = max(p1, p4); p1 = s\n    s = min(p2, p5); p5 = max(p2, p5); p2 = s\n    s = min(p4, p7); p7 = max(p4, p7); p4 = s\n    s = min(p4, p2); p2 = max(p4, p2); p4 = s\n    s = min(p6, p4); p4 = max(p6, p4); p6 = s\n    s = min(p4, p2); p2 = max(p4, p2); p4 = s\n    return p4\n",
+     "ok": true
+    }
+   ],
+   "input": 1565,
+   "output": 2440
+  },
+  "edit_distance": {
+   "attempts": [
+    {
+     "source": "def edit_distance(t: index, a: u32s, b: u32s) -> i32:\n    pa = a[t]\n    pb = b[t]\n    pv = u32(255)\n    mv = u32(0)\n    score = 8\n    for i in range(8):\n        c = (pb >> (2 * i)) & 3\n        eq = u32(0)\n        for j in range(8):\n            if ((pa >> (2 * j)) & 3) == c:\n                eq = eq | (u32(1) << j)\n        xv = eq | mv\n        xh = (((eq & pv) + pv) ^ pv) | eq\n        ph = mv | ~(xh | pv)\n        mh = pv & xh\n        if (ph & 128) != 0:\n            score += 1\n        elif (mh & 128) != 0:\n            score -= 1\n        ph = (ph << 1) | 1\n        mh = mh << 1\n        pv = mh | ~(xv | ph)\n        mv = ph & xv\n    return i32(score)\n",
+     "ok": false,
+     "error": "RuntimeError: compile: type mismatch u32 / i32 (line 8)"
+    },
+    {
+     "source": "def edit_distance(t: index, a: u32s, b: u32s) -> i32:\n    pa = a[t]\n    pb = b[t]\n    pv = u32(255)\n    mv = u32(0)\n    score = 8\n    for i in range(8):\n        c = (pb >> u32(2 * i)) & u32(3)\n        eq = u32(0)\n        for j in range(8):\n            if ((pa >> u32(2 * j)) & u32(3)) == c:\n                eq = eq | (u32(1) << u32(j))\n        xv = eq | mv\n        xh = (((eq & pv) + pv) ^ pv) | eq\n        ph = mv | ~(xh | pv)\n        mh = pv & xh\n        if (ph & u32(128)) != u32(0):\n            score += 1\n        elif (mh & u32(128)) != u32(0):\n            score -= 1\n        ph = (ph << u32(1)) | u32(1)\n        mh = mh << u32(1)\n        pv = mh | ~(xv | ph)\n        mv = ph & xv\n    return i32(score)\n",
+     "ok": false,
+     "error": "RuntimeError: compile: unsupported unary operator (line 15)"
+    },
+    {
+     "source": "def edit_distance(t: index, a: u32s, b: u32s) -> i32:\n    pa = a[t]\n    pb = b[t]\n    pv = u32(255)\n    mv = u32(0)\n    score = 8\n    for i in range(8):\n        c = (pb >> u32(2 * i)) & u32(3)\n        eq = u32(0)\n        for j in range(8):\n            if ((pa >> u32(2 * j)) & u32(3)) == c:\n                eq = eq | (u32(1) << u32(j))\n        xv = eq | mv\n        xh = (((eq & pv) + pv) ^ pv) | eq\n        ph = mv | ((xh | pv) ^ u32(255))\n        mh = pv & xh\n        if (ph & u32(128)) != u32(0):\n            score += 1\n        elif (mh & u32(128)) != u32(0):\n            score -= 1\n        ph = ((ph << u32(1)) | u32(1)) & u32(255)\n        mh = (mh << u32(1)) & u32(255)\n        pv = mh | ((xv | ph) ^ u32(255))\n        mv = ph & xv\n    return i32(score)\n",
+     "ok": true
+    }
+   ],
+   "input": 5982,
+   "output": 8352
+  },
+  "life_step": {
+   "attempts": [
+    {
+     "source": "def wrap(x: i32, m: i32) -> i32:\n    return (x + m) % m\n\ndef life_step(t: index, g: i32s, w: i32, h: i32) -> i32:\n    s = i32(t)\n    r = s // w\n    c = s % w\n    n = 0\n    for dy in range(-1, 2):\n        for dx in range(-1, 2):\n            if dy != 0 or dx != 0:\n                rr = wrap(r + dy, h)\n                cc = wrap(c + dx, w)\n                n += g[rr * w + cc]\n    alive = g[s]\n    if alive == 1:\n        if n == 2 or n == 3:\n            return 1\n        return 0\n    if n == 3:\n        return 1\n    return 0\n",
+     "ok": true
+    }
+   ],
+   "input": 1596,
+   "output": 1242
+  },
+  "run_length": {
+   "attempts": [
+    {
+     "source": "def run_length(t: index, a: i32s) -> i32:\n    n = len(a)\n    v = a[t]\n    l = t\n    while l > 0 and a[l - 1] == v:\n        l -= 1\n    r = t\n    while r < n - 1 and a[r + 1] == v:\n        r += 1\n    return i32(r - l + 1)\n",
+     "ok": true
+    }
+   ],
+   "input": 1560,
+   "output": 607
+  },
+  "lis_row": {
+   "attempts": [
+    {
+     "source": "def lis_row(t: index, a: i32s) -> i32:\n    base = t * 12\n    best = 0\n    for mask in range(4096):\n        m = mask\n        cnt = 0\n        ok = 1\n        has = 0\n        prev = 0\n        for j in range(12):\n            bit = m % 2\n            m = m // 2\n            if bit == 1:\n                v = a[base + j]\n                if has == 1:\n                    if v <= prev:\n                        ok = 0\n                        break\n                prev = v\n                has = 1\n                cnt += 1\n        if ok == 1 and cnt > best:\n            best = cnt\n    return best\n",
+     "ok": true
+    }
+   ],
+   "input": 1577,
+   "output": 1150
+  },
+  "inversions_row": {
+   "attempts": [
+    {
+     "source": "def inversions_row(t: index, a: i32s) -> i32:\n    base = t * 16\n    cnt = 0\n    for i in range(16):\n        x = a[base + i]\n        for j in range(i + 1, 16):\n            if x > a[base + j]:\n                cnt += 1\n    return cnt\n",
+     "ok": true
+    }
+   ],
+   "input": 1566,
+   "output": 471
+  },
+  "spmv": {
+   "attempts": [
+    {
+     "source": "def spmv(t: index, row_ptr: i32s, col: i32s, val: i32s, x: i32s) -> i32:\n    acc = 0\n    start = row_ptr[t]\n    stop = row_ptr[t + 1]\n    for k in range(start, stop):\n        acc += val[k] * x[col[k]]\n    return acc\n",
+     "ok": true
+    }
+   ],
+   "input": 1630,
+   "output": 323
+  },
+  "group_argmax": {
+   "attempts": [
+    {
+     "source": "def group_argmax(t: index, keys: i32s, values: i32s, best: i32s) -> None:\n    enc = values[t] * 32768 + (32767 - i32(t))\n    atomic_max(best, keys[t], enc)\n",
+     "ok": true
+    }
+   ],
+   "input": 1644,
+   "output": 437
+  },
+  "relax_edges": {
+   "attempts": [
+    {
+     "source": "def relax_edges(t: index, dist: i32s, eu: i32s, ev: i32s, ew: i32s, new: i32s) -> None:\n    u = eu[t]\n    du = dist[u]\n    if du == 2147483647:\n        return\n    w = ew[t]\n    # Skip candidates that would overflow 32-bit signed range.\n    if du > 2147483647 - w:\n        return\n    atomic_min(new, ev[t], du + w)\n",
+     "ok": true
+    }
+   ],
+   "input": 1693,
+   "output": 835
+  },
+  "crc32": {
+   "attempts": [
+    {
+     "source": "def xor32(x: u32, y: u32) -> u32:\n    r = u32(0)\n    bit = u32(1)\n    for i in range(32):\n        if (x % 2) != (y % 2):\n            r += bit\n        x = x // 2\n        y = y // 2\n        bit = bit * 2\n    return r\n\ndef crc32(t: index, a: u32s) -> u32:\n    v = a[t]\n    crc = u32(-1)\n    for q in range(4):\n        b = v % 256\n        v = v // 256\n        crc = xor32(crc, b)\n        for j in range(8):\n            if crc % 2 == 1:\n                crc = xor32(crc // 2, u32(3988292384))\n            else:\n                crc = crc // 2\n    return u32(-1) - crc\n",
+     "ok": true
+    }
+   ],
+   "input": 1574,
+   "output": 1822
+  },
+  "in_polygon": {
+   "attempts": [
+    {
+     "source": "def edge_cross(xi: i32, yi: i32, xj: i32, yj: i32, px: i32, py: i32) -> i32:\n    a = 0\n    if yi > py:\n        a = 1\n    b = 0\n    if yj > py:\n        b = 1\n    if a == b:\n        return 0\n    c = (xj - xi) * (py - yi) - (px - xi) * (yj - yi)\n    if yj > yi:\n        if c > 0:\n            return 1\n        return 0\n    if c < 0:\n        return 1\n    return 0\n\ndef in_polygon(t: index, px: i32s, py: i32s, vx: i32s, vy: i32s) -> i32:\n    n = len(vx)\n    x0 = px[t]\n    y0 = py[t]\n    inside = 0\n    for i in range(n):\n        j = i + 1\n        if j == n:\n            j = 0\n        if edge_cross(vx[i], vy[i], vx[j], vy[j], x0, y0) == 1:\n            if inside == 1:\n                inside = 0\n            else:\n                inside = 1\n    return inside\n",
+     "ok": true
+    }
+   ],
+   "input": 1634,
+   "output": 1745
+  },
+  "civil_date": {
+   "attempts": [
+    {
+     "source": "def civil_code(z0: i32) -> i32:\n    z = z0 + 719468\n    era = z // 146097\n    doe = z - era * 146097\n    yoe = (doe - doe // 1460 + doe // 36524 - doe // 146096) // 365\n    y = yoe + era * 400\n    doy = doe - (365 * yoe + yoe // 4 - yoe // 100)\n    mp = (5 * doy + 2) // 153\n    d = doy - (153 * mp + 2) // 5 + 1\n    m = mp + 3\n    if mp >= 10:\n        m = mp - 9\n    if m <= 2:\n        y += 1\n    return y * 10000 + m * 100 + d\n\ndef civil_date(t: index, days: i32s) -> i32:\n    return civil_code(days[t])\n",
+     "ok": true
+    }
+   ],
+   "input": 1592,
+   "output": 1062
+  },
+  "morton": {
+   "attempts": [
+    {
+     "source": "def spread(v: u32) -> u32:\n    x = v & 0x0000FFFF\n    x = (x | (x << 8)) & 0x00FF00FF\n    x = (x | (x << 4)) & 0x0F0F0F0F\n    x = (x | (x << 2)) & 0x33333333\n    x = (x | (x << 1)) & 0x55555555\n    return x\n\ndef morton(t: index, x: u32s, y: u32s) -> u32:\n    return spread(x[t]) | (spread(y[t]) << 1)\n",
+     "ok": true
+    }
+   ],
+   "input": 1596,
+   "output": 705
+  }
+ }
+}

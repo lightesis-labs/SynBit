@@ -1,0 +1,67 @@
+{
+ "model": "claude-sonnet-5-5",
+ "spec": true,
+ "tokens": {
+  "calls": 16,
+  "input": 50827,
+  "output": 2761
+ },
+ "tasks": 16,
+ "pass_at_1": 1.0,
+ "pass_after_repairs": 1.0,
+ "mean_repair_rounds_when_passed": 0.0,
+ "per_task": {
+  "square": [
+   "pass"
+  ],
+  "clamp": [
+   "pass"
+  ],
+  "digit_sum": [
+   "pass"
+  ],
+  "popcount": [
+   "pass"
+  ],
+  "lower_bound": [
+   "pass"
+  ],
+  "window_sum": [
+   "pass"
+  ],
+  "gcd": [
+   "pass"
+  ],
+  "axpy_f32": [
+   "pass"
+  ],
+  "collatz_steps": [
+   "pass"
+  ],
+  "divisor_count": [
+   "pass"
+  ],
+  "saturating_add": [
+   "pass"
+  ],
+  "isqrt": [
+   "pass"
+  ],
+  "fnv1a": [
+   "pass"
+  ],
+  "matmul": [
+   "pass"
+  ],
+  "mandelbrot": [
+   "pass"
+  ],
+  "histogram": [
+   "pass"
+  ]
+ },
+ "prompt_chars": 7909,
+ "prompt_words": 1206,
+ "answer_chars": 3272,
+ "answer_words": 617
+}

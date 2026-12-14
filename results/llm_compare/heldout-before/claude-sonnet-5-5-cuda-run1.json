@@ -1,0 +1,168 @@
+{
+ "model": "claude-sonnet-5-5",
+ "target": "cuda",
+ "run": 1,
+ "repairs": 2,
+ "tasks": {
+  "bitrev8": {
+   "attempts": [
+    {
+     "source": "extern \"C\" __global__ void bitrev8(unsigned int* a, int a_len, unsigned int* out, int n)\n{\n    int t = blockIdx.x * blockDim.x + threadIdx.x;\n    if (t >= n) return;\n    // __brev reverses all 32 bits; __byte_perm then restores the original byte order.\n    out[t] = __byte_perm(__brev(a[t]), 0, 0x0123);\n}\n",
+     "ok": true
+    }
+   ],
+   "input": 804,
+   "output": 278
+  },
+  "gray_decode": {
+   "attempts": [
+    {
+     "source": "extern \"C\" __global__ void gray_decode(unsigned int* a, int a_len, unsigned int* out, int n)\n{\n    int t = blockIdx.x * blockDim.x + threadIdx.x;\n    if (t >= n) return;\n    unsigned int x = a[t];\n    x ^= x >> 16;\n    x ^= x >> 8;\n    x ^= x >> 4;\n    x ^= x >> 2;\n    x ^= x >> 1;\n    out[t] = x;\n}\n",
+     "ok": true
+    }
+   ],
+   "input": 797,
+   "output": 174
+  },
+  "lcm_wrap": {
+   "attempts": [
+    {
+     "source": "__device__ unsigned int gcd_u32(unsigned int x, unsigned int y)\n{\n    while (y != 0u) {\n        unsigned int r = x % y;\n        x = y;\n        y = r;\n    }\n    return x;\n}\n\nextern \"C\" __global__ void lcm_wrap(unsigned int* a, int a_len, unsigned int* b, int b_len, unsigned int* out, int n)\n{\n    int t = blockIdx.x * blockDim.x + threadIdx.x;\n    if (t >= n) return;\n\n    unsigned int x = a[t];\n    unsigned int y = b[t];\n\n    // Divide before multiplying; unsigned multiplication wraps modulo 2^32.\n    out[t] = (x / gcd_u32(x, y)) * y;\n}\n",
+     "ok": true
+    }
+   ],
+   "input": 830,
+   "output": 370
+  },
+  "icbrt": {
+   "attempts": [
+    {
+     "source": "__device__ unsigned int icbrt_u32(unsigned int x)\n{\n    unsigned int y = 0;\n    for (int s = 30; s >= 0; s -= 3) {\n        y <<= 1;\n        unsigned int b = 3u * y * (y + 1u) + 1u;\n        // Compare in shifted-down form so that b << s cannot overflow.\n        if ((x >> s) >= b) {\n            x -= b << s;\n            ++y;\n        }\n    }\n    return y;\n}\n\nextern \"C\" __global__ void icbrt(unsigned int* a, int a_len, unsigned int* out, int n)\n{\n    int t = blockIdx.x * blockDim.x + threadIdx.x;\n    if (t >= n) return;\n    out[t] = icbrt_u32(a[t]);\n}\n",
+     "ok": true
+    }
+   ],
+   "input": 807,
+   "output": 543
+  },
+  "clz_ctz": {
+   "attempts": [
+    {
+     "source": "__device__ __forceinline__ int clz32(unsigned int x) {\n    return __clz((int)x);\n}\n\n__device__ __forceinline__ int ctz32(unsigned int x) {\n    return x == 0u ? 32 : __clz((int)__brev(x));\n}\n\nextern \"C\" __global__ void clz_ctz(unsigned int* a, int a_len, int* out, int n)\n{\n    int t = blockIdx.x * blockDim.x + threadIdx.x;\n    if (t >= n || t >= a_len) return;\n    unsigned int x = a[t];\n    out[t] = clz32(x) * 100 + ctz32(x);\n}\n",
+     "ok": true
+    }
+   ],
+   "input": 837,
+   "output": 219
+  },
+  "xorshift": {
+   "attempts": [
+    {
+     "source": "extern \"C\" __global__ void xorshift(unsigned int* a, int a_len, int* k, int k_len, unsigned int* out, int n)\n{\n    int t = blockIdx.x * blockDim.x + threadIdx.x;\n    if (t >= n) return;\n\n    unsigned int x = a[t];\n    int steps = k[t];\n    for (int i = 0; i < steps; ++i) {\n        x ^= x << 13;\n        x ^= x >> 17;\n        x ^= x << 5;\n    }\n    out[t] = x;\n}\n",
+     "ok": true
+    }
+   ],
+   "input": 864,
+   "output": 294
+  },
+  "digit_sum_base": {
+   "attempts": [
+    {
+     "source": "extern \"C\" __global__ void digit_sum_base(int* a, int a_len, int b, int* out, int n)\n{\n    int t = blockIdx.x * blockDim.x + threadIdx.x;\n    if (t >= n || t >= a_len) return;\n\n    int v = a[t];\n    unsigned int m = v < 0 ? 0u - (unsigned int)v : (unsigned int)v;\n    unsigned int base = (unsigned int)b;\n    int s = 0;\n    while (m != 0u) {\n        s += (int)(m % base);\n        m /= base;\n    }\n    out[t] = v < 0 ? -s : s;\n}\n",
+     "ok": true
+    }
+   ],
+   "input": 825,
+   "output": 221
+  },
+  "sat_mul": {
+   "attempts": [
+    {
+     "source": "extern \"C\" __global__ void sat_mul(int* a, int a_len, int* b, int b_len, int* out, int n)\n{\n    int t = blockIdx.x * blockDim.x + threadIdx.x;\n    if (t >= n) return;\n\n    long long p = static_cast<long long>(a[t]) * static_cast<long long>(b[t]);\n    if (p > 2147483647LL) p = 2147483647LL;\n    if (p < -2147483648LL) p = -2147483648LL;\n    out[t] = static_cast<int>(p);\n}\n",
+     "ok": true
+    }
+   ],
+   "input": 815,
+   "output": 320
+  },
+  "distinct_count": {
+   "attempts": [
+    {
+     "source": "extern \"C\" __global__ void distinct_count(int* a, int a_len, int* out, int n)\n{\n    int t = blockIdx.x * blockDim.x + threadIdx.x;\n    if (t >= n) return;\n\n    const int* row = a + (size_t)t * 16;\n    int v[16];\n    int count = 0;\n\n    #pragma unroll\n    for (int i = 0; i < 16; ++i) {\n        v[i] = row[i];\n        bool seen = false;\n        #pragma unroll\n        for (int j = 0; j < i; ++j) {\n            seen |= (v[j] == v[i]);\n        }\n        count += seen ? 0 : 1;\n    }\n\n    out[t] = count;\n}\n",
+     "ok": true
+    }
+   ],
+   "input": 796,
+   "output": 447
+  },
+  "second_distinct": {
+   "attempts": [
+    {
+     "source": "extern \"C\" __global__ void second_distinct(int* a, int a_len, int* out, int n)\n{\n    int t = blockIdx.x * blockDim.x + threadIdx.x;\n    if (t >= n) return;\n\n    const int lowest = -2147483647 - 1;\n    int first = lowest;\n    int second = lowest;\n\n    long long base = (long long)t * 10;\n    for (int i = 0; i < 10 && base + i < a_len; ++i) {\n        int v = a[base + i];\n        if (v > first) {\n            second = first;\n            first = v;\n        } else if (v < first && v > second) {\n            second = v;\n        }\n    }\n\n    out[t] = second;\n}\n",
+     "ok": true
+    }
+   ],
+   "input": 815,
+   "output": 571
+  },
+  "nibble_matches": {
+   "attempts": [
+    {
+     "source": "extern \"C\" __global__ void nibble_matches(unsigned int* a, int a_len, unsigned int* b, int b_len, int* out, int n)\n{\n    int t = blockIdx.x * blockDim.x + threadIdx.x;\n    if (t >= n || t >= a_len || t >= b_len) return;\n\n    unsigned int x = a[t] ^ b[t];\n    x |= x >> 1;\n    x |= x >> 2;\n    out[t] = 8 - __popc(x & 0x11111111u);\n}\n",
+     "ok": true
+    }
+   ],
+   "input": 817,
+   "output": 453
+  },
+  "weekday": {
+   "attempts": [
+    {
+     "source": "__device__ int day_of_week(int y, int m, int d)\n{\n    // Sakamoto's method (0 = Sunday), with January and February counted in the previous year\n    const int offsets[12] = {0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4};\n    if (m < 3) y -= 1;\n    int sunday_based = (y + y / 4 - y / 100 + y / 400 + offsets[m - 1] + d) % 7;\n    // shift so that 0 = Monday\n    return (sunday_based + 6) % 7;\n}\n\nextern \"C\" __global__ void weekday(int* y, int y_len, int* m, int m_len, int* d, int d_len, int* out, int n)\n{\n    int t = blockIdx.x * blockDim.x + threadIdx.x;\n    if (t >= n) return;\n    out[t] = day_of_week(y[t], m[t], d[t]);\n}\n",
+     "ok": true
+    }
+   ],
+   "input": 840,
+   "output": 484
+  },
+  "max_subarray": {
+   "attempts": [
+    {
+     "source": "extern \"C\" __global__ void max_subarray(int* a, int a_len, int* out, int n)\n{\n    int t = blockIdx.x * blockDim.x + threadIdx.x;\n    if (t >= n || t >= a_len / 32) return;\n\n    const int* row = a + (size_t)t * 32;\n\n    // Kadane's algorithm; 64-bit so intermediate sums cannot overflow\n    long long cur = row[0];\n    long long best = cur;\n    for (int i = 1; i < 32; ++i) {\n        long long x = row[i];\n        cur = max(x, cur + x);\n        best = max(best, cur);\n    }\n\n    out[t] = (int)best;\n}\n",
+     "ok": true
+    }
+   ],
+   "input": 804,
+   "output": 601
+  },
+  "group_totals": {
+   "attempts": [
+    {
+     "source": "extern \"C\" __global__ void group_totals(int* keys, int keys_len, int* values, int values_len, int* totals, int totals_len, int n)\n{\n    __shared__ int local[32];\n\n    int tid = threadIdx.x;\n    int i = blockIdx.x * blockDim.x + tid;\n\n    if (tid < 32) local[tid] = 0;\n    __syncthreads();\n\n    if (i < n && i < keys_len && i < values_len) {\n        int k = keys[i];\n        atomicAdd(&local[k], values[i]);\n        atomicAdd(&local[16 + k], 1);\n    }\n    __syncthreads();\n\n    if (tid < 32 && tid < totals_len && local[tid] != 0) {\n        atomicAdd(&totals[tid], local[tid]);\n    }\n}\n",
+     "ok": true
+    }
+   ],
+   "input": 872,
+   "output": 462
+  },
+  "nearest": {
+   "attempts": [
+    {
+     "source": "extern \"C\" __global__ void nearest(int* px, int px_len, int* py, int py_len, int* cx, int cx_len, int* cy, int cy_len, int* out, int n)\n{\n    int t = blockIdx.x * blockDim.x + threadIdx.x;\n    if (t >= n) return;\n\n    const int x = px[t];\n    const int y = py[t];\n\n    int best = 0x7fffffff;\n    int bestIdx = 0;\n\n    for (int j = 0; j < cx_len; ++j) {\n        const int dx = cx[j] - x;\n        const int dy = cy[j] - y;\n        const int d = dx * dx + dy * dy;\n        if (d < best) {\n            best = d;\n            bestIdx = j;\n            if (d == 0) break;\n        }\n    }\n\n    out[t] = bestIdx;\n}\n",
+     "ok": true
+    }
+   ],
+   "input": 869,
+   "output": 739
+  },
+  "rotl_and_count": {
+   "attempts": [
+    {
+     "source": "extern \"C\" __global__ void rotl_and_count(unsigned int* a, int a_len, unsigned int* b, int b_len, int* r, int r_len, int* out, int n)\n{\n    int t = blockIdx.x * blockDim.x + threadIdx.x;\n    if (t >= n) return;\n\n    unsigned int x = a[t];\n    unsigned int s = static_cast<unsigned int>(r[t]) & 31u;\n    // Masking the right shift avoids an undefined shift by 32 when s == 0\n    unsigned int rot = (x << s) | (x >> ((32u - s) & 31u));\n\n    out[t] = __popc(rot & b[t]);\n}\n",
+     "ok": true
+    }
+   ],
+   "input": 854,
+   "output": 392
+  }
+ }
+}

@@ -1,0 +1,72 @@
+{
+ "gpu": "NVIDIA GeForce RTX 4070, 610.88",
+ "vulkan": [
+  "llvmpipe (LLVM 20.1.2, 256 bits)"
+ ],
+ "os": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+ "python": "3.12.3",
+ "repeats": 5,
+ "kernel": "def f(i: index, k: u32, a: u32s) -> u32:\n    a[i] = a[i] * k + u32(1)\n    return a[i] ^ u32(i)",
+ "rows": [
+  {
+   "backend": "cpu",
+   "n": 1024,
+   "new_ms": 0.042
+  },
+  {
+   "backend": "cpu",
+   "n": 65536,
+   "new_ms": 1.462
+  },
+  {
+   "backend": "cpu",
+   "n": 1048576,
+   "new_ms": 18.934
+  },
+  {
+   "backend": "cpu",
+   "n": 4194304,
+   "new_ms": 78.938
+  },
+  {
+   "backend": "gpu",
+   "n": 1024,
+   "new_ms": 0.403
+  },
+  {
+   "backend": "gpu",
+   "n": 65536,
+   "new_ms": 0.568
+  },
+  {
+   "backend": "gpu",
+   "n": 1048576,
+   "new_ms": 3.257
+  },
+  {
+   "backend": "gpu",
+   "n": 4194304,
+   "new_ms": 12.756
+  },
+  {
+   "backend": "vulkan",
+   "n": 1024,
+   "new_ms": 0.393
+  },
+  {
+   "backend": "vulkan",
+   "n": 65536,
+   "new_ms": 0.509
+  },
+  {
+   "backend": "vulkan",
+   "n": 1048576,
+   "new_ms": 5.273
+  },
+  {
+   "backend": "vulkan",
+   "n": 4194304,
+   "new_ms": 18.073
+  }
+ ]
+}

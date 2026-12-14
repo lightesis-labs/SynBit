@@ -1,0 +1,43 @@
+{
+  "device": "NVIDIA GeForce RTX 4070",
+  "python": "3.14.5",
+  "os": "Windows-11-10.0.26300-SP0",
+  "seed": 2026,
+  "repeats": 61,
+  "rows": {
+    "mandelbrot 2048x2048": {
+      "exact_ms": 1.0925999958999455,
+      "fast_ms": 0.9645000100135803,
+      "values": 4194304,
+      "different": 9390
+    },
+    "16384 bodies, one axis": {
+      "exact_ms": 3.478799990261905,
+      "fast_ms": 3.3236000017495826,
+      "values": 16384,
+      "different": 11086,
+      "max_relative": 0.00023937705118126583
+    },
+    "polynomial, 64 rounds, 4M": {
+      "exact_ms": 0.17929999739862978,
+      "fast_ms": 0.17359999765176326,
+      "values": 4194304,
+      "different": 1008312,
+      "max_relative": 5.728643331229011e-07
+    },
+    "a*x+y, 16M": {
+      "exact_ms": 0.4901999927824363,
+      "fast_ms": 0.4926999972667545,
+      "values": 16777216,
+      "different": 0,
+      "max_relative": 0.0
+    },
+    "matrix product 1024": {
+      "exact_ms": 2.446900005452335,
+      "fast_ms": 2.4320999946212396,
+      "values": 1048576,
+      "different": 349730,
+      "max_relative": 3.573718729514402e-07
+    }
+  }
+}

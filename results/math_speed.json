@@ -1,0 +1,201 @@
+{
+ "environment": {
+  "python": "3.14.5",
+  "numpy": "2.5.5",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "cpu": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+  "seed": 7,
+  "repeats": 5,
+  "gpu": "NVIDIA GeForce RTX 4070, 610.88"
+ },
+ "rows": [
+  {
+   "function": "plain",
+   "n": 262144,
+   "instructions": 7,
+   "rust_cpu_ms": 25.62489999399986,
+   "rust_cpu_n": 65536,
+   "numpy_ms": 0.5506000015884638,
+   "cuda_resident_ms": 0.01569500018376857,
+   "vulkan_kernel_ms": 0.005184
+  },
+  {
+   "function": "sqrt",
+   "n": 262144,
+   "instructions": 150,
+   "rust_cpu_ms": 33.96100000827573,
+   "rust_cpu_n": 65536,
+   "numpy_ms": 0.2673999988473952,
+   "cuda_resident_ms": 0.015654999879188836,
+   "vulkan_kernel_ms": 0.023456,
+   "max_ulp_vs_numpy": 1,
+   "max_rel_err_vs_numpy": 1.1920774056761729e-07
+  },
+  {
+   "function": "exp",
+   "n": 262144,
+   "instructions": 208,
+   "rust_cpu_ms": 152.2597000002861,
+   "rust_cpu_n": 65536,
+   "numpy_ms": 1.0710999922594056,
+   "cuda_resident_ms": 0.03253999966545962,
+   "vulkan_kernel_ms": 0.005728,
+   "max_ulp_vs_numpy": 2,
+   "max_rel_err_vs_numpy": 1.9001371520666055e-07
+  },
+  {
+   "function": "log",
+   "n": 262144,
+   "instructions": 195,
+   "rust_cpu_ms": 120.39609999919776,
+   "rust_cpu_n": 65536,
+   "numpy_ms": 1.556999995955266,
+   "cuda_resident_ms": 0.032189999910769984,
+   "vulkan_kernel_ms": 0.01104,
+   "max_ulp_vs_numpy": 1,
+   "max_rel_err_vs_numpy": 1.1793767107359798e-07
+  },
+  {
+   "function": "sin",
+   "n": 262144,
+   "instructions": 105,
+   "rust_cpu_ms": 113.27149999851827,
+   "rust_cpu_n": 65536,
+   "numpy_ms": 1.0840000031748787,
+   "cuda_resident_ms": 0.033275000168941915,
+   "vulkan_kernel_ms": 0.00528,
+   "max_ulp_vs_numpy": 1,
+   "max_rel_err_vs_numpy": 1.191903921116122e-07
+  },
+  {
+   "function": "cos",
+   "n": 262144,
+   "instructions": 105,
+   "rust_cpu_ms": 119.2494999995688,
+   "rust_cpu_n": 65536,
+   "numpy_ms": 1.2086999922757968,
+   "cuda_resident_ms": 0.03895999980159104,
+   "vulkan_kernel_ms": 0.005184,
+   "max_ulp_vs_numpy": 1,
+   "max_rel_err_vs_numpy": 1.1920489850769656e-07
+  },
+  {
+   "function": "tan",
+   "n": 262144,
+   "instructions": 192,
+   "rust_cpu_ms": 121.6396999952849,
+   "rust_cpu_n": 65536,
+   "numpy_ms": 8.493200002703816,
+   "cuda_resident_ms": 0.03188500049873255,
+   "vulkan_kernel_ms": 0.011008,
+   "max_ulp_vs_numpy": 3,
+   "max_rel_err_vs_numpy": 2.425136246264614e-07
+  },
+  {
+   "function": "pow",
+   "n": 262144,
+   "instructions": 466,
+   "rust_cpu_ms": 223.15589999197982,
+   "rust_cpu_n": 65536,
+   "numpy_ms": 5.46490000851918,
+   "cuda_resident_ms": 0.0538500004040543,
+   "vulkan_kernel_ms": 0.01648,
+   "max_ulp_vs_numpy": 14,
+   "max_rel_err_vs_numpy": 9.696129756875393e-07
+  },
+  {
+   "function": "plain",
+   "n": 4194304,
+   "instructions": 7,
+   "rust_cpu_ms": 110.1075999904424,
+   "rust_cpu_n": 65536,
+   "numpy_ms": 40.35949999524746,
+   "cuda_resident_ms": 0.1160250001703389,
+   "vulkan_kernel_ms": 0.045536
+  },
+  {
+   "function": "sqrt",
+   "n": 4194304,
+   "instructions": 150,
+   "rust_cpu_ms": 168.08060000767,
+   "rust_cpu_n": 65536,
+   "numpy_ms": 26.186300005065277,
+   "cuda_resident_ms": 0.10776000053738244,
+   "vulkan_kernel_ms": 0.327552,
+   "max_ulp_vs_numpy": 1,
+   "max_rel_err_vs_numpy": 1.1920916165308881e-07
+  },
+  {
+   "function": "exp",
+   "n": 4194304,
+   "instructions": 208,
+   "rust_cpu_ms": 109.53040000458714,
+   "rust_cpu_n": 65536,
+   "numpy_ms": 33.00719999242574,
+   "cuda_resident_ms": 0.20056499997735955,
+   "vulkan_kernel_ms": 0.05072,
+   "max_ulp_vs_numpy": 3,
+   "max_rel_err_vs_numpy": 2.525133708797256e-07
+  },
+  {
+   "function": "log",
+   "n": 4194304,
+   "instructions": 195,
+   "rust_cpu_ms": 77.22230000945274,
+   "rust_cpu_n": 65536,
+   "numpy_ms": 32.90900000138208,
+   "cuda_resident_ms": 0.07074500026647002,
+   "vulkan_kernel_ms": 0.133088,
+   "max_ulp_vs_numpy": 1,
+   "max_rel_err_vs_numpy": 1.1915045727839413e-07
+  },
+  {
+   "function": "sin",
+   "n": 4194304,
+   "instructions": 105,
+   "rust_cpu_ms": 84.15430001332425,
+   "rust_cpu_n": 65536,
+   "numpy_ms": 24.92589999746997,
+   "cuda_resident_ms": 0.047199999971780926,
+   "vulkan_kernel_ms": 0.047328,
+   "max_ulp_vs_numpy": 1,
+   "max_rel_err_vs_numpy": 1.1920623421701748e-07
+  },
+  {
+   "function": "cos",
+   "n": 4194304,
+   "instructions": 105,
+   "rust_cpu_ms": 104.96950001106597,
+   "rust_cpu_n": 65536,
+   "numpy_ms": 26.390899991383776,
+   "cuda_resident_ms": 0.14745500011486,
+   "vulkan_kernel_ms": 0.046784,
+   "max_ulp_vs_numpy": 6,
+   "max_rel_err_vs_numpy": 3.606743310680116e-07
+  },
+  {
+   "function": "tan",
+   "n": 4194304,
+   "instructions": 192,
+   "rust_cpu_ms": 102.57860001001973,
+   "rust_cpu_n": 65536,
+   "numpy_ms": 80.11169999372214,
+   "cuda_resident_ms": 0.07600999961141497,
+   "vulkan_kernel_ms": 0.139872,
+   "max_ulp_vs_numpy": 4,
+   "max_rel_err_vs_numpy": 3.1883247797459546e-07
+  },
+  {
+   "function": "pow",
+   "n": 4194304,
+   "instructions": 466,
+   "rust_cpu_ms": 253.8944999978412,
+   "rust_cpu_n": 65536,
+   "numpy_ms": 128.96440000622533,
+   "cuda_resident_ms": 0.16739000056986697,
+   "vulkan_kernel_ms": 0.205408,
+   "max_ulp_vs_numpy": 15,
+   "max_rel_err_vs_numpy": 9.97566572347175e-07
+  }
+ ]
+}

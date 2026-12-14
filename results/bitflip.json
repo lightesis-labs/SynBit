@@ -1,0 +1,262 @@
+{
+ "meta": {
+  "hat_giong": 12345,
+  "so_lan_moi_o": 2000,
+  "chuong_trinh": [
+   "mandelbrot",
+   "scan",
+   "lookup",
+   "histogram",
+   "prefix",
+   "scatter",
+   "nqueens"
+  ],
+  "kich_thuoc_anh_(hang,cot)_va_so_tu": [
+   [
+    [
+     39,
+     64
+    ],
+    59
+   ],
+   [
+    [
+     39,
+     64
+    ],
+    27
+   ],
+   [
+    [
+     39,
+     64
+    ],
+    36
+   ],
+   [
+    [
+     39,
+     64
+    ],
+    55
+   ],
+   [
+    [
+     39,
+     64
+    ],
+    30
+   ],
+   [
+    [
+     39,
+     64
+    ],
+    45
+   ],
+   [
+    [
+     117,
+     64
+    ],
+    130
+   ]
+  ],
+  "numpy": "2.5.5",
+  "python": "3.14.5",
+  "giay": 5.6
+ },
+ "ket_qua": [
+  {
+   "mo_hinh": "1 bit ngẫu nhiên",
+   "synbit": {
+    "hoi_phuc": 1.0,
+    "phat_hien": 0.0,
+    "sai_tham": 0.0,
+    "loi_khac": 0.0,
+    "n": 2000
+   },
+   "luu_thang_crc32": {
+    "hoi_phuc": 0.0,
+    "phat_hien": 1.0,
+    "sai_tham": 0.0,
+    "loi_khac": 0.0,
+    "n": 2000
+   }
+  },
+  {
+   "mo_hinh": "2 bit ngẫu nhiên",
+   "synbit": {
+    "hoi_phuc": 0.9805,
+    "phat_hien": 0.0195,
+    "sai_tham": 0.0,
+    "loi_khac": 0.0,
+    "n": 2000
+   },
+   "luu_thang_crc32": {
+    "hoi_phuc": 0.0,
+    "phat_hien": 1.0,
+    "sai_tham": 0.0,
+    "loi_khac": 0.0,
+    "n": 2000
+   }
+  },
+  {
+   "mo_hinh": "3 bit ngẫu nhiên",
+   "synbit": {
+    "hoi_phuc": 0.955,
+    "phat_hien": 0.045,
+    "sai_tham": 0.0,
+    "loi_khac": 0.0,
+    "n": 2000
+   },
+   "luu_thang_crc32": {
+    "hoi_phuc": 0.0,
+    "phat_hien": 1.0,
+    "sai_tham": 0.0,
+    "loi_khac": 0.0,
+    "n": 2000
+   }
+  },
+  {
+   "mo_hinh": "5 bit ngẫu nhiên",
+   "synbit": {
+    "hoi_phuc": 0.854,
+    "phat_hien": 0.146,
+    "sai_tham": 0.0,
+    "loi_khac": 0.0,
+    "n": 2000
+   },
+   "luu_thang_crc32": {
+    "hoi_phuc": 0.0,
+    "phat_hien": 1.0,
+    "sai_tham": 0.0,
+    "loi_khac": 0.0,
+    "n": 2000
+   }
+  },
+  {
+   "mo_hinh": "10 bit ngẫu nhiên",
+   "synbit": {
+    "hoi_phuc": 0.5115,
+    "phat_hien": 0.4885,
+    "sai_tham": 0.0,
+    "loi_khac": 0.0,
+    "n": 2000
+   },
+   "luu_thang_crc32": {
+    "hoi_phuc": 0.0,
+    "phat_hien": 1.0,
+    "sai_tham": 0.0,
+    "loi_khac": 0.0,
+    "n": 2000
+   }
+  },
+  {
+   "mo_hinh": "cụm 2x2 điểm",
+   "synbit": {
+    "hoi_phuc": 1.0,
+    "phat_hien": 0.0,
+    "sai_tham": 0.0,
+    "loi_khac": 0.0,
+    "n": 2000
+   },
+   "luu_thang_crc32": null
+  },
+  {
+   "mo_hinh": "cụm 4x4 điểm",
+   "synbit": {
+    "hoi_phuc": 1.0,
+    "phat_hien": 0.0,
+    "sai_tham": 0.0,
+    "loi_khac": 0.0,
+    "n": 2000
+   },
+   "luu_thang_crc32": null
+  },
+  {
+   "mo_hinh": "cụm 8x8 điểm",
+   "synbit": {
+    "hoi_phuc": 1.0,
+    "phat_hien": 0.0,
+    "sai_tham": 0.0,
+    "loi_khac": 0.0,
+    "n": 2000
+   },
+   "luu_thang_crc32": null
+  },
+  {
+   "mo_hinh": "cụm 9x9 điểm",
+   "synbit": {
+    "hoi_phuc": 0.0,
+    "phat_hien": 1.0,
+    "sai_tham": 0.0,
+    "loi_khac": 0.0,
+    "n": 2000
+   },
+   "luu_thang_crc32": null
+  },
+  {
+   "mo_hinh": "cụm 12x12 điểm",
+   "synbit": {
+    "hoi_phuc": 0.0,
+    "phat_hien": 1.0,
+    "sai_tham": 0.0,
+    "loi_khac": 0.0,
+    "n": 2000
+   },
+   "luu_thang_crc32": null
+  },
+  {
+   "mo_hinh": "tỉ lệ lỗi 0.0001",
+   "synbit": {
+    "hoi_phuc": 0.9995,
+    "phat_hien": 0.0005,
+    "sai_tham": 0.0,
+    "loi_khac": 0.0,
+    "n": 2000
+   },
+   "luu_thang_crc32": {
+    "hoi_phuc": 0.817,
+    "phat_hien": 0.183,
+    "sai_tham": 0.0,
+    "loi_khac": 0.0,
+    "n": 2000
+   }
+  },
+  {
+   "mo_hinh": "tỉ lệ lỗi 0.001",
+   "synbit": {
+    "hoi_phuc": 0.947,
+    "phat_hien": 0.053,
+    "sai_tham": 0.0,
+    "loi_khac": 0.0,
+    "n": 2000
+   },
+   "luu_thang_crc32": {
+    "hoi_phuc": 0.2385,
+    "phat_hien": 0.7615,
+    "sai_tham": 0.0,
+    "loi_khac": 0.0,
+    "n": 2000
+   }
+  },
+  {
+   "mo_hinh": "tỉ lệ lỗi 0.01",
+   "synbit": {
+    "hoi_phuc": 0.016,
+    "phat_hien": 0.984,
+    "sai_tham": 0.0,
+    "loi_khac": 0.0,
+    "n": 2000
+   },
+   "luu_thang_crc32": {
+    "hoi_phuc": 0.0,
+    "phat_hien": 1.0,
+    "sai_tham": 0.0,
+    "loi_khac": 0.0,
+    "n": 2000
+   }
+  }
+ ]
+}

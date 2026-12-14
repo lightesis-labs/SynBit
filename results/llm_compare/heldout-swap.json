@@ -1,0 +1,68 @@
+[
+ {
+  "model": "claude-haiku-5-5",
+  "target": "synbit-doc",
+  "runs": 3,
+  "tasks": 48,
+  "first": 42,
+  "final": 48,
+  "calls": 55,
+  "input": 103018,
+  "output": 45965,
+  "failed": {
+   "gray_decode": 1,
+   "weekday": 1,
+   "group_totals": 1,
+   "nearest": 1,
+   "rotl_and_count": 1,
+   "digit_sum_base": 1
+  }
+ },
+ {
+  "model": "claude-haiku-5-5",
+  "target": "synbit",
+  "runs": 3,
+  "tasks": 48,
+  "first": 39,
+  "final": 47,
+  "calls": 59,
+  "input": 47934,
+  "output": 56174,
+  "failed": {
+   "bitrev8": 2,
+   "icbrt": 2,
+   "rotl_and_count": 2,
+   "sat_mul": 2,
+   "distinct_count": 1
+  }
+ },
+ {
+  "model": "claude-sonnet-5-5",
+  "target": "synbit-doc",
+  "runs": 3,
+  "tasks": 48,
+  "first": 48,
+  "final": 48,
+  "calls": 48,
+  "input": 87286,
+  "output": 10576,
+  "failed": {}
+ },
+ {
+  "model": "claude-sonnet-5-5",
+  "target": "synbit",
+  "runs": 3,
+  "tasks": 48,
+  "first": 39,
+  "final": 48,
+  "calls": 57,
+  "input": 44156,
+  "output": 22446,
+  "failed": {
+   "icbrt": 3,
+   "rotl_and_count": 3,
+   "lcm_wrap": 2,
+   "sat_mul": 1
+  }
+ }
+]

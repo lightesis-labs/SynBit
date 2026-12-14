@@ -1,0 +1,198 @@
+{
+ "model": "claude-haiku-5-5",
+ "target": "synbit-doc",
+ "run": 1,
+ "repairs": 2,
+ "tasks": {
+  "bitrev8": {
+   "attempts": [
+    {
+     "source": "def bitrev8(t: index, a: u32s) -> u32:\n    x: u32 = a[t]\n    r: u32 = 0\n    for b in range(4):\n        v: u32 = (x >> (b * 8)) & 255\n        s: u32 = 0\n        for i in range(8):\n            s = (s << 1) | ((v >> i) & 1)\n        r = r | (s << (b * 8))\n    return r\n",
+     "ok": true
+    }
+   ],
+   "input": 1815,
+   "output": 142
+  },
+  "gray_decode": {
+   "attempts": [
+    {
+     "source": "Gray decode: prefix XOR from the top bit down. Using shifts: x ^= x>>1, x ^= x>>2, x ^= x>>4, x ^= x>>8, x ^= x>>16.\n\ndef gray_decode(t: index, a: u32s) -> u32:\n    x: u32 = a[t]\n    x ^= x >> 1\n    x ^= x >> 2\n    x ^= x >> 4\n    x ^= x >> 8\n    x ^= x >> 16\n    return x\n",
+     "ok": false,
+     "error": "RuntimeError: parse: invalid syntax (line 1)"
+    },
+    {
+     "source": "def gray_decode(t: index, a: u32s) -> u32:\n    x: u32 = a[t]\n    x = x ^ (x >> 1)\n    x = x ^ (x >> 2)\n    x = x ^ (x >> 4)\n    x = x ^ (x >> 8)\n    x = x ^ (x >> 16)\n    return x\n",
+     "ok": true
+    }
+   ],
+   "input": 3808,
+   "output": 837
+  },
+  "lcm_wrap": {
+   "attempts": [
+    {
+     "source": "def gcd_u(x: u32, y: u32) -> u32:\n    while y != 0:\n        x, y = y, x % y\n    return x\n\ndef lcm_wrap(t: index, a: u32s, b: u32s) -> u32:\n    x: u32 = a[t]\n    y: u32 = b[t]\n    g: u32 = gcd_u(x, y)\n    return x // g * y\n",
+     "ok": true
+    }
+   ],
+   "input": 1832,
+   "output": 507
+  },
+  "icbrt": {
+   "attempts": [
+    {
+     "source": "def icbrt(t: index, a: u32s) -> u32:\n    x: u32 = a[t]\n    lo: u32 = 0\n    hi: u32 = 1626\n    for s in range(12):\n        mid: u32 = (lo + hi) // 2\n        if mid * mid * mid <= x:\n            lo = mid\n        else:\n            hi = mid\n    return lo\n",
+     "ok": true
+    }
+   ],
+   "input": 1818,
+   "output": 1083
+  },
+  "clz_ctz": {
+   "attempts": [
+    {
+     "source": "def clz32(x: u32) -> i32:\n    if x == 0:\n        return 32\n    y: u32 = x\n    n: i32 = 0\n    if y >> 16 == 0:\n        n += 16\n        y = y << 16\n    if y >> 24 == 0:\n        n += 8\n        y = y << 8\n    if y >> 28 == 0:\n        n += 4\n        y = y << 4\n    if y >> 30 == 0:\n        n += 2\n        y = y << 2\n    if y >> 31 == 0:\n        n += 1\n    return n\n\ndef ctz32(x: u32) -> i32:\n    if x == 0:\n        return 32\n    low: u32 = x & (0 - x)\n    return 31 - clz32(low)\n\ndef clz_ctz(t: index, a: u32s) -> i32:\n    x: u32 = a[t]\n    return clz32(x) * 100 + ctz32(x)\n",
+     "ok": true
+    }
+   ],
+   "input": 1851,
+   "output": 1551
+  },
+  "xorshift": {
+   "attempts": [
+    {
+     "source": "def xorshift(t: index, a: u32s, k: i32s) -> u32:\n    x: u32 = a[t]\n    for i in range(64):\n        if i < k[t]:\n            x = x ^ (x << 13)\n            x = x ^ (x >> 17)\n            x = x ^ (x << 5)\n    return x\n",
+     "ok": true
+    }
+   ],
+   "input": 1873,
+   "output": 534
+  },
+  "digit_sum_base": {
+   "attempts": [
+    {
+     "source": "def digit_sum_base(t: index, a: i32s, b: i32) -> i32:\n    v: i32 = abs(a[t])\n    s: i32 = 0\n    while v > 0:\n        s += v % b\n        v = v // b\n    if a[t] < 0:\n        return 0 - s\n    return s\n",
+     "ok": true
+    }
+   ],
+   "input": 1846,
+   "output": 582
+  },
+  "sat_mul": {
+   "attempts": [
+    {
+     "source": "def sat_mul(t: index, a: i32s, b: i32s) -> i32:\n    x: i32 = a[t]\n    y: i32 = b[t]\n\n    neg: i32 = 0\n    if x < 0:\n        neg = neg ^ 1\n    if y < 0:\n        neg = neg ^ 1\n\n    ux: u32 = u32(x)\n    if x < 0:\n        ux = u32(0) - ux\n    uy: u32 = u32(y)\n    if y < 0:\n        uy = u32(0) - uy\n\n    limit: u32 = 2147483647\n    if neg == 1:\n        limit = limit + u32(1)\n\n    overflow: i32 = 0\n    if ux != u32(0) and uy > limit // ux:\n        overflow = 1\n\n    if overflow == 1:\n        if neg == 1:\n            return -2147483647 - 1\n        return 2147483647\n\n    mag: u32 = ux * uy\n    if neg == 1:\n        mag = u32(0) - mag\n    return i32(mag)\n",
+     "ok": true
+    }
+   ],
+   "input": 1830,
+   "output": 2362
+  },
+  "distinct_count": {
+   "attempts": [
+    {
+     "source": "def distinct_count(t: index, a: i32s) -> i32:\n    base: i32 = i32(t) * 16\n    count: i32 = 0\n    for i in range(16):\n        dup: i32 = 0\n        for j in range(i):\n            if a[base + j] == a[base + i]:\n                dup = 1\n                break\n        if dup == 0:\n            count += 1\n    return count\n",
+     "ok": true
+    }
+   ],
+   "input": 1815,
+   "output": 726
+  },
+  "second_distinct": {
+   "attempts": [
+    {
+     "source": "def second_distinct(t: index, a: i32s) -> i32:\n    base: i32 = i32(t) * 10\n    v: i32 = 0\n    m1: i32 = -2147483648\n    for j in range(10):\n        v = a[base + j]\n        if v > m1:\n            m1 = v\n    m2: i32 = -2147483648\n    has: i32 = 0\n    for j in range(10):\n        v = a[base + j]\n        if v < m1:\n            if has == 0 or v > m2:\n                m2 = v\n            has = 1\n    return m2 if has == 1 else -2147483648\n",
+     "ok": true
+    }
+   ],
+   "input": 1834,
+   "output": 1093
+  },
+  "nibble_matches": {
+   "attempts": [
+    {
+     "source": "def nibble_matches(t: index, a: u32s, b: u32s) -> i32:\n    x: u32 = a[t]\n    y: u32 = b[t]\n    cnt: i32 = 0\n    for k in range(8):\n        if ((x >> (4 * k)) & 15) == ((y >> (4 * k)) & 15):\n            cnt += 1\n    return cnt\n",
+     "ok": true
+    }
+   ],
+   "input": 1824,
+   "output": 484
+  },
+  "weekday": {
+   "attempts": [
+    {
+     "source": "def weekday(t: index, y: i32s, m: i32s, d: i32s) -> i32:\n    yy: i32 = y[t]\n    mm: i32 = m[t]\n    dd: i32 = d[t]\n    a: i32 = 1 if mm < 3 else 0\n    Y: i32 = yy - a\n    M: i32 = mm + 12 * a - 3\n    days: i32 = 365 * Y + Y // 4 - Y // 100 + Y // 400 + (153 * M + 2) // 5 + dd\n    return (days + 1) % 7\n",
+     "ok": false,
+     "error": "FileNotFoundError: Could not find module 'H:\\SynBit\\rust\\target\\release\\synbit_core.dll' (or one of its dependencies). Try using the full path with constructor syntax."
+    },
+    {
+     "source": "def weekday(t: index, y: i32s, m: i32s, d: i32s) -> i32:\n    yy: i32 = y[t]\n    mm: i32 = m[t]\n    dd: i32 = d[t]\n    a: i32 = 1 if mm < 3 else 0\n    Y: i32 = yy - a\n    M: i32 = mm + 12 * a - 3\n    days: i32 = 365 * Y + Y // 4 - Y // 100 + Y // 400 + (153 * M + 2) // 5 + dd\n    return (days + 1) % 7\n",
+     "ok": true
+    }
+   ],
+   "input": 3968,
+   "output": 3538
+  },
+  "max_subarray": {
+   "attempts": [
+    {
+     "source": "def max_subarray(t: index, a: i32s) -> i32:\n    base: i32 = i32(t) * 32\n    cur: i32 = a[base]\n    best: i32 = a[base]\n    for j in range(1, 32):\n        v: i32 = a[base + j]\n        cur = max(v, cur + v)\n        best = max(best, cur)\n    return best\n",
+     "ok": true
+    }
+   ],
+   "input": 1824,
+   "output": 457
+  },
+  "group_totals": {
+   "attempts": [
+    {
+     "source": "def group_totals(t: index, keys: i32s, values: i32s, totals: i32s) -> None:\n    k: i32 = keys[t]\n    atomic_add(totals, k, values[t])\n    atomic_add(totals, 16 + k, 1)\n    return\n",
+     "ok": false,
+     "error": "FileNotFoundError: Could not find module 'H:\\SynBit\\rust\\target\\release\\synbit_core.dll' (or one of its dependencies). Try using the full path with constructor syntax."
+    },
+    {
+     "source": "def group_totals(t: index, keys: i32s, values: i32s, totals: i32s) -> None:\n    k: i32 = keys[t]\n    atomic_add(totals, k, values[t])\n    atomic_add(totals, 16 + k, 1)\n    return\n",
+     "ok": false,
+     "error": "FileNotFoundError: Could not find module 'H:\\SynBit\\rust\\target\\release\\synbit_core.dll' (or one of its dependencies). Try using the full path with constructor syntax."
+    },
+    {
+     "source": "def group_totals(t: index, keys: i32s, values: i32s, totals: i32s) -> None:\n    k: i32 = keys[t]\n    atomic_add(totals, k, values[t])\n    atomic_add(totals, 16 + k, 1)\n    return\n",
+     "ok": true
+    }
+   ],
+   "input": 6142,
+   "output": 1267
+  },
+  "nearest": {
+   "attempts": [
+    {
+     "source": "def nearest(t: index, px: i32s, py: i32s, cx: i32s, cy: i32s) -> i32:\n    x: i32 = px[t]\n    y: i32 = py[t]\n    best: i32 = 0\n    bestd: i32 = 2147483647\n    for j in range(len(cx)):\n        dx: i32 = x - cx[j]\n        dy: i32 = y - cy[j]\n        d: i32 = dx * dx + dy * dy\n        if d < bestd:\n            bestd = d\n            best = j\n    return best\n",
+     "ok": false,
+     "error": "FileNotFoundError: Could not find module 'H:\\SynBit\\rust\\target\\release\\synbit_core.dll' (or one of its dependencies). Try using the full path with constructor syntax."
+    },
+    {
+     "source": "def nearest(t: index, px: i32s, py: i32s, cx: i32s, cy: i32s) -> i32:\n    x: i32 = px[t]\n    y: i32 = py[t]\n    best: i32 = 0\n    bestd: i32 = 2147483647\n    for j in range(len(cx)):\n        dx: i32 = x - cx[j]\n        dy: i32 = y - cy[j]\n        d: i32 = dx * dx + dy * dy\n        if d < bestd:\n            bestd = d\n            best = i32(j)\n    return best\n",
+     "ok": true
+    }
+   ],
+   "input": 4005,
+   "output": 1432
+  },
+  "rotl_and_count": {
+   "attempts": [
+    {
+     "source": "def popcount32(x: u32) -> u32:\n    x = x - ((x >> 1) & 0x55555555)\n    x = (x & 0x33333333) + ((x >> 2) & 0x33333333)\n    x = (x + (x >> 4)) & 0x0F0F0F0F\n    return (x * 0x01010101) >> 24\n\ndef rotl32(x: u32, k: i32) -> u32:\n    if k == 0:\n        return x\n    return (x << k) | (x >> (32 - k))\n\ndef rotl_and_count(t: index, a: u32s, b: u32s, r: i32s) -> i32:\n    k: i32 = r[t] % 32\n    y: u32 = rotl32(a[t], k)\n    return i32(popcount32(y & b[t]))\n",
+     "ok": false,
+     "error": "FileNotFoundError: Could not find module 'H:\\SynBit\\rust\\target\\release\\synbit_core.dll' (or one of its dependencies). Try using the full path with constructor syntax."
+    },
+    {
+     "source": "def popcount32(x: u32) -> u32:\n    x = x - ((x >> 1) & 0x55555555)\n    x = (x & 0x33333333) + ((x >> 2) & 0x33333333)\n    x = (x + (x >> 4)) & 0x0F0F0F0F\n    return (x * 0x01010101) >> 24\n\ndef rotl32(x: u32, k: i32) -> u32:\n    return (x << k) | (x >> ((32 - k) & 31))\n\ndef rotl_and_count(t: index, a: u32s, b: u32s, r: i32s) -> i32:\n    k: i32 = r[t] % 32\n    y: u32 = rotl32(a[t], k)\n    return i32(popcount32(y & b[t]))\n",
+     "ok": true
+    }
+   ],
+   "input": 4046,
+   "output": 2715
+  }
+ }
+}

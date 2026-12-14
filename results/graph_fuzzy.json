@@ -1,0 +1,68 @@
+{
+ "env": {
+  "python": "3.14.5",
+  "numpy": "2.5.5",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "cpu": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+  "gpu": "NVIDIA GeForce RTX 4070, 610.88, 12282 MiB",
+  "repeats": 5,
+  "hops": 3,
+  "seeds": 10
+ },
+ "rows": [
+  {
+   "label": "100K nut / 2M canh, deu",
+   "nodes": 100000,
+   "edges": 2000000,
+   "skew": 0,
+   "max_in_degree": 42,
+   "mean_in_degree": 20.0,
+   "reached": 56374,
+   "numpy_ms": 37.62980000465177,
+   "upload_ms": 6.267600008868612,
+   "graph_mb": 15.640262603759766,
+   "cuda_3hop_ms": 0.6152999994810671,
+   "cuda_1hop_ms": 0.18869999621529132,
+   "download_ms": 0.0737999944249168,
+   "chunks": 100508,
+   "cuda_balanced_3hop_ms": 0.7010999979684129,
+   "session_3hop_ms": 88.08180000050925
+  },
+  {
+   "label": "1M nut / 20M canh, deu",
+   "nodes": 1000000,
+   "edges": 20000000,
+   "skew": 0,
+   "max_in_degree": 45,
+   "mean_in_degree": 20.0,
+   "reached": 83317,
+   "numpy_ms": 551.4092999947025,
+   "upload_ms": 47.02199999883305,
+   "graph_mb": 156.40259170532227,
+   "cuda_3hop_ms": 30.949299994972534,
+   "cuda_1hop_ms": 5.957299988949671,
+   "download_ms": 1.2819999974453822,
+   "chunks": 1004896,
+   "cuda_balanced_3hop_ms": 5.071300009149127,
+   "session_3hop_ms": 876.6406999930041
+  },
+  {
+   "label": "1M nut / 20M canh, lech (hub)",
+   "nodes": 1000000,
+   "edges": 20000000,
+   "skew": 3,
+   "max_in_degree": 631014,
+   "mean_in_degree": 20.0,
+   "reached": 56264,
+   "numpy_ms": 584.685099995113,
+   "upload_ms": 87.38489999086596,
+   "graph_mb": 156.40259170532227,
+   "cuda_3hop_ms": 450.305100006517,
+   "cuda_1hop_ms": 149.7195000119973,
+   "download_ms": 1.0201999975834042,
+   "chunks": 1302300,
+   "cuda_balanced_3hop_ms": 10.376599995652214,
+   "session_3hop_ms": 1273.187400001916
+  }
+ ]
+}

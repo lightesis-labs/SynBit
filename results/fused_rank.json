@@ -1,0 +1,83 @@
+{
+ "gpu": "NVIDIA GeForce RTX 4070, 610.88",
+ "rows": [
+  {
+   "n": 500000,
+   "dim": 768,
+   "visible": 1.0,
+   "clustered": true,
+   "skip_ms": 5.232099996646866,
+   "full_ms": 4.57520000054501,
+   "topk_gpu_ms": 0.5727999960072339,
+   "topk_cpu_ms": 8.78299999749288,
+   "numpy_full_ms": 91.1024999950314,
+   "numpy_prefilter_ms": 2265.6139000027906,
+   "top10_overlap_numpy_blas": 10
+  },
+  {
+   "n": 500000,
+   "dim": 768,
+   "visible": 1.0,
+   "clustered": false,
+   "skip_ms": 4.137999989325181,
+   "full_ms": 6.14270000369288,
+   "topk_gpu_ms": 1.0414999997010455,
+   "topk_cpu_ms": 15.02039999468252,
+   "numpy_full_ms": 132.62509999913163,
+   "numpy_prefilter_ms": 2729.8591999860946,
+   "top10_overlap_numpy_blas": 10
+  },
+  {
+   "n": 500000,
+   "dim": 768,
+   "visible": 0.099906,
+   "clustered": true,
+   "skip_ms": 0.4962999955751002,
+   "full_ms": 4.428100000950508,
+   "topk_gpu_ms": 0.9883000020636246,
+   "topk_cpu_ms": 11.5016000054311,
+   "numpy_full_ms": 113.27970000274945,
+   "numpy_prefilter_ms": 261.17969999904744,
+   "top10_overlap_numpy_blas": 10
+  },
+  {
+   "n": 500000,
+   "dim": 768,
+   "visible": 0.099906,
+   "clustered": false,
+   "skip_ms": 4.291200006264262,
+   "full_ms": 4.111700007342733,
+   "topk_gpu_ms": 0.8674999990034848,
+   "topk_cpu_ms": 8.647199996630661,
+   "numpy_full_ms": 93.31190001103096,
+   "numpy_prefilter_ms": 148.41189999424387,
+   "top10_overlap_numpy_blas": 10
+  },
+  {
+   "n": 500000,
+   "dim": 768,
+   "visible": 0.009974,
+   "clustered": true,
+   "skip_ms": 0.3859999997075647,
+   "full_ms": 4.755799993290566,
+   "topk_gpu_ms": 1.8887000042013824,
+   "topk_cpu_ms": 11.216800005058758,
+   "numpy_full_ms": 96.59450000617653,
+   "numpy_prefilter_ms": 16.27340000413824,
+   "top10_overlap_numpy_blas": 10
+  },
+  {
+   "n": 500000,
+   "dim": 768,
+   "visible": 0.009974,
+   "clustered": false,
+   "skip_ms": 2.270700002554804,
+   "full_ms": 6.251800004974939,
+   "topk_gpu_ms": 1.0697000107029453,
+   "topk_cpu_ms": 11.004600004525855,
+   "numpy_full_ms": 142.42079999530688,
+   "numpy_prefilter_ms": 32.47780000674538,
+   "top10_overlap_numpy_blas": 10
+  }
+ ]
+}

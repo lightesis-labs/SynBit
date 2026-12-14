@@ -1,0 +1,168 @@
+{
+ "model": "claude-sonnet-5-5",
+ "target": "synbit-doc",
+ "run": 1,
+ "repairs": 2,
+ "tasks": {
+  "bitrev8": {
+   "attempts": [
+    {
+     "source": "def k(t: index, a: u32s) -> u32:\n    x: u32 = a[t]\n    x = ((x >> 1) & 0x55555555) | ((x & 0x55555555) << 1)\n    x = ((x >> 2) & 0x33333333) | ((x & 0x33333333) << 2)\n    x = ((x >> 4) & 0x0F0F0F0F) | ((x & 0x0F0F0F0F) << 4)\n    return x\n",
+     "ok": true
+    }
+   ],
+   "input": 1769,
+   "output": 159
+  },
+  "gray_decode": {
+   "attempts": [
+    {
+     "source": "def gray_decode(t: index, a: u32s) -> u32:\n    x: u32 = a[t]\n    x = x ^ (x >> 16)\n    x = x ^ (x >> 8)\n    x = x ^ (x >> 4)\n    x = x ^ (x >> 2)\n    x = x ^ (x >> 1)\n    return x\n",
+     "ok": true
+    }
+   ],
+   "input": 1761,
+   "output": 187
+  },
+  "lcm_wrap": {
+   "attempts": [
+    {
+     "source": "def gcd(x: u32, y: u32) -> u32:\n    while y != 0:\n        r = x % y\n        x = y\n        y = r\n    return x\n\ndef lcm_wrap(t: index, a: u32s, b: u32s) -> u32:\n    x = a[t]\n    y = b[t]\n    return (x // gcd(x, y)) * y\n",
+     "ok": true
+    }
+   ],
+   "input": 1788,
+   "output": 137
+  },
+  "icbrt": {
+   "attempts": [
+    {
+     "source": "def icbrt(t: index, a: u32s) -> u32:\n    x: u32 = a[t]\n    lo: u32 = 0\n    hi: u32 = 1626\n    while hi - lo > 1:\n        mid: u32 = (lo + hi) // 2\n        if mid * mid * mid <= x:\n            lo = mid\n        else:\n            hi = mid\n    return lo\n",
+     "ok": true
+    }
+   ],
+   "input": 1775,
+   "output": 334
+  },
+  "clz_ctz": {
+   "attempts": [
+    {
+     "source": "def clz(x: u32) -> i32:\n    n: i32 = 0\n    if (x >> 16) == 0:\n        n += 16\n        x = x << 16\n    if (x >> 24) == 0:\n        n += 8\n        x = x << 8\n    if (x >> 28) == 0:\n        n += 4\n        x = x << 4\n    if (x >> 30) == 0:\n        n += 2\n        x = x << 2\n    if (x >> 31) == 0:\n        n += 1\n    return n\n\ndef ctz(x: u32) -> i32:\n    n: i32 = 0\n    if (x << 16) == 0:\n        n += 16\n        x = x >> 16\n    if (x << 24) == 0:\n        n += 8\n        x = x >> 8\n    if (x << 28) == 0:\n        n += 4\n        x = x >> 4\n    if (x << 30) == 0:\n        n += 2\n        x = x >> 2\n    if (x << 31) == 0:\n        n += 1\n    return n\n\ndef clz_ctz(t: index, a: u32s) -> i32:\n    x: u32 = a[t]\n    if x == 0:\n        return 3232\n    return clz(x) * 100 + ctz(x)\n",
+     "ok": true
+    }
+   ],
+   "input": 1806,
+   "output": 444
+  },
+  "xorshift": {
+   "attempts": [
+    {
+     "source": "def xorshift(t: index, a: u32s, k: i32s) -> u32:\n    x: u32 = a[t]\n    n = k[t]\n    for i in range(n):\n        x ^= x << 13\n        x ^= x >> 17\n        x ^= x << 5\n    return x\n",
+     "ok": true
+    }
+   ],
+   "input": 1827,
+   "output": 98
+  },
+  "digit_sum_base": {
+   "attempts": [
+    {
+     "source": "def digit_sum_base(t: index, a: i32s, b: i32) -> i32:\n    x = a[t]\n    n = abs(x)\n    s = 0\n    while n > 0:\n        s += n % b\n        n = n // b\n    if x < 0:\n        return -s\n    return s\n",
+     "ok": true
+    }
+   ],
+   "input": 1800,
+   "output": 93
+  },
+  "sat_mul": {
+   "attempts": [
+    {
+     "source": "def sat_mul(t: index, a: i32s, b: i32s) -> i32:\n    x = a[t]\n    y = b[t]\n    ux: u32 = u32(x)\n    uy: u32 = u32(y)\n    if x < 0:\n        ux = 0 - ux\n    if y < 0:\n        uy = 0 - uy\n    neg = (x ^ y) < 0\n    limit: u32 = 2147483647\n    if neg:\n        limit += 1\n    if uy != 0:\n        if ux > limit // uy:\n            if neg:\n                return -2147483647 - 1\n            return 2147483647\n    return x * y\n",
+     "ok": true
+    }
+   ],
+   "input": 1786,
+   "output": 610
+  },
+  "distinct_count": {
+   "attempts": [
+    {
+     "source": "def distinct_count(t: index, a: i32s) -> i32:\n    base = t * 16\n    count = 0\n    for i in range(16):\n        v = a[base + i]\n        fresh = 1\n        for j in range(i):\n            if a[base + j] == v:\n                fresh = 0\n                break\n        count += fresh\n    return count\n",
+     "ok": true
+    }
+   ],
+   "input": 1768,
+   "output": 171
+  },
+  "second_distinct": {
+   "attempts": [
+    {
+     "source": "def second_distinct(t: index, a: i32s) -> i32:\n    best: i32 = -2147483647 - 1\n    second: i32 = -2147483647 - 1\n    base = i32(t) * 10\n    for j in range(10):\n        v = a[base + j]\n        if v > best:\n            second = best\n            best = v\n        elif v < best and v > second:\n            second = v\n    return second\n",
+     "ok": true
+    }
+   ],
+   "input": 1786,
+   "output": 320
+  },
+  "nibble_matches": {
+   "attempts": [
+    {
+     "source": "def nibble_matches(t: index, a: u32s, b: u32s) -> i32:\n    x: u32 = a[t] ^ b[t]\n    x = x | (x >> 1)\n    x = x | (x >> 2)\n    x = x & 0x11111111\n    c: i32 = 0\n    while x != 0:\n        x = x & (x - 1)\n        c += 1\n    return 8 - c\n",
+     "ok": true
+    }
+   ],
+   "input": 1780,
+   "output": 132
+  },
+  "weekday": {
+   "attempts": [
+    {
+     "source": "def weekday(t: index, y: i32s, m: i32s, d: i32s) -> i32:\n    yy = y[t]\n    mm = m[t]\n    if mm < 3:\n        mm += 12\n        yy += -1\n    h = d[t] + (13 * (mm + 1)) // 5 + yy + yy // 4 - yy // 100 + yy // 400\n    return (h + 5) % 7\n",
+     "ok": true
+    }
+   ],
+   "input": 1806,
+   "output": 510
+  },
+  "max_subarray": {
+   "attempts": [
+    {
+     "source": "def max_subarray(t: index, a: i32s) -> i32:\n    base = t * 32\n    cur = a[base]\n    best = cur\n    for i in range(1, 32):\n        x = a[base + i]\n        cur = max(x, cur + x)\n        best = max(best, cur)\n    return best\n",
+     "ok": true
+    }
+   ],
+   "input": 1777,
+   "output": 98
+  },
+  "group_totals": {
+   "attempts": [
+    {
+     "source": "def group_totals(t: index, keys: i32s, values: i32s, totals: i32s) -> None:\n    k = keys[t]\n    atomic_add(totals, k, values[t])\n    atomic_add(totals, 16 + k, 1)\n",
+     "ok": true
+    }
+   ],
+   "input": 1837,
+   "output": 99
+  },
+  "nearest": {
+   "attempts": [
+    {
+     "source": "def nearest(t: index, px: i32s, py: i32s, cx: i32s, cy: i32s) -> i32:\n    x = px[t]\n    y = py[t]\n    best = 0\n    best_d = 2147483647\n    for j in range(len(cx)):\n        dx = cx[j] - x\n        dy = cy[j] - y\n        d = dx * dx + dy * dy\n        if d < best_d:\n            best_d = d\n            best = j\n    return best\n",
+     "ok": true
+    }
+   ],
+   "input": 1830,
+   "output": 197
+  },
+  "rotl_and_count": {
+   "attempts": [
+    {
+     "source": "def popcount(x: u32) -> i32:\n    x = x - ((x >> 1) & 0x55555555)\n    x = (x & 0x33333333) + ((x >> 2) & 0x33333333)\n    x = (x + (x >> 4)) & 0x0F0F0F0F\n    return i32((x * 0x01010101) >> 24)\n\ndef rotl_and_count(t: index, a: u32s, b: u32s, r: i32s) -> i32:\n    x = a[t]\n    s = r[t] & 31\n    y = (x << s) | (x >> ((32 - s) & 31))\n    return popcount(y & b[t])\n",
+     "ok": true
+    }
+   ],
+   "input": 1813,
+   "output": 303
+  }
+ }
+}

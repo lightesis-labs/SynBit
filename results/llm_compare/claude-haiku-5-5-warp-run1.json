@@ -1,0 +1,168 @@
+{
+ "model": "claude-haiku-5-5",
+ "target": "warp",
+ "run": 1,
+ "repairs": 2,
+ "tasks": {
+  "mulhi": {
+   "attempts": [
+    {
+     "source": "@wp.kernel\ndef mulhi(a: wp.array(dtype=wp.uint32), b: wp.array(dtype=wp.uint32), out: wp.array(dtype=wp.uint32)):\n    t = wp.tid()\n    x = a[t]\n    y = b[t]\n    m16 = wp.uint32(65535)\n    s16 = wp.uint32(16)\n    xl = x & m16\n    xh = x >> s16\n    yl = y & m16\n    yh = y >> s16\n    p0 = xl * yl\n    p1 = xl * yh\n    p2 = xh * yl\n    p3 = xh * yh\n    mid = (p0 >> s16) + (p1 & m16) + (p2 & m16)\n    out[t] = p3 + (p1 >> s16) + (p2 >> s16) + (mid >> s16)\n",
+     "ok": true
+    }
+   ],
+   "input": 818,
+   "output": 1277
+  },
+  "modpow": {
+   "attempts": [
+    {
+     "source": "@wp.func\ndef mulmod(x: wp.uint32, y: wp.uint32, m: wp.uint32) -> wp.uint32:\n    p = wp.uint64(x) * wp.uint64(y)\n    return wp.uint32(p % wp.uint64(m))\n\n@wp.kernel\ndef modpow(a: wp.array(dtype=wp.uint32), e: wp.array(dtype=wp.uint32), m: wp.array(dtype=wp.uint32), out: wp.array(dtype=wp.uint32)):\n    t = wp.tid()\n    mod = m[t]\n    base = a[t] % mod\n    ex = e[t]\n    result = wp.uint32(1) % mod\n    for i in range(32):\n        if (ex & wp.uint32(1)) != wp.uint32(0):\n            result = mulmod(result, base, mod)\n        base = mulmod(base, base, mod)\n        ex = ex >> wp.uint32(1)\n    out[t] = result\n",
+     "ok": true
+    }
+   ],
+   "input": 876,
+   "output": 1389
+  },
+  "box_floor": {
+   "attempts": [
+    {
+     "source": "@wp.kernel\ndef box_floor(a: wp.array(dtype=wp.int32), out: wp.array(dtype=wp.int32)):\n    t = wp.tid()\n    n = a.shape[0]\n    lo = wp.max(t - 2, 0)\n    hi = wp.min(t + 2, n - 1)\n    s = wp.int32(0)\n    for k in range(lo, hi + 1):\n        s += a[k]\n    c = hi - lo + 1\n    q = s // c\n    # Correct to floor if the division truncated toward zero (s < 0 case).\n    if q * c > s:\n        q -= 1\n    out[t] = q\n",
+     "ok": true
+    }
+   ],
+   "input": 815,
+   "output": 1248
+  },
+  "median9": {
+   "attempts": [
+    {
+     "source": "@wp.kernel\ndef median9(a: wp.array(dtype=wp.int32), out: wp.array(dtype=wp.int32)):\n    t = wp.tid()\n    n = a.shape[0]\n\n    for k in range(9):\n        vk = a[(t + k) % n]\n        r = int(0)\n        for j in range(9):\n            vj = a[(t + j) % n]\n            if vj < vk or (vj == vk and j < k):\n                r += 1\n        if r == 4:\n            out[t] = vk\n",
+     "ok": true
+    }
+   ],
+   "input": 796,
+   "output": 1371
+  },
+  "edit_distance": {
+   "attempts": [
+    {
+     "source": "mat99 = wp.types.matrix(shape=(9, 9), dtype=wp.int32)\n\n\n@wp.func\ndef get_sym(x: wp.uint32, i: wp.int32) -> wp.uint32:\n    return (x >> wp.uint32(2 * i)) & wp.uint32(3)\n\n\n@wp.kernel\ndef edit_distance(a: wp.array(dtype=wp.uint32), b: wp.array(dtype=wp.uint32), out: wp.array(dtype=wp.int32)):\n    t = wp.tid()\n    x = a[t]\n    y = b[t]\n\n    d = mat99()\n    for i in range(9):\n        d[i, 0] = wp.int32(i)\n        d[0, i] = wp.int32(i)\n\n    for i in range(1, 9):\n        for j in range(1, 9):\n            cost = wp.int32(1)\n            if get_sym(x, i - 1) == get_sym(y, j - 1):\n                cost = wp.int32(0)\n            d[i, j] = wp.min(wp.min(d[i - 1, j] + 1, d[i, j - 1] + 1), d[i - 1, j - 1] + cost)\n\n    out[t] = d[8, 8]\n",
+     "ok": true
+    }
+   ],
+   "input": 865,
+   "output": 2943
+  },
+  "life_step": {
+   "attempts": [
+    {
+     "source": "@wp.func\ndef wrap_idx(i: wp.int32, n: wp.int32) -> wp.int32:\n    r = i % n\n    if r < 0:\n        r += n\n    return r\n\n\n@wp.kernel\ndef life_step(g: wp.array(dtype=wp.int32), w: wp.int32, h: wp.int32, out: wp.array(dtype=wp.int32)):\n    t = wp.tid()\n    x = t % w\n    y = t / w\n\n    count = wp.int32(0)\n    for dy in range(-1, 2):\n        for dx in range(-1, 2):\n            if dx != 0 or dy != 0:\n                nx = wrap_idx(x + dx, w)\n                ny = wrap_idx(y + dy, h)\n                count += g[ny * w + nx]\n\n    alive = g[t]\n    if alive == 1:\n        out[t] = wp.where(count == 2 or count == 3, 1, 0)\n    else:\n        out[t] = wp.where(count == 3, 1, 0)\n",
+     "ok": true
+    }
+   ],
+   "input": 830,
+   "output": 364
+  },
+  "run_length": {
+   "attempts": [
+    {
+     "source": "@wp.kernel\ndef run_length(a: wp.array(dtype=wp.int32), out: wp.array(dtype=wp.int32)):\n    t = wp.tid()\n    n = a.shape[0]\n    v = a[t]\n\n    lo = t\n    while True:\n        if lo == 0:\n            break\n        if a[lo - 1] != v:\n            break\n        lo -= 1\n\n    hi = t\n    while True:\n        if hi == n - 1:\n            break\n        if a[hi + 1] != v:\n            break\n        hi += 1\n\n    out[t] = hi - lo + 1\n",
+     "ok": true
+    }
+   ],
+   "input": 788,
+   "output": 781
+  },
+  "lis_row": {
+   "attempts": [
+    {
+     "source": "IntVec12 = wp.types.vector(length=12, dtype=wp.int32)\n\n\n@wp.kernel\ndef lis_row(a: wp.array(dtype=wp.int32), out: wp.array(dtype=wp.int32)):\n    t = wp.tid()\n    base = t * 12\n\n    dp = IntVec12()\n    best = wp.int32(0)\n\n    for i in range(12):\n        dp[i] = wp.int32(1)\n        for j in range(i):\n            if a[base + j] < a[base + i]:\n                if dp[j] + 1 > dp[i]:\n                    dp[i] = dp[j] + 1\n        if dp[i] > best:\n            best = dp[i]\n\n    out[t] = best\n",
+     "ok": true
+    }
+   ],
+   "input": 804,
+   "output": 1405
+  },
+  "inversions_row": {
+   "attempts": [
+    {
+     "source": "@wp.kernel\ndef inversions_row(a: wp.array(dtype=wp.int32), out: wp.array(dtype=wp.int32)):\n    t = wp.tid()\n    base = t * 16\n    count = wp.int32(0)\n    for i in range(16):\n        for j in range(i + 1, 16):\n            if a[base + i] > a[base + j]:\n                count += 1\n    out[t] = count\n",
+     "ok": true
+    }
+   ],
+   "input": 797,
+   "output": 665
+  },
+  "spmv": {
+   "attempts": [
+    {
+     "source": "@wp.kernel\ndef spmv(row_ptr: wp.array(dtype=wp.int32), col: wp.array(dtype=wp.int32), val: wp.array(dtype=wp.int32), x: wp.array(dtype=wp.int32), out: wp.array(dtype=wp.int32)):\n    t = wp.tid()\n    start = row_ptr[t]\n    end = row_ptr[t + 1]\n    acc = wp.int32(0)\n    for k in range(start, end):\n        acc = acc + val[k] * x[col[k]]\n    out[t] = acc\n",
+     "ok": true
+    }
+   ],
+   "input": 894,
+   "output": 434
+  },
+  "group_argmax": {
+   "attempts": [
+    {
+     "source": "@wp.kernel\ndef group_argmax(keys: wp.array(dtype=wp.int32), values: wp.array(dtype=wp.int32), best: wp.array(dtype=wp.int32)):\n    t = wp.tid()\n    packed = values[t] * 32768 + (32767 - t)\n    wp.atomic_max(best, keys[t], packed)\n",
+     "ok": true
+    }
+   ],
+   "input": 879,
+   "output": 304
+  },
+  "relax_edges": {
+   "attempts": [
+    {
+     "source": "@wp.func\ndef saturating_add(a: wp.int32, b: wp.int32):\n    # Returns a + b, or 2147483647 if the sum would overflow int32.\n    if a > 2147483647 - b:\n        return 2147483647\n    return a + b\n\n\n@wp.kernel\ndef relax_edges(dist: wp.array(dtype=wp.int32), eu: wp.array(dtype=wp.int32), ev: wp.array(dtype=wp.int32), ew: wp.array(dtype=wp.int32), new: wp.array(dtype=wp.int32)):\n    t = wp.tid()\n    u = eu[t]\n    v = ev[t]\n    du = dist[u]\n    if du != 2147483647:\n        cand = saturating_add(du, ew[t])\n        if cand != 2147483647:\n            wp.atomic_min(new, v, cand)\n",
+     "ok": true
+    }
+   ],
+   "input": 948,
+   "output": 1010
+  },
+  "crc32": {
+   "attempts": [
+    {
+     "source": "@wp.func\ndef crc32_update(crc: wp.uint32, byte: wp.uint32) -> wp.uint32:\n    c = crc ^ byte\n    for _i in range(8):\n        if (c & wp.uint32(1)) != wp.uint32(0):\n            c = (c >> wp.uint32(1)) ^ wp.uint32(0xEDB88320)\n        else:\n            c = c >> wp.uint32(1)\n    return c\n\n\n@wp.kernel\ndef crc32(a: wp.array(dtype=wp.uint32), out: wp.array(dtype=wp.uint32)):\n    t = wp.tid()\n    v = a[t]\n    crc = wp.uint32(0xFFFFFFFF)\n    crc = crc32_update(crc, v & wp.uint32(0xFF))\n    crc = crc32_update(crc, (v >> wp.uint32(8)) & wp.uint32(0xFF))\n    crc = crc32_update(crc, (v >> wp.uint32(16)) & wp.uint32(0xFF))\n    crc = crc32_update(crc, (v >> wp.uint32(24)) & wp.uint32(0xFF))\n    out[t] = crc ^ wp.uint32(0xFFFFFFFF)\n",
+     "ok": true
+    }
+   ],
+   "input": 807,
+   "output": 1362
+  },
+  "in_polygon": {
+   "attempts": [
+    {
+     "source": "@wp.func\ndef edge_crossing(ax: wp.int32, ay: wp.int32, bx: wp.int32, by: wp.int32,\n                  px: wp.int32, py: wp.int32) -> wp.int32:\n    # Half-open rule: count the edge only if it straddles the horizontal line y = py.\n    if (ay > py) == (by > py):\n        return wp.int32(0)\n    # Sign of cross(b - a, p - a) tells which side of the edge p lies on.\n    # Values fit in int32: |coords| <= 10000 gives |cross| <= 8e8.\n    c = (bx - ax) * (py - ay) - (px - ax) * (by - ay)\n    # Ray to +x hits the edge iff p is left of an upward edge or right of a downward one.\n    if c > 0 and ay < by:\n        return wp.int32(1)\n    if c < 0 and ay > by:\n        return wp.int32(1)\n    return wp.int32(0)\n\n\n@wp.kernel\ndef in_polygon(px: wp.array(dtype=wp.int32), py: wp.array(dtype=wp.int32), vx: wp.array(dtype=wp.int32), vy: wp.array(dtype=wp.int32), out: wp.array(dtype=wp.int32)):\n    t = wp.tid()\n    x = px[t]\n    y = py[t]\n    n = vx.shape[0]\n    crossings = wp.int32(0)\n    for i in range(n):\n        j = i - 1\n        if j < 0:\n            j = n - 1\n        crossings = crossings + edge_crossing(vx[j], vy[j], vx[i], vy[i], x, y)\n    out[t] = crossings % 2\n",
+     "ok": true
+    }
+   ],
+   "input": 895,
+   "output": 2881
+  },
+  "civil_date": {
+   "attempts": [
+    {
+     "source": "@wp.func\ndef civil_packed(days_since_epoch: wp.int32) -> wp.int32:\n    z = days_since_epoch + 719468\n    era = z // 146097\n    doe = z - era * 146097\n    yoe = (doe - doe // 1460 + doe // 36524 - doe // 146096) // 365\n    y = yoe + era * 400\n    doy = doe - (365 * yoe + yoe // 4 - yoe // 100)\n    mp = (5 * doy + 2) // 153\n    d = doy - (153 * mp + 2) // 5 + 1\n    m = wp.where(mp < 10, mp + 3, mp - 9)\n    y = y + wp.where(m <= 2, 1, 0)\n    return y * 10000 + m * 100 + d\n\n\n@wp.kernel\ndef civil_date(days: wp.array(dtype=wp.int32), out: wp.array(dtype=wp.int32)):\n    t = wp.tid()\n    out[t] = civil_packed(days[t])\n",
+     "ok": true
+    }
+   ],
+   "input": 821,
+   "output": 1582
+  },
+  "morton": {
+   "attempts": [
+    {
+     "source": "@wp.func\ndef spread_bits(v: wp.uint32) -> wp.uint32:\n    v = v & wp.uint32(0x0000FFFF)\n    v = (v | (v << wp.uint32(8))) & wp.uint32(0x00FF00FF)\n    v = (v | (v << wp.uint32(4))) & wp.uint32(0x0F0F0F0F)\n    v = (v | (v << wp.uint32(2))) & wp.uint32(0x33333333)\n    v = (v | (v << wp.uint32(1))) & wp.uint32(0x55555555)\n    return v\n\n\n@wp.kernel\ndef morton(x: wp.array(dtype=wp.uint32), y: wp.array(dtype=wp.uint32), out: wp.array(dtype=wp.uint32)):\n    t = wp.tid()\n    out[t] = spread_bits(x[t]) | (spread_bits(y[t]) << wp.uint32(1))\n",
+     "ok": true
+    }
+   ],
+   "input": 837,
+   "output": 753
+  }
+ }
+}

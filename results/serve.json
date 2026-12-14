@@ -1,0 +1,25 @@
+{
+ "table": 16777216,
+ "queries": 1048576,
+ "seed": 2024,
+ "numpy_searchsorted_s": 0.1811805000033928,
+ "node": {
+  "single_s": 0.694781,
+  "workers": 20,
+  "multi_s": 0.1980061,
+  "checksum": 3039110796,
+  "multi_checksum": 3039110796
+ },
+ "largest_batch": 65536,
+ "idle_latency_ms": {
+  "p50": 1.4030999955139123,
+  "p99": 5.743749003013362
+ },
+ "engines_s": {
+  "gpu_batches_1024": 0.14135560000431724,
+  "gpu_batches_16384": 0.019778300003963523,
+  "gpu_batches_65536": 0.009539100006804802,
+  "gpu_batches_262144": 0.005506599991349503,
+  "gpu_single_requests_via_python": 9.992379999996047
+ }
+}

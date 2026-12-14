@@ -1,0 +1,29 @@
+[package]
+name = "benchgame"
+version = "0.1.0"
+edition = "2015"
+publish = false
+
+# Official Benchmarks Game programs, unchanged. The site builds them with plain
+# rustc and crates found through -L; cargo fetches the same crates here.
+# rug uses the system GMP (the one the Go pidigits links), not its own copy.
+[dependencies]
+rayon = "1"
+bumpalo = "3"
+num_cpus = "1"
+spin = "0.9"
+futures = "0.1"
+tokio-threadpool = "0.1"
+itertools = "0.13"
+num = "0.4"
+hashbrown = "0.14"
+libc = "0.2"
+pcre2-sys = "0.2"
+memchr = "2"
+# Debian 12 ships GMP 6.2.1; rug 1.19 / gmp-mpfr-sys 1.5 are the last that accept it.
+rug = { version = "=1.19.2", default-features = false, features = ["integer"] }
+gmp-mpfr-sys = { version = "~1.5", default-features = false, features = ["use-system-libs"] }
+
+[profile.release]
+opt-level = 3
+codegen-units = 1

@@ -1,0 +1,21 @@
+[package]
+name = "synbit-core"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[[bin]]
+name = "synbit"
+path = "src/main.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+libloading = "=0.8.6"
+ash = { version = "0.38", default-features = false, features = ["loaded", "std"] }
+
+[profile.release]
+lto = true
+codegen-units = 1

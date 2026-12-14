@@ -1,0 +1,188 @@
+{
+ "model": "claude-sonnet-5-5",
+ "target": "synbit",
+ "run": 3,
+ "repairs": 2,
+ "tasks": {
+  "bitrev8": {
+   "attempts": [
+    {
+     "source": "def bitrev8(t: index, a: u32s) -> u32:\n    x = a[t]\n    x = ((x >> 1) & 0x55555555) | ((x & 0x55555555) << 1)\n    x = ((x >> 2) & 0x33333333) | ((x & 0x33333333) << 2)\n    x = ((x >> 4) & 0x0F0F0F0F) | ((x & 0x0F0F0F0F) << 4)\n    return x\n",
+     "ok": true
+    }
+   ],
+   "input": 713,
+   "output": 221
+  },
+  "gray_decode": {
+   "attempts": [
+    {
+     "source": "def gray_decode(t: index, a: u32s) -> u32:\n    x = a[t]\n    x ^= x >> 16\n    x ^= x >> 8\n    x ^= x >> 4\n    x ^= x >> 2\n    x ^= x >> 1\n    return x\n",
+     "ok": true
+    }
+   ],
+   "input": 705,
+   "output": 162
+  },
+  "lcm_wrap": {
+   "attempts": [
+    {
+     "source": "def gcd(x: u32, y: u32) -> u32:\n    while y != 0:\n        x, y = y, x % y\n    return x\n\ndef lcm_wrap(t: index, a: u32s, b: u32s) -> u32:\n    x = a[t]\n    y = b[t]\n    return (x // gcd(x, y)) * y\n",
+     "ok": false,
+     "error": "RuntimeError: compile: unsupported assignment target (line 3)"
+    },
+    {
+     "source": "def gcd(x: u32, y: u32) -> u32:\n    while y != 0:\n        r = x % y\n        x = y\n        y = r\n    return x\n\ndef lcm_wrap(t: index, a: u32s, b: u32s) -> u32:\n    x = a[t]\n    y = b[t]\n    g = gcd(x, y)\n    q = x // g\n    return q * y\n",
+     "ok": true
+    }
+   ],
+   "input": 1606,
+   "output": 429
+  },
+  "icbrt": {
+   "attempts": [
+    {
+     "source": "def icbrt(t: index, a: u32s) -> u32:\n    x = a[t]\n    r = 0\n    for s in range(11):\n        c = r + (1024 >> s)\n        if c <= 1625:\n            if c * c * c <= x:\n                r = c\n    return r\n",
+     "ok": false,
+     "error": "RuntimeError: compile: type mismatch i32 / u32 (convert with i32(), u32(), f32(); a variable first given a plain integer is i32: start it with `x: u32 = 0`) (line 7)"
+    },
+    {
+     "source": "def icbrt(t: index, a: u32s) -> u32:\n    x: u32 = a[t]\n    r: u32 = 0\n    for s in range(11):\n        c: u32 = r + u32(1024 >> s)\n        if c <= 1625:\n            if c * c * c <= x:\n                r = c\n    return r\n",
+     "ok": true
+    }
+   ],
+   "input": 1611,
+   "output": 598
+  },
+  "clz_ctz": {
+   "attempts": [
+    {
+     "source": "def clz_ctz(t: index, a: u32s) -> i32:\n    x = a[t]\n    if x == 0:\n        return 3232\n\n    lead = 0\n    y = x\n    while (y & 0x80000000) == 0:\n        y = y << 1\n        lead += 1\n\n    trail = 0\n    z = x\n    while (z & 1) == 0:\n        z = z >> 1\n        trail += 1\n\n    return lead * 100 + trail\n",
+     "ok": true
+    }
+   ],
+   "input": 751,
+   "output": 420
+  },
+  "xorshift": {
+   "attempts": [
+    {
+     "source": "def xorshift(t: index, a: u32s, k: i32s) -> u32:\n    x = a[t]\n    for i in range(k[t]):\n        x ^= x << 13\n        x ^= x >> 17\n        x ^= x << 5\n    return x\n",
+     "ok": true
+    }
+   ],
+   "input": 772,
+   "output": 243
+  },
+  "digit_sum_base": {
+   "attempts": [
+    {
+     "source": "def digit_sum_base(t: index, a: i32s, b: i32) -> i32:\n    x = a[t]\n    n = x\n    if x < 0:\n        n = -x\n    s = 0\n    while n > 0:\n        s += n % b\n        n //= b\n    if x < 0:\n        s = -s\n    return s\n",
+     "ok": true
+    }
+   ],
+   "input": 746,
+   "output": 261
+  },
+  "sat_mul": {
+   "attempts": [
+    {
+     "source": "def sat_mul(t: index, a: i32s, b: i32s) -> i32:\n    x = a[t]\n    y = b[t]\n    lo = x * y                  # low 32 bits (wraps)\n    f = float(x) * float(y)     # approximate size of the true product\n    if f > 3000000000.0 or (f > 0.0 and lo < 0):\n        return 2147483647\n    if f < -3000000000.0 or (f < 0.0 and lo > 0):\n        return -2147483647 - 1\n    return lo\n",
+     "ok": false,
+     "error": "RuntimeError: compile: unsupported call (line 5)"
+    },
+    {
+     "source": "def sat_mul(t: index, a: i32s, b: i32s) -> i32:\n    x = a[t]\n    y = b[t]\n    lo = x * y\n    x0 = x & 65535\n    x1 = x >> 16\n    y0 = y & 65535\n    y1 = y >> 16\n    w0 = x0 * y0\n    mid = x1 * y0 + ((w0 >> 16) & 65535)\n    mid2 = x0 * y1 + (mid & 65535)\n    hi = x1 * y1 + (mid >> 16) + (mid2 >> 16)\n    if hi != (lo >> 31):\n        if hi < 0:\n            return -2147483647 - 1\n        return 2147483647\n    return lo\n",
+     "ok": true
+    }
+   ],
+   "input": 1663,
+   "output": 1808
+  },
+  "distinct_count": {
+   "attempts": [
+    {
+     "source": "def first_seen(a: i32s, base: index, i: i32) -> i32:\n    v = a[base + i]\n    for j in range(i):\n        if a[base + j] == v:\n            return 0\n    return 1\n\n\ndef distinct_count(t: index, a: i32s) -> i32:\n    base = t * 16\n    count = 0\n    for i in range(16):\n        count += first_seen(a, base, i)\n    return count\n",
+     "ok": true
+    }
+   ],
+   "input": 714,
+   "output": 229
+  },
+  "second_distinct": {
+   "attempts": [
+    {
+     "source": "def second_distinct(t: index, a: i32s) -> i32:\n    first = -2147483648\n    second = -2147483648\n    for i in range(10):\n        v = a[t * 10 + i]\n        if v > first:\n            second = first\n            first = v\n        elif v < first and v > second:\n            second = v\n    return second\n",
+     "ok": true
+    }
+   ],
+   "input": 733,
+   "output": 325
+  },
+  "nibble_matches": {
+   "attempts": [
+    {
+     "source": "def nibble_matches(t: index, a: u32s, b: u32s) -> i32:\n    x = a[t] ^ b[t]\n    x = x | (x >> 1)\n    x = x | (x >> 2)\n    x = x & 0x11111111\n    n = 0\n    for i in range(8):\n        n = n + i32((x >> (4 * i)) & 1)\n    return 8 - n\n",
+     "ok": true
+    }
+   ],
+   "input": 725,
+   "output": 296
+  },
+  "weekday": {
+   "attempts": [
+    {
+     "source": "def weekday(t: index, y: i32s, m: i32s, d: i32s) -> i32:\n    month = m[t]\n    year = y[t]\n    if month < 3:\n        month += 12\n        year -= 1\n    h = d[t] + (13 * (month + 1)) // 5 + year + year // 4 - year // 100 + year // 400\n    return (h + 5) % 7\n",
+     "ok": true
+    }
+   ],
+   "input": 750,
+   "output": 520
+  },
+  "max_subarray": {
+   "attempts": [
+    {
+     "source": "def max_subarray(t: index, a: i32s) -> i32:\n    base = t * 32\n    cur = a[base]\n    best = cur\n    for i in range(1, 32):\n        x = a[base + i]\n        cur = max(x, cur + x)\n        best = max(best, cur)\n    return best\n",
+     "ok": true
+    }
+   ],
+   "input": 723,
+   "output": 167
+  },
+  "group_totals": {
+   "attempts": [
+    {
+     "source": "def group_totals(t: index, keys: i32s, values: i32s, totals: i32s) -> None:\n    k = keys[t]\n    atomic_add(totals, k, values[t])\n    atomic_add(totals, 16 + k, 1)\n",
+     "ok": true
+    }
+   ],
+   "input": 784,
+   "output": 232
+  },
+  "nearest": {
+   "attempts": [
+    {
+     "source": "def nearest(t: index, px: i32s, py: i32s, cx: i32s, cy: i32s) -> i32:\n    x = px[t]\n    y = py[t]\n    best = 0\n    best_d = 1000000\n    for j in range(len(cx)):\n        dx = cx[j] - x\n        dy = cy[j] - y\n        d = dx * dx + dy * dy\n        if d < best_d:\n            best_d = d\n            best = j\n    return best\n",
+     "ok": true
+    }
+   ],
+   "input": 776,
+   "output": 264
+  },
+  "rotl_and_count": {
+   "attempts": [
+    {
+     "source": "def rotl_and_count(t: index, a: u32s, b: u32s, r: i32s) -> i32:\n    x = a[t]\n    s = r[t] & 31\n    v = ((x << s) | (x >> ((32 - s) & 31))) & b[t] & 0xFFFFFFFF\n    v = v - ((v >> 1) & 0x55555555)\n    v = (v & 0x33333333) + ((v >> 2) & 0x33333333)\n    v = (v + (v >> 4)) & 0x0F0F0F0F\n    return ((v * 0x01010101) & 0xFFFFFFFF) >> 24\n",
+     "ok": false,
+     "error": "RuntimeError: compile: returning u32, declared i32 (line 8)"
+    },
+    {
+     "source": "def rotl_and_count(t: index, a: u32s, b: u32s, r: i32s) -> i32:\n    x = a[t]\n    s = r[t] & 31\n    v = ((x << s) | (x >> ((32 - s) & 31))) & b[t] & 0xFFFFFFFF\n    v = v - ((v >> 1) & 0x55555555)\n    v = (v & 0x33333333) + ((v >> 2) & 0x33333333)\n    v = (v + (v >> 4)) & 0x0F0F0F0F\n    return i32(((v * 0x01010101) & 0xFFFFFFFF) >> 24)\n",
+     "ok": true
+    }
+   ],
+   "input": 1763,
+   "output": 835
+  }
+ }
+}

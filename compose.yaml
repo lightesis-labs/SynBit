@@ -1,0 +1,19 @@
+# synbit-server on an NVIDIA card: SYNBIT_TOKEN=<secret> docker compose up -d --build
+# Without a card use `docker run` with SYNBIT_BACKEND=cpu (docs/DOCKER.md).
+services:
+  synbit:
+    build: .
+    image: synbit:local
+    gpus: all
+    restart: unless-stopped
+    environment:
+      SYNBIT_TOKEN: ${SYNBIT_TOKEN:?set SYNBIT_TOKEN to a secret of your own}
+      SYNBIT_ADMIN_TOKEN: ${SYNBIT_ADMIN_TOKEN:-}
+    ports:
+      # Reachable from this machine only; set SYNBIT_BIND=0.0.0.0 to serve the network.
+      - "${SYNBIT_BIND:-127.0.0.1}:${SYNBIT_PORT:-8080}:8080"
+    volumes:
+      # program.json and table.bin of your own; empty SYNBIT_DATA keeps the example.
+      - ${SYNBIT_DATA:-example-data}:/data:ro
+volumes:
+  example-data:

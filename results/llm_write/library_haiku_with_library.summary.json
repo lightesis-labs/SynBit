@@ -1,0 +1,46 @@
+{
+ "model": "claude-haiku-5-5",
+ "spec": true,
+ "spec_file": "results/llm_write/spec_with_library.md",
+ "suite": "library",
+ "tokens": {
+  "calls": 9,
+  "input": 14137,
+  "output": 2627
+ },
+ "tasks": 8,
+ "pass_at_1": 0.875,
+ "pass_after_repairs": 1.0,
+ "mean_repair_rounds_when_passed": 0.125,
+ "per_task": {
+  "hypot": [
+   "pass"
+  ],
+  "sigmoid": [
+   "pass"
+  ],
+  "softplus": [
+   "pass"
+  ],
+  "rotate_x": [
+   "compile",
+   "pass"
+  ],
+  "cube_root": [
+   "pass"
+  ],
+  "ceil_div": [
+   "pass"
+  ],
+  "prime_count": [
+   "pass"
+  ],
+  "scale_clamp": [
+   "pass"
+  ]
+ },
+ "prompt_chars": 3124,
+ "prompt_words": 538,
+ "answer_chars": 1324,
+ "answer_words": 244
+}

@@ -1,0 +1,157 @@
+[
+ {
+  "model": "claude-haiku-5-5",
+  "target": "cuda",
+  "runs": 3,
+  "tasks": 48,
+  "first": 48,
+  "final": 48,
+  "calls": 48,
+  "input": 41743,
+  "output": 43279,
+  "failed": {}
+ },
+ {
+  "model": "claude-haiku-5-5",
+  "target": "synbit-doc",
+  "runs": 3,
+  "tasks": 48,
+  "first": 42,
+  "final": 47,
+  "calls": 57,
+  "input": 95112,
+  "output": 73703,
+  "failed": {
+   "modpow": 2,
+   "morton": 2,
+   "edit_distance": 1,
+   "spmv": 1
+  }
+ },
+ {
+  "model": "claude-haiku-5-5",
+  "target": "synbit",
+  "runs": 3,
+  "tasks": 48,
+  "first": 21,
+  "final": 44,
+  "calls": 89,
+  "input": 87780,
+  "output": 110517,
+  "failed": {
+   "modpow": 3,
+   "median9": 3,
+   "edit_distance": 3,
+   "life_step": 1,
+   "run_length": 1,
+   "lis_row": 3,
+   "group_argmax": 3,
+   "relax_edges": 3,
+   "crc32": 3,
+   "in_polygon": 1,
+   "spmv": 2,
+   "civil_date": 1
+  }
+ },
+ {
+  "model": "claude-haiku-5-5",
+  "target": "taichi",
+  "runs": 3,
+  "tasks": 48,
+  "first": 47,
+  "final": 48,
+  "calls": 49,
+  "input": 44851,
+  "output": 53541,
+  "failed": {
+   "median9": 1
+  }
+ },
+ {
+  "model": "claude-haiku-5-5",
+  "target": "warp",
+  "runs": 3,
+  "tasks": 48,
+  "first": 48,
+  "final": 48,
+  "calls": 48,
+  "input": 40409,
+  "output": 58740,
+  "failed": {}
+ },
+ {
+  "model": "claude-sonnet-5-5",
+  "target": "cuda",
+  "runs": 3,
+  "tasks": 48,
+  "first": 48,
+  "final": 48,
+  "calls": 48,
+  "input": 40683,
+  "output": 31268,
+  "failed": {}
+ },
+ {
+  "model": "claude-sonnet-5-5",
+  "target": "synbit-doc",
+  "runs": 3,
+  "tasks": 48,
+  "first": 46,
+  "final": 48,
+  "calls": 50,
+  "input": 79615,
+  "output": 22039,
+  "failed": {
+   "edit_distance": 1,
+   "crc32": 1
+  }
+ },
+ {
+  "model": "claude-sonnet-5-5",
+  "target": "synbit",
+  "runs": 3,
+  "tasks": 48,
+  "first": 34,
+  "final": 48,
+  "calls": 68,
+  "input": 60992,
+  "output": 35133,
+  "failed": {
+   "modpow": 3,
+   "box_floor": 1,
+   "median9": 1,
+   "edit_distance": 3,
+   "life_step": 1,
+   "civil_date": 2,
+   "morton": 3
+  }
+ },
+ {
+  "model": "claude-sonnet-5-5",
+  "target": "taichi",
+  "runs": 3,
+  "tasks": 48,
+  "first": 48,
+  "final": 48,
+  "calls": 48,
+  "input": 42875,
+  "output": 33950,
+  "failed": {}
+ },
+ {
+  "model": "claude-sonnet-5-5",
+  "target": "warp",
+  "runs": 3,
+  "tasks": 48,
+  "first": 39,
+  "final": 48,
+  "calls": 57,
+  "input": 49960,
+  "output": 31912,
+  "failed": {
+   "lis_row": 3,
+   "inversions_row": 3,
+   "in_polygon": 3
+  }
+ }
+]

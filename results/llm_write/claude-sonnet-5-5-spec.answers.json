@@ -1,0 +1,50 @@
+{
+ "square": [
+  "def square(t: index, a: i32s) -> i32:\n    return a[t] * a[t]\n"
+ ],
+ "clamp": [
+  "def clamp(t: index, a: i32s, lo: i32, hi: i32) -> i32:\n    return min(max(a[t], lo), hi)\n"
+ ],
+ "digit_sum": [
+  "def digit_sum(t: index, a: i32s) -> i32:\n    x = a[t]\n    s = 0\n    while x > 0:\n        s += x % 10\n        x = x // 10\n    return s\n"
+ ],
+ "popcount": [
+  "def popcount(t: index, a: u32s) -> u32:\n    x = a[t]\n    x = x - ((x >> u32(1)) & u32(0x55555555))\n    x = (x & u32(0x33333333)) + ((x >> u32(2)) & u32(0x33333333))\n    x = (x + (x >> u32(4))) & u32(0x0F0F0F0F)\n    return (x * u32(0x01010101)) >> u32(24)\n"
+ ],
+ "lower_bound": [
+  "def lower_bound(t: index, data: i32s, queries: i32s) -> i32:\n    q = queries[t]\n    lo = 0\n    hi = len(data)\n    while lo < hi:\n        mid = lo + (hi - lo) // 2\n        if data[mid] < q:\n            lo = mid + 1\n        else:\n            hi = mid\n    return lo\n"
+ ],
+ "window_sum": [
+  "def window_sum(t: index, a: i32s, k: i32) -> i32:\n    s = 0\n    for i in range(t, t + min(k, len(a) - t)):\n        s += a[i]\n    return s\n"
+ ],
+ "gcd": [
+  "def gcd(t: index, a: i32s, b: i32s) -> i32:\n    x = a[t]\n    y = b[t]\n    while y != 0:\n        r = x % y\n        x = y\n        y = r\n    return x\n"
+ ],
+ "axpy_f32": [
+  "def axpy_f32(t: index, a: f32s, b: f32s, x: f32) -> f32:\n    return a[t] * x + b[t]\n"
+ ],
+ "collatz_steps": [
+  "def collatz_steps(t: index) -> i32:\n    lo = u32(t) + u32(1)\n    hi = u32(0)\n    steps = 0\n    while hi != u32(0) or lo > u32(1):\n        if lo % u32(2) == u32(0):\n            lo = lo // u32(2) + (hi % u32(2)) * u32(2147483648)\n            hi = hi // u32(2)\n        else:\n            a = lo + lo\n            b = a + lo\n            c = b + u32(1)\n            carry = u32(0)\n            if a < lo:\n                carry += u32(1)\n            if b < a:\n                carry += u32(1)\n            if c == u32(0):\n                carry += u32(1)\n            hi = hi * u32(3) + carry\n            lo = c\n        steps += 1\n    return steps\n"
+ ],
+ "divisor_count": [
+  "def divisor_count(t: index) -> i32:\n    n = u32(t) + u32(1)\n    i = u32(1)\n    c = 0\n    while i <= n // i:\n        if n % i == u32(0):\n            if i == n // i:\n                c += 1\n            else:\n                c += 2\n        i += u32(1)\n    return c\n"
+ ],
+ "saturating_add": [
+  "def saturating_add(t: index, a: i32s, b: i32s) -> i32:\n    x = a[t]\n    y = b[t]\n    s = x + y\n    if x > 0 and y > 0 and s < 0:\n        return 2147483647\n    if x < 0 and y < 0 and s >= 0:\n        return -2147483647 - 1\n    return s\n"
+ ],
+ "isqrt": [
+  "def isqrt(t: index, a: u32s) -> u32:\n    x = a[t]\n    r = u32(0)\n    b = u32(1073741824)\n    while b != u32(0):\n        s = r + b\n        r = r // u32(2)\n        if x >= s:\n            x = x - s\n            r = r + b\n        b = b // u32(4)\n    return r\n"
+ ],
+ "fnv1a": [
+  "def fnv1a(t: index, a: u32s) -> u32:\n    x = a[t]\n    h = u32(2166136261)\n    for s in range(0, 32, 8):\n        h = (h ^ ((x >> u32(s)) & u32(255))) * u32(16777619)\n    return h\n"
+ ],
+ "matmul": [
+  "def matmul(t: index, a: f32s, b: f32s, k: i32, c: i32) -> f32:\n    row = i32(t) // c\n    col = i32(t) % c\n    s = 0.0\n    for p in range(k):\n        s += a[row * k + p] * b[p * c + col]\n    return s\n"
+ ],
+ "mandelbrot": [
+  "def mandelbrot(t: index, cx: f32s, cy: f32s, limit: i32) -> i32:\n    a = cx[t]\n    b = cy[t]\n    x = 0.0\n    y = 0.0\n    n = 0\n    while n < limit and x*x + y*y <= 4.0:\n        xn = x*x - y*y + a\n        y = 2.0*x*y + b\n        x = xn\n        n += 1\n    return n\n"
+ ],
+ "histogram": [
+  "def histogram(t: index, a: i32s, h: i32s) -> None:\n    atomic_add(h, a[t], 1)\n"
+ ]
+}

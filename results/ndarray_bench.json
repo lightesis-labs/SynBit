@@ -1,0 +1,94 @@
+{
+ "repeat": 15,
+ "python": "3.14.5",
+ "numpy": "2.5.5",
+ "sides": {
+  "256": {
+   "ms": {
+    "numpy": {
+     "matmul": 0.17,
+     "chain": 0.18,
+     "sum_axis0": 0.0,
+     "sum_axis1": 0.01,
+     "transpose_add": 0.04
+    },
+    "gpu": {
+     "matmul": 0.37,
+     "chain": 0.92,
+     "sum_axis0": 0.26,
+     "sum_axis1": 0.39,
+     "transpose_add": 0.4
+    },
+    "vulkan": {
+     "matmul": 0.51,
+     "chain": 1.22,
+     "sum_axis0": 0.34,
+     "sum_axis1": 0.44,
+     "transpose_add": 0.45
+    }
+   },
+   "bit_exact": {
+    "gpu": true,
+    "vulkan": true
+   }
+  },
+  "1024": {
+   "ms": {
+    "numpy": {
+     "matmul": 45.04,
+     "chain": 56.85,
+     "sum_axis0": 0.79,
+     "sum_axis1": 2.02,
+     "transpose_add": 12.01
+    },
+    "gpu": {
+     "matmul": 18.02,
+     "chain": 19.81,
+     "sum_axis0": 1.05,
+     "sum_axis1": 0.67,
+     "transpose_add": 11.15
+    },
+    "vulkan": {
+     "matmul": 16.34,
+     "chain": 18.67,
+     "sum_axis0": 3.55,
+     "sum_axis1": 3.51,
+     "transpose_add": 12.56
+    }
+   },
+   "bit_exact": {
+    "gpu": true,
+    "vulkan": true
+   }
+  },
+  "2048": {
+   "ms": {
+    "numpy": {
+     "matmul": 135.04,
+     "chain": 196.33,
+     "sum_axis0": 4.22,
+     "sum_axis1": 9.84,
+     "transpose_add": 59.72
+    },
+    "gpu": {
+     "matmul": 39.56,
+     "chain": 57.1,
+     "sum_axis0": 3.18,
+     "sum_axis1": 0.97,
+     "transpose_add": 40.31
+    },
+    "vulkan": {
+     "matmul": 79.74,
+     "chain": 119.41,
+     "sum_axis0": 8.03,
+     "sum_axis1": 6.07,
+     "transpose_add": 31.42
+    }
+   },
+   "bit_exact": {
+    "gpu": true,
+    "vulkan": true
+   }
+  }
+ }
+}

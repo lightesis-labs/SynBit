@@ -1,0 +1,168 @@
+{
+ "model": "claude-sonnet-5-5",
+ "target": "cuda",
+ "run": 3,
+ "repairs": 2,
+ "tasks": {
+  "mulhi": {
+   "attempts": [
+    {
+     "source": "__device__ __forceinline__ unsigned int mulhi_u32(unsigned int x, unsigned int y)\n{\n    return static_cast<unsigned int>(\n        (static_cast<unsigned long long>(x) * static_cast<unsigned long long>(y)) >> 32);\n}\n\nextern \"C\" __global__ void mulhi(unsigned int* a, int a_len, unsigned int* b, int b_len, unsigned int* out, int n)\n{\n    int t = blockIdx.x * blockDim.x + threadIdx.x;\n    if (t >= n) return;\n    out[t] = mulhi_u32(a[t], b[t]);\n}\n",
+     "ok": true
+    }
+   ],
+   "input": 828,
+   "output": 219
+  },
+  "modpow": {
+   "attempts": [
+    {
+     "source": "static __device__ __forceinline__ unsigned int mulmod(unsigned int x, unsigned int y, unsigned int mod)\n{\n    return (unsigned int)(((unsigned long long)x * (unsigned long long)y) % mod);\n}\n\nextern \"C\" __global__ void modpow(unsigned int* a, int a_len, unsigned int* e, int e_len, unsigned int* m, int m_len, unsigned int* out, int n)\n{\n    int t = blockIdx.x * blockDim.x + threadIdx.x;\n    if (t >= n) return;\n\n    unsigned int mod = m[t];\n    unsigned int base = a[t] % mod;\n    unsigned int exp = e[t];\n    unsigned int result = 1u % mod;\n\n    while (exp != 0u) {\n        if (exp & 1u) result = mulmod(result, base, mod);\n        exp >>= 1;\n        if (exp != 0u) base = mulmod(base, base, mod);\n    }\n\n    out[t] = result;\n}\n",
+     "ok": true
+    }
+   ],
+   "input": 884,
+   "output": 526
+  },
+  "box_floor": {
+   "attempts": [
+    {
+     "source": "__device__ int floor_div_ll(long long s, int c)\n{\n    long long q = s / c;\n    if (s % c < 0) --q;\n    return (int)q;\n}\n\nextern \"C\" __global__ void box_floor(int* a, int a_len, int* out, int n)\n{\n    int t = blockIdx.x * blockDim.x + threadIdx.x;\n    if (t >= n) return;\n\n    int lo = t >= 2 ? t - 2 : 0;\n    int hi = a_len - 1 - t >= 2 ? t + 2 : a_len - 1;\n\n    long long sum = 0;\n    for (int i = lo; i <= hi; ++i) sum += a[i];\n\n    out[t] = floor_div_ll(sum, hi - lo + 1);\n}\n",
+     "ok": true
+    }
+   ],
+   "input": 825,
+   "output": 343
+  },
+  "median9": {
+   "attempts": [
+    {
+     "source": "__device__ __forceinline__ void sort2(int& x, int& y) {\n    int lo = min(x, y);\n    int hi = max(x, y);\n    x = lo;\n    y = hi;\n}\n\nextern \"C\" __global__ void median9(int* a, int a_len, int* out, int n) {\n    int t = blockIdx.x * blockDim.x + threadIdx.x;\n    if (t >= n) return;\n\n    int v[9];\n    int idx = t;\n    #pragma unroll\n    for (int k = 0; k < 9; ++k) {\n        v[k] = a[idx];\n        if (++idx == a_len) idx = 0;\n    }\n\n    sort2(v[1], v[2]); sort2(v[4], v[5]); sort2(v[7], v[8]);\n    sort2(v[0], v[1]); sort2(v[3], v[4]); sort2(v[6], v[7]);\n    sort2(v[1], v[2]); sort2(v[4], v[5]); sort2(v[7], v[8]);\n    sort2(v[0], v[3]); sort2(v[5], v[8]); sort2(v[4], v[7]);\n    sort2(v[3], v[6]); sort2(v[1], v[4]); sort2(v[2], v[5]);\n    sort2(v[4], v[7]); sort2(v[4], v[2]); sort2(v[6], v[4]);\n    sort2(v[4], v[2]);\n\n    out[t] = v[4];\n}\n",
+     "ok": true
+    }
+   ],
+   "input": 805,
+   "output": 825
+  },
+  "edit_distance": {
+   "attempts": [
+    {
+     "source": "// Gathers the even-positioned bits of a 16-bit value into the low 8 bits.\n__device__ __forceinline__ unsigned int compress_even(unsigned int x)\n{\n    x &= 0x5555u;\n    x = (x | (x >> 1)) & 0x3333u;\n    x = (x | (x >> 2)) & 0x0F0Fu;\n    x = (x | (x >> 4)) & 0x00FFu;\n    return x;\n}\n\n// Myers' bit-parallel Levenshtein distance for two strings of 8 symbols.\n__device__ __forceinline__ int myers8(unsigned int a, unsigned int b)\n{\n    const unsigned int lo = compress_even(a);\n    const unsigned int hi = compress_even(a >> 1);\n\n    unsigned int pv = 0xFFu;\n    unsigned int mv = 0u;\n    int score = 8;\n\n    for (int j = 0; j < 8; ++j) {\n        const unsigned int c = b >> (2 * j);\n        const unsigned int eq = ~(lo ^ (0u - (c & 1u))) &\n                                ~(hi ^ (0u - ((c >> 1) & 1u))) & 0xFFu;\n\n        const unsigned int xv = eq | mv;\n        const unsigned int xh = (((eq & pv) + pv) ^ pv) | eq;\n        unsigned int ph = mv | ~(xh | pv);\n        unsigned int mh = pv & xh;\n\n        score += (int)((ph >> 7) & 1u) - (int)((mh >> 7) & 1u);\n\n        ph = (ph << 1) | 1u;\n        mh <<= 1;\n        pv = mh | ~(xv | ph);\n        mv = ph & xv;\n    }\n    return score;\n}\n\nextern \"C\" __global__ void edit_distance(unsigned int* a, int a_len,\n                                         unsigned int* b, int b_len,\n                                         int* out, int n)\n{\n    const int t = blockIdx.x * blockDim.x + threadIdx.x;\n    if (t >= n || t >= a_len || t >= b_len) return;\n\n    out[t] = myers8(a[t], b[t]);\n}\n",
+     "ok": true
+    }
+   ],
+   "input": 871,
+   "output": 1365
+  },
+  "life_step": {
+   "attempts": [
+    {
+     "source": "extern \"C\" __global__ void life_step(int* g, int g_len, int w, int h, int* out, int n)\n{\n    int t = blockIdx.x * blockDim.x + threadIdx.x;\n    if (t >= n) return;\n\n    int x = t % w;\n    int y = t / w;\n    int xl = (x == 0) ? w - 1 : x - 1;\n    int xr = (x == w - 1) ? 0 : x + 1;\n    int yu = (y == 0) ? h - 1 : y - 1;\n    int yd = (y == h - 1) ? 0 : y + 1;\n\n    int up = yu * w;\n    int mid = y * w;\n    int down = yd * w;\n\n    int s = g[up + xl] + g[up + x] + g[up + xr]\n          + g[mid + xl] + g[mid + xr]\n          + g[down + xl] + g[down + x] + g[down + xr];\n\n    out[t] = (s == 3 || (s == 2 && g[t] != 0)) ? 1 : 0;\n}\n",
+     "ok": true
+    }
+   ],
+   "input": 831,
+   "output": 340
+  },
+  "run_length": {
+   "attempts": [
+    {
+     "source": "// Extends the run of value v outward from the block edge. The elements examined are\n// first, first + step, first + 2 * step, ... (at most `limit` of them).\n// All `cnt` active threads of the block must call this together.\n// Returns the number of consecutive elements equal to v.\n__device__ int extend_run(const int* a, int v, int first, int step, int limit,\n                          int cnt, int* found)\n{\n    const int CHUNK = 32;\n    int t = threadIdx.x;\n\n    __syncthreads();\n    if (t == 0) *found = limit;\n    __syncthreads();\n\n    for (int off = 0; off < limit; off += cnt * CHUNK) {\n        int d = off + t * CHUNK;\n        for (int j = 0; j < CHUNK && d < limit; ++j, ++d) {\n            if (a[first + step * d] != v) {\n                atomicMin(found, d);\n                break;\n            }\n        }\n        __syncthreads();\n        int result = *found;\n        __syncthreads();\n        if (result < limit) return result;\n    }\n    return limit;\n}\n\nextern \"C\" __global__ void run_length(int* a, int a_len, int* out, int n)\n{\n    int base = blockIdx.x * blockDim.x;\n    int t = threadIdx.x;\n    int i = base + t;\n    if (i >= n) return;\n\n    __shared__ int vals[256];\n    __shared__ int found;\n\n    int cnt = min((int)blockDim.x, n - base);\n    int end = base + cnt;\n\n    vals[t] = a[i];\n    __syncthreads();\n\n    int left = extend_run(a, vals[0], base - 1, -1, base, cnt, &found);\n    int right = extend_run(a, vals[cnt - 1], end, 1, n - end, cnt, &found);\n\n    int v = vals[t];\n    int l = t;\n    while (l > 0 && vals[l - 1] == v) --l;\n    int r = t;\n    while (r < cnt - 1 && vals[r + 1] == v) ++r;\n\n    int len = r - l + 1;\n    if (l == 0) len += left;\n    if (r == cnt - 1) len += right;\n    out[i] = len;\n}\n",
+     "ok": true
+    }
+   ],
+   "input": 798,
+   "output": 2394
+  },
+  "lis_row": {
+   "attempts": [
+    {
+     "source": "extern \"C\" __global__ void lis_row(int* a, int a_len, int* out, int n)\n{\n    int t = blockIdx.x * blockDim.x + threadIdx.x;\n    if (t >= n) return;\n\n    const int W = 12;\n    const int* row = a + (size_t)t * W;\n\n    int v[W];\n    int len[W];\n    int best = 0;\n\n    for (int i = 0; i < W; ++i) {\n        v[i] = row[i];\n        int cur = 1;\n        for (int j = 0; j < i; ++j) {\n            if (v[j] < v[i] && len[j] + 1 > cur) cur = len[j] + 1;\n        }\n        len[i] = cur;\n        if (cur > best) best = cur;\n    }\n\n    out[t] = best;\n}\n",
+     "ok": true
+    }
+   ],
+   "input": 814,
+   "output": 422
+  },
+  "inversions_row": {
+   "attempts": [
+    {
+     "source": "extern \"C\" __global__ void inversions_row(int* a, int a_len, int* out, int n)\n{\n    int t = blockIdx.x * blockDim.x + threadIdx.x;\n    if (t >= n) return;\n\n    long long base = (long long)t * 16;\n    int row[16];\n    #pragma unroll\n    for (int i = 0; i < 16; ++i) {\n        row[i] = (base + i < a_len) ? a[base + i] : 0;\n    }\n\n    // Only pairs where both elements lie inside the array are counted.\n    long long avail = (long long)a_len - base;\n    int len = avail >= 16 ? 16 : (avail > 0 ? (int)avail : 0);\n\n    int count = 0;\n    #pragma unroll\n    for (int j = 1; j < 16; ++j) {\n        #pragma unroll\n        for (int i = 0; i < j; ++i) {\n            count += (j < len && row[i] > row[j]) ? 1 : 0;\n        }\n    }\n    out[t] = count;\n}\n",
+     "ok": true
+    }
+   ],
+   "input": 806,
+   "output": 523
+  },
+  "spmv": {
+   "attempts": [
+    {
+     "source": "extern \"C\" __global__ void spmv(int* row_ptr, int row_ptr_len, int* col, int col_len, int* val, int val_len, int* x, int x_len, int* out, int n)\n{\n    int t = blockIdx.x * blockDim.x + threadIdx.x;\n    if (t >= n) return;\n\n    int end = row_ptr[t + 1];\n    unsigned int sum = 0u;\n    for (int i = row_ptr[t]; i < end; ++i) {\n        sum += static_cast<unsigned int>(val[i]) * static_cast<unsigned int>(x[col[i]]);\n    }\n    out[t] = static_cast<int>(sum);\n}\n",
+     "ok": true
+    }
+   ],
+   "input": 884,
+   "output": 384
+  },
+  "group_argmax": {
+   "attempts": [
+    {
+     "source": "extern \"C\" __global__ void group_argmax(int* keys, int keys_len, int* values, int values_len, int* best, int best_len, int n)\n{\n    int t = blockIdx.x * blockDim.x + threadIdx.x;\n    if (t >= n || t >= keys_len || t >= values_len) return;\n\n    int k = keys[t];\n    if (k < 0 || k >= best_len) return;\n\n    int packed = values[t] * 32768 + (32767 - t);\n\n    // best[k] only increases, so a stale read can safely skip the atomic.\n    if (*(volatile int*)&best[k] < packed)\n        atomicMax(&best[k], packed);\n}\n",
+     "ok": true
+    }
+   ],
+   "input": 886,
+   "output": 425
+  },
+  "relax_edges": {
+   "attempts": [
+    {
+     "source": "// `new` is a reserved word in C++, so that parameter is named `new_dist`.\n// Its type and position are unchanged, so the launch arguments stay the same.\nextern \"C\" __global__ void relax_edges(int* dist, int dist_len,\n                                       int* eu, int eu_len,\n                                       int* ev, int ev_len,\n                                       int* ew, int ew_len,\n                                       int* new_dist, int new_dist_len,\n                                       int n)\n{\n    int t = blockIdx.x * blockDim.x + threadIdx.x;\n    if (t >= n) return;\n\n    const int UNREACHED = 2147483647;\n\n    int du = dist[eu[t]];\n    if (du == UNREACHED) return;\n\n    // Widen to avoid signed overflow. A sum >= UNREACHED can never lower a distance.\n    long long cand = static_cast<long long>(du) + ew[t];\n    if (cand >= UNREACHED) return;\n\n    // Several edges may share a destination, so the update must be atomic.\n    atomicMin(&new_dist[ev[t]], static_cast<int>(cand));\n}\n",
+     "ok": true
+    }
+   ],
+   "input": 943,
+   "output": 643
+  },
+  "crc32": {
+   "attempts": [
+    {
+     "source": "extern \"C\" __global__ void crc32(unsigned int* a, int a_len, unsigned int* out, int n)\n{\n    int t = blockIdx.x * blockDim.x + threadIdx.x;\n    if (t >= n || t >= a_len) return;\n\n    unsigned int c = 0xFFFFFFFFu ^ a[t];\n    for (int i = 0; i < 32; ++i)\n        c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));\n\n    out[t] = ~c;\n}\n",
+     "ok": true
+    }
+   ],
+   "input": 822,
+   "output": 312
+  },
+  "in_polygon": {
+   "attempts": [
+    {
+     "source": "extern \"C\" __global__ void in_polygon(int* px, int px_len, int* py, int py_len, int* vx, int vx_len, int* vy, int vy_len, int* out, int n)\n{\n    int t = blockIdx.x * blockDim.x + threadIdx.x;\n    if (t >= n) return;\n\n    const int x = px[t];\n    const int y = py[t];\n    const int m = vx_len;\n\n    int inside = 0;\n    if (m > 0) {\n        int ax = vx[m - 1];\n        int ay = vy[m - 1];\n        for (int i = 0; i < m; ++i) {\n            const int bx = vx[i];\n            const int by = vy[i];\n            // Half-open rule: each vertex on the ray is counted consistently,\n            // and horizontal edges are skipped.\n            if ((ay > y) != (by > y)) {\n                // Each product has magnitude at most 4e8, so int is exact.\n                const int cross = (bx - ax) * (y - ay) - (x - ax) * (by - ay);\n                // The edge crosses the ray going in the +x direction.\n                if ((cross > 0) == (by > ay)) inside ^= 1;\n            }\n            ax = bx;\n            ay = by;\n        }\n    }\n    out[t] = inside;\n}\n",
+     "ok": true
+    }
+   ],
+   "input": 883,
+   "output": 802
+  },
+  "civil_date": {
+   "attempts": [
+    {
+     "source": "__device__ __forceinline__ int civil_from_days(int d)\n{\n    unsigned z = (unsigned)d + 719468u;\n    unsigned era = z / 146097u;\n    unsigned doe = z - era * 146097u;\n    unsigned yoe = (doe - doe / 1460u + doe / 36524u - doe / 146096u) / 365u;\n    unsigned doy = doe - (365u * yoe + yoe / 4u - yoe / 100u);\n    unsigned mp = (5u * doy + 2u) / 153u;\n    unsigned day = doy - (153u * mp + 2u) / 5u + 1u;\n    unsigned month = mp < 10u ? mp + 3u : mp - 9u;\n    unsigned year = yoe + era * 400u + (month <= 2u ? 1u : 0u);\n    return (int)(year * 10000u + month * 100u + day);\n}\n\nextern \"C\" __global__ void civil_date(int* days, int days_len, int* out, int n)\n{\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i >= n) return;\n    out[i] = civil_from_days(days[i]);\n}\n",
+     "ok": true
+    }
+   ],
+   "input": 831,
+   "output": 466
+  },
+  "morton": {
+   "attempts": [
+    {
+     "source": "__device__ __forceinline__ unsigned int spread16(unsigned int v)\n{\n    v &= 0x0000FFFFu;\n    v = (v | (v << 8)) & 0x00FF00FFu;\n    v = (v | (v << 4)) & 0x0F0F0F0Fu;\n    v = (v | (v << 2)) & 0x33333333u;\n    v = (v | (v << 1)) & 0x55555555u;\n    return v;\n}\n\nextern \"C\" __global__ void morton(unsigned int* x, int x_len, unsigned int* y, int y_len, unsigned int* out, int n)\n{\n    int t = blockIdx.x * blockDim.x + threadIdx.x;\n    if (t >= n) return;\n    out[t] = spread16(x[t]) | (spread16(y[t]) << 1);\n}\n",
+     "ok": true
+    }
+   ],
+   "input": 849,
+   "output": 287
+  }
+ }
+}

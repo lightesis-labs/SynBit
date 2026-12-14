@@ -1,0 +1,73 @@
+{
+ "gpu": "NVIDIA GeForce RTX 4070, 610.88, 12282 MiB",
+ "rows": [
+  {
+   "qubits": 16,
+   "backend": "gpu",
+   "state_mb": 0.5,
+   "matches_numpy_bits": true,
+   "ms_per_gate": 0.1129290321841836,
+   "probability_one_ms": 1.0310999932698905,
+   "sample_1000_ms": 0.5416000058175996
+  },
+  {
+   "qubits": 16,
+   "backend": "vulkan",
+   "state_mb": 0.5,
+   "matches_numpy_bits": true,
+   "ms_per_gate": 1.0950935482528181,
+   "probability_one_ms": 1.9266000017523766,
+   "sample_1000_ms": 4.567699987092055
+  },
+  {
+   "qubits": 20,
+   "backend": "gpu",
+   "state_mb": 8.0,
+   "matches_numpy_bits": true,
+   "ms_per_gate": 0.15699743585756573,
+   "probability_one_ms": 0.7921000069472939,
+   "sample_1000_ms": 1.2023000017507002
+  },
+  {
+   "qubits": 20,
+   "backend": "vulkan",
+   "state_mb": 8.0,
+   "matches_numpy_bits": true,
+   "ms_per_gate": 1.1273589741158037,
+   "probability_one_ms": 1.63569999858737,
+   "sample_1000_ms": 3.423799993470311
+  },
+  {
+   "qubits": 24,
+   "backend": "gpu",
+   "state_mb": 128.0,
+   "ms_per_gate": 0.871161702076627,
+   "probability_one_ms": 1.7010000010486692,
+   "sample_1000_ms": 2.3003999958746135
+  },
+  {
+   "qubits": 24,
+   "backend": "vulkan",
+   "state_mb": 128.0,
+   "ms_per_gate": 2.283646808714269,
+   "probability_one_ms": 2.6830999995581806,
+   "sample_1000_ms": 8.278299996163696
+  },
+  {
+   "qubits": 27,
+   "backend": "gpu",
+   "state_mb": 1024.0,
+   "ms_per_gate": 8.377901886596415,
+   "probability_one_ms": 15.515199993387796,
+   "sample_1000_ms": 13.95090000005439
+  },
+  {
+   "qubits": 27,
+   "backend": "vulkan",
+   "state_mb": 1024.0,
+   "ms_per_gate": 9.85019622652853,
+   "probability_one_ms": 17.191499995533377,
+   "sample_1000_ms": 17.831399993156083
+  }
+ ]
+}

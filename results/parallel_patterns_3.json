@@ -1,0 +1,13 @@
+{
+ "gpu": "NVIDIA GeForce RTX 4070",
+ "sum_one_worker_ms": 282.4762000091141,
+ "sum_own_block_ms": 0.11770000855904073,
+ "sum_interleaved_ms": 0.07229999755509198,
+ "sum_to_one_number_ms": 0.20360000780783594,
+ "loops_mixed_ms": 0.6442999874707311,
+ "loops_grouped_ms": 0.3193000011378899,
+ "loops_total_trips": {
+  "mixed": 528482304,
+  "grouped": 528482304
+ }
+}

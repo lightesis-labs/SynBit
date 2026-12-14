@@ -1,0 +1,212 @@
+{
+  "gpu": "NVIDIA GeForce RTX 4070",
+  "gpu_info": "610.88, 12282 MiB",
+  "cpu": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+  "threads": 20,
+  "repeats": 5,
+  "results": {
+    "mandelbrot": {
+      "C++ 1 thread": {
+        "ms": 2099.106,
+        "correct": true
+      },
+      "C++ 20 threads": {
+        "ms": 294.495,
+        "correct": true
+      },
+      "C++ 20 threads + AVX2": {
+        "ms": 58.929,
+        "correct": true
+      },
+      "GPU hand-written": {
+        "ms": 15.777,
+        "correct": true
+      },
+      "GPU bitmap (translated)": {
+        "ms": 16.878,
+        "correct": true
+      },
+      "GPU bitmap (interpreted)": {
+        "ms": 85.724,
+        "correct": true
+      },
+      "_transfer_ms": 6.874
+    },
+    "scan": {
+      "C++ 1 thread": {
+        "ms": 23.918,
+        "correct": true
+      },
+      "C++ 20 threads": {
+        "ms": 13.903,
+        "correct": true
+      },
+      "GPU hand-written": {
+        "ms": 1.019,
+        "correct": true
+      },
+      "GPU bitmap (translated)": {
+        "ms": 0.851,
+        "correct": true
+      },
+      "GPU bitmap (interpreted)": {
+        "ms": 3.03,
+        "correct": true
+      },
+      "_transfer_ms": 47.639
+    },
+    "lookup": {
+      "C++ 1 thread": {
+        "ms": 4027.683,
+        "correct": true
+      },
+      "C++ 20 threads": {
+        "ms": 573.961,
+        "correct": true
+      },
+      "GPU hand-written": {
+        "ms": 5.108,
+        "correct": true
+      },
+      "GPU bitmap (translated)": {
+        "ms": 4.463,
+        "correct": true
+      },
+      "GPU bitmap (interpreted)": {
+        "ms": 20.076,
+        "correct": true
+      },
+      "_transfer_ms": 20.106
+    },
+    "sort": {
+      "C++ std::sort 1 thread": {
+        "ms": 490.697,
+        "correct": true
+      },
+      "C++ radix 20 threads": {
+        "ms": 65.341,
+        "correct": true
+      },
+      "GPU hand-written": {
+        "ms": 41.048,
+        "correct": true
+      },
+      "GPU bitmap (translated)": {
+        "ms": 47.707,
+        "correct": true
+      },
+      "GPU bitmap (interpreted)": {
+        "ms": 102.993,
+        "correct": true
+      },
+      "_transfer_ms": 32.944
+    }
+  },
+  "noise": [
+    {
+      "damage": "1 random bits",
+      "trials": 2000,
+      "repaired": 2000,
+      "rejected": 0,
+      "WRONG": 0
+    },
+    {
+      "damage": "3 random bits",
+      "trials": 2000,
+      "repaired": 1893,
+      "rejected": 107,
+      "WRONG": 0
+    },
+    {
+      "damage": "10 random bits",
+      "trials": 2000,
+      "repaired": 955,
+      "rejected": 1045,
+      "WRONG": 0
+    },
+    {
+      "damage": "30 random bits",
+      "trials": 2000,
+      "repaired": 0,
+      "rejected": 2000,
+      "WRONG": 0
+    },
+    {
+      "damage": "inverted 4x4 square",
+      "trials": 2000,
+      "repaired": 2000,
+      "rejected": 0,
+      "WRONG": 0
+    },
+    {
+      "damage": "inverted 8x8 square",
+      "trials": 2000,
+      "repaired": 2000,
+      "rejected": 0,
+      "WRONG": 0
+    },
+    {
+      "damage": "inverted 12x12 square",
+      "trials": 2000,
+      "repaired": 0,
+      "rejected": 2000,
+      "WRONG": 0
+    }
+  ],
+  "bitmaps": {
+    "mandelbrot": {
+      "instructions": 43,
+      "size_px": "64x39"
+    },
+    "scan": {
+      "instructions": 14,
+      "size_px": "64x39"
+    },
+    "lookup": {
+      "instructions": 22,
+      "size_px": "64x39"
+    },
+    "histogram": {
+      "instructions": 39,
+      "size_px": "64x39"
+    },
+    "chunk_sum": {
+      "instructions": 22,
+      "size_px": "64x39"
+    },
+    "prefix": {
+      "instructions": 16,
+      "size_px": "64x39"
+    },
+    "offsets": {
+      "instructions": 23,
+      "size_px": "64x39"
+    },
+    "scatter": {
+      "instructions": 31,
+      "size_px": "64x39"
+    }
+  },
+  "compile_ms": {
+    "native": {
+      "mandelbrot": 29.978900005517062,
+      "scan": 28.544599997985642,
+      "lookup": 27.544299999135546,
+      "histogram": 16.657699998177122,
+      "chunk_sum": 17.08449999568984,
+      "prefix": 17.365599996992387,
+      "offsets": 16.903199997614138,
+      "scatter": 18.522999998822343
+    },
+    "interp": {
+      "mandelbrot": 29.349799995543435,
+      "scan": 0.17600000137463212,
+      "lookup": 0.17810000281315297,
+      "histogram": 0.19619999511633068,
+      "chunk_sum": 0.18599999748403206,
+      "prefix": 0.16960000357357785,
+      "offsets": 0.17129999469034374,
+      "scatter": 0.18650000129127875
+    }
+  }
+}

@@ -1,0 +1,209 @@
+{
+ "model": "claude-haiku-5-5",
+ "target": "synbit",
+ "run": 3,
+ "repairs": 2,
+ "tasks": {
+  "bitrev8": {
+   "attempts": [
+    {
+     "source": "def bitrev8(t: index, a: u32s) -> u32:\n    x = a[t]\n    x = ((x >> 1) & 0x55555555) | ((x & 0x55555555) << 1)\n    x = ((x >> 2) & 0x33333333) | ((x & 0x33333333) << 2)\n    x = ((x >> 4) & 0x0F0F0F0F) | ((x & 0x0F0F0F0F) << 4)\n    return x\n",
+     "ok": true
+    }
+   ],
+   "input": 734,
+   "output": 684
+  },
+  "gray_decode": {
+   "attempts": [
+    {
+     "source": "def gray_to_binary(g: u32) -> u32:\n    x = g\n    x = x ^ (x >> 1)\n    x = x ^ (x >> 2)\n    x = x ^ (x >> 4)\n    x = x ^ (x >> 8)\n    x = x ^ (x >> 16)\n    return x\n\n\ndef gray_decode(t: index, a: u32s) -> u32:\n    return gray_to_binary(a[t])\n",
+     "ok": true
+    }
+   ],
+   "input": 727,
+   "output": 320
+  },
+  "lcm_wrap": {
+   "attempts": [
+    {
+     "source": "def gcd_u32(x: u32, y: u32) -> u32:\n    while y != 0:\n        r = x % y\n        x = y\n        y = r\n    return x\n\ndef lcm_wrap(t: index, a: u32s, b: u32s) -> u32:\n    x = a[t]\n    y = b[t]\n    g = gcd_u32(x, y)\n    return (x // g) * y\n",
+     "ok": true
+    }
+   ],
+   "input": 755,
+   "output": 656
+  },
+  "icbrt": {
+   "attempts": [
+    {
+     "source": "def _cube_le(r: u32, x: u32) -> bool:\n    # r <= 1625 in all calls, so r*r*r <= 1625^3 < 2^32 and cannot overflow u32.\n    return r * r * r <= x\n\ndef icbrt(t: index, a: u32s) -> u32:\n    x = a[t]\n    lo = 0\n    hi = 1625  # floor(cbrt(2^32 - 1)) = 1625\n    # 1626 candidates need 11 halvings of the search interval.\n    for _ in range(11):\n        mid = (lo + hi + 1) // 2\n        if _cube_le(mid, x):\n            lo = mid\n        else:\n            hi = mid - 1\n    return lo\n",
+     "ok": false,
+     "error": "RuntimeError: compile: _cube_le: return type must be i32, u32, f32 or None (line 1)"
+    },
+    {
+     "source": "def icbrt(t: index, a: u32s) -> u32:\n    x = a[t]\n    lo = 0\n    hi = 1625  # floor(cbrt(2^32 - 1)) = 1625; 1625^3 < 2^32, so mid*mid*mid never overflows u32\n    # 1626 candidates need 11 halvings of the search interval.\n    for _ in range(11):\n        mid = (lo + hi + 1) // 2\n        if mid * mid * mid <= x:\n            lo = mid\n        else:\n            hi = mid - 1\n    return lo\n",
+     "ok": false,
+     "error": "RuntimeError: compile: type mismatch i32 / u32 (line 8)"
+    },
+    {
+     "source": "def icbrt(t: index, a: u32s) -> u32:\n    x = a[t]\n    lo = u32(0)\n    hi = u32(1625)\n    for _ in range(11):\n        mid = (lo + hi + u32(1)) // u32(2)\n        if mid * mid * mid <= x:\n            lo = mid\n        else:\n            hi = mid - u32(1)\n    return lo\n",
+     "ok": true
+    }
+   ],
+   "input": 3020,
+   "output": 3116
+  },
+  "clz_ctz": {
+   "attempts": [
+    {
+     "source": "def clz32(x: u32) -> i32:\n    if x == 0:\n        return 32\n    n = 0\n    if (x >> 16) == 0:\n        n += 16\n        x = x << 16\n    if (x >> 24) == 0:\n        n += 8\n        x = x << 8\n    if (x >> 28) == 0:\n        n += 4\n        x = x << 4\n    if (x >> 30) == 0:\n        n += 2\n        x = x << 2\n    if (x >> 31) == 0:\n        n += 1\n    return n\n\n\ndef ctz32(x: u32) -> i32:\n    if x == 0:\n        return 32\n    n = 0\n    if (x & 0xFFFF) == 0:\n        n += 16\n        x = x >> 16\n    if (x & 0xFF) == 0:\n        n += 8\n        x = x >> 8\n    if (x & 0xF) == 0:\n        n += 4\n        x = x >> 4\n    if (x & 0x3) == 0:\n        n += 2\n        x = x >> 2\n    if (x & 0x1) == 0:\n        n += 1\n    return n\n\n\ndef clz_ctz(t: index, a: u32s) -> i32:\n    v = a[t]\n    return clz32(v) * 100 + ctz32(v)\n",
+     "ok": true
+    }
+   ],
+   "input": 774,
+   "output": 1104
+  },
+  "xorshift": {
+   "attempts": [
+    {
+     "source": "def xorshift(t: index, a: u32s, k: i32s) -> u32:\n    x = a[t]\n    for i in range(k[t]):\n        x ^= x << 13\n        x ^= x >> 17\n        x ^= x << 5\n    return x\n",
+     "ok": true
+    }
+   ],
+   "input": 795,
+   "output": 393
+  },
+  "digit_sum_base": {
+   "attempts": [
+    {
+     "source": "def digit_sum_of_abs(n: i32, b: i32) -> i32:\n    m: i32 = n\n    if m < 0:\n        m = -m\n    s: i32 = 0\n    while m > 0:\n        s = s + m % b\n        m = m // b\n    return s\n\ndef digit_sum_base(t: index, a: i32s, b: i32) -> i32:\n    v: i32 = a[t]\n    s: i32 = digit_sum_of_abs(v, b)\n    if v < 0:\n        return -s\n    return s\n",
+     "ok": false,
+     "error": "RuntimeError: compile: digit_sum_of_abs: unknown name i32 (a helper sees only its parameters and locals) (line 2)"
+    },
+    {
+     "source": "def digit_sum_base(t: index, a: i32s, b: i32) -> i32:\n    v: i32 = a[t]\n    m: i32 = v\n    if m < 0:\n        m = -m\n    s: i32 = 0\n    while m > 0:\n        s = s + m % b\n        m = m // b\n    if v < 0:\n        return -s\n    return s\n",
+     "ok": false,
+     "error": "RuntimeError: compile: unsupported statement: AnnAssign (line 2)"
+    },
+    {
+     "source": "def digit_sum_base(t: index, a: i32s, b: i32) -> i32:\n    v = a[t]\n    m = v\n    if m < 0:\n        m = -m\n    s = 0\n    while m > 0:\n        s = s + m % b\n        m = m // b\n    if v < 0:\n        return -s\n    return s\n",
+     "ok": true
+    }
+   ],
+   "input": 2915,
+   "output": 1739
+  },
+  "sat_mul": {
+   "attempts": [
+    {
+     "source": "def _sat_i32(negative: bool) -> i32:\n    if negative:\n        return -2147483648\n    return 2147483647\n\ndef sat_mul(t: index, a: i32s, b: i32s) -> i32:\n    x = a[t]\n    y = b[t]\n    if x == 0 or y == 0:\n        return 0\n    if x == -2147483648 and y == -1:\n        return 2147483647\n    p = x * y\n    if p // y != x:\n        return _sat_i32((x < 0) != (y < 0))\n    return p\n",
+     "ok": false,
+     "error": "RuntimeError: compile: _sat_i32: parameter negative must be annotated i32/u32/f32/i32s/u32s/f32s (line 1)"
+    },
+    {
+     "source": "def sat_mul(t: index, a: i32s, b: i32s) -> i32:\n    x = a[t]\n    y = b[t]\n    if x == 0 or y == 0:\n        return 0\n    if x == -2147483648 and y == -1:\n        return 2147483647\n    p = x * y\n    if p // y != x:\n        if (x < 0) != (y < 0):\n            return -2147483648\n        return 2147483647\n    return p\n",
+     "ok": true
+    }
+   ],
+   "input": 1740,
+   "output": 2662
+  },
+  "distinct_count": {
+   "attempts": [
+    {
+     "source": "def distinct_count(t: index, a: i32s) -> i32:\n    base = t * 16\n    count = 0\n    for j in range(16):\n        v = a[base + j]\n        seen = False\n        for k in range(j):\n            if a[base + k] == v:\n                seen = True\n        if not seen:\n            count += 1\n    return count\n",
+     "ok": true
+    }
+   ],
+   "input": 736,
+   "output": 562
+  },
+  "second_distinct": {
+   "attempts": [
+    {
+     "source": "def second_distinct(t: index, a: i32s) -> i32:\n    base = t * 10\n    top = a[base]\n    for i in range(10):\n        if a[base + i] > top:\n            top = a[base + i]\n    found = False\n    second = -2147483648\n    for i in range(10):\n        v = a[base + i]\n        if v < top:\n            if not found or v > second:\n                second = v\n                found = True\n    return second\n",
+     "ok": true
+    }
+   ],
+   "input": 753,
+   "output": 796
+  },
+  "nibble_matches": {
+   "attempts": [
+    {
+     "source": "def nibble(v: u32s, i: i32) -> u32s:\n    return (v >> (i * 4)) & 15\n\n\ndef nibble_matches(t: index, a: u32s, b: u32s) -> i32:\n    x = a[t]\n    y = b[t]\n    count = 0\n    for i in range(8):\n        if nibble(x, i) == nibble(y, i):\n            count += 1\n    return count\n",
+     "ok": false,
+     "error": "RuntimeError: compile: nibble: return type must be i32, u32, f32 or None (line 1)"
+    },
+    {
+     "source": "def nibble(v: u32, i: i32) -> u32:\n    return (v >> (i * 4)) & 15\n\n\ndef nibble_matches(t: index, a: u32s, b: u32s) -> i32:\n    x = a[t]\n    y = b[t]\n    count = 0\n    for i in range(8):\n        if nibble(x, i) == nibble(y, i):\n            count += 1\n    return count\n",
+     "ok": false,
+     "error": "RuntimeError: compile: type mismatch u32 / i32 (line 2)"
+    },
+    {
+     "source": "def nibble_eq(x: u32, y: u32, s: u32) -> i32:\n    if ((x >> s) & 15) == ((y >> s) & 15):\n        return 1\n    return 0\n\n\ndef nibble_matches(t: index, a: u32s, b: u32s) -> i32:\n    x = a[t]\n    y = b[t]\n    return (nibble_eq(x, y, 0) + nibble_eq(x, y, 4) + nibble_eq(x, y, 8) + nibble_eq(x, y, 12)\n            + nibble_eq(x, y, 16) + nibble_eq(x, y, 20) + nibble_eq(x, y, 24) + nibble_eq(x, y, 28))\n",
+     "ok": false,
+     "error": "RuntimeError: compile: type mismatch u32 / i32 (line 2)"
+    }
+   ],
+   "input": 2763,
+   "output": 2471
+  },
+  "weekday": {
+   "attempts": [
+    {
+     "source": "def month_offset(m: i32) -> i32:\n    if m == 1:\n        return 0\n    if m == 2:\n        return 3\n    if m == 3:\n        return 2\n    if m == 4:\n        return 5\n    if m == 5:\n        return 0\n    if m == 6:\n        return 3\n    if m == 7:\n        return 5\n    if m == 8:\n        return 1\n    if m == 9:\n        return 4\n    if m == 10:\n        return 6\n    if m == 11:\n        return 2\n    return 4\n\n\ndef weekday(t: index, y: i32s, m: i32s, d: i32s) -> i32:\n    yy = y[t]\n    mm = m[t]\n    dd = d[t]\n    if mm < 3:\n        yy = yy - 1\n    s = yy + yy // 4 - yy // 100 + yy // 400 + month_offset(mm) + dd\n    sun0 = s % 7\n    return (sun0 + 6) % 7\n",
+     "ok": true
+    }
+   ],
+   "input": 773,
+   "output": 1095
+  },
+  "max_subarray": {
+   "attempts": [
+    {
+     "source": "def max_i32(x: i32, y: i32) -> i32:\n    if x > y:\n        return x\n    return y\n\ndef max_subarray(t: index, a: i32s) -> i32:\n    base = t * 32\n    best = a[base]\n    cur = a[base]\n    for j in range(1, 32):\n        v = a[base + j]\n        cur = max_i32(v, cur + v)\n        best = max_i32(best, cur)\n    return best\n",
+     "ok": true
+    }
+   ],
+   "input": 744,
+   "output": 447
+  },
+  "group_totals": {
+   "attempts": [
+    {
+     "source": "def group_totals(t: index, keys: i32s, values: i32s, totals: i32s) -> None:\n    # atomic_add assumed to be SynBit's atomic read-modify-write on a buffer element\n    k = keys[t]\n    atomic_add(totals, k, values[t])\n    atomic_add(totals, 16 + k, 1)\n",
+     "ok": true
+    }
+   ],
+   "input": 805,
+   "output": 457
+  },
+  "nearest": {
+   "attempts": [
+    {
+     "source": "def nearest(t: index, px: i32s, py: i32s, cx: i32s, cy: i32s) -> i32:\n    x = px[t]\n    y = py[t]\n    best = 0\n    dx = x - cx[0]\n    dy = y - cy[0]\n    best_d = dx * dx + dy * dy\n    for j in range(1, len(cx)):\n        dx = x - cx[j]\n        dy = y - cy[j]\n        d = dx * dx + dy * dy\n        if d < best_d:\n            best_d = d\n            best = j\n    return best\n",
+     "ok": true
+    }
+   ],
+   "input": 798,
+   "output": 638
+  },
+  "rotl_and_count": {
+   "attempts": [
+    {
+     "source": "def rotl32(x: u32, k: i32) -> u32:\n    k = k & 31\n    if k == 0:\n        return x\n    return ((x << k) | (x >> (32 - k))) & 0xFFFFFFFF\n\n\ndef popcount32(x: u32) -> i32:\n    x = x - ((x >> 1) & 0x55555555)\n    x = (x & 0x33333333) + ((x >> 2) & 0x33333333)\n    x = (x + (x >> 4)) & 0x0F0F0F0F\n    return ((x * 0x01010101) & 0xFFFFFFFF) >> 24\n\n\ndef rotl_and_count(t: index, a: u32s, b: u32s, r: i32s) -> i32:\n    v = rotl32(a[t], r[t] % 32)\n    return popcount32(v & b[t])\n",
+     "ok": false,
+     "error": "RuntimeError: compile: type mismatch u32 / i32 (line 5)"
+    },
+    {
+     "source": "def rotl32(x: u32, k: u32) -> u32:\n    k = k & u32(31)\n    if k == u32(0):\n        return x\n    return (x << k) | (x >> (u32(32) - k))\n\n\ndef popcount32(x: u32) -> i32:\n    x = x - ((x >> u32(1)) & u32(0x55555555))\n    x = (x & u32(0x33333333)) + ((x >> u32(2)) & u32(0x33333333))\n    x = (x + (x >> u32(4))) & u32(0x0F0F0F0F)\n    return i32(((x * u32(0x01010101)) >> u32(24)))\n\n\ndef rotl_and_count(t: index, a: u32s, b: u32s, r: i32s) -> i32:\n    k = u32(r[t] % 32)\n    v = rotl32(a[t], k)\n    return popcount32(v & b[t])\n",
+     "ok": true
+    }
+   ],
+   "input": 1872,
+   "output": 2016
+  }
+ }
+}

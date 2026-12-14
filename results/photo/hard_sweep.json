@@ -1,0 +1,92 @@
+{
+ "khó đủ": {
+  "tham_so": {},
+  "synbit": {
+   "mandelbrot": 9,
+   "scan": 9,
+   "lookup": 9,
+   "histogram": 4,
+   "prefix": 3
+  },
+  "qr": {
+   "mandelbrot": 9,
+   "scan": 9,
+   "lookup": 6,
+   "histogram": 3,
+   "prefix": 0
+  },
+  "doc_sai": 0,
+  "synbit_tong": 34,
+  "qr_tong": 27
+ },
+ "méo 0,02": {
+  "tham_so": {
+   "barrel": 0.02
+  },
+  "synbit": {
+   "mandelbrot": 9,
+   "scan": 9,
+   "lookup": 9,
+   "histogram": 4,
+   "prefix": 4
+  },
+  "qr": {
+   "mandelbrot": 9,
+   "scan": 9,
+   "lookup": 6,
+   "histogram": 2,
+   "prefix": 0
+  },
+  "doc_sai": 0,
+  "synbit_tong": 35,
+  "qr_tong": 26
+ },
+ "không méo": {
+  "tham_so": {
+   "barrel": 0.0
+  },
+  "synbit": {
+   "mandelbrot": 9,
+   "scan": 9,
+   "lookup": 9,
+   "histogram": 5,
+   "prefix": 3
+  },
+  "qr": {
+   "mandelbrot": 9,
+   "scan": 9,
+   "lookup": 6,
+   "histogram": 0,
+   "prefix": 0
+  },
+  "doc_sai": 0,
+  "synbit_tong": 35,
+  "qr_tong": 24
+ },
+ "chỉ méo 0,06": {
+  "tham_so": {
+   "ink": 0,
+   "shake": 0.0,
+   "shadow": 0.0,
+   "grain": 0.0,
+   "jpeg": 90
+  },
+  "synbit": {
+   "mandelbrot": 9,
+   "scan": 9,
+   "lookup": 9,
+   "histogram": 7,
+   "prefix": 6
+  },
+  "qr": {
+   "mandelbrot": 9,
+   "scan": 9,
+   "lookup": 8,
+   "histogram": 5,
+   "prefix": 2
+  },
+  "doc_sai": 0,
+  "synbit_tong": 40,
+  "qr_tong": 33
+ }
+}

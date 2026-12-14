@@ -1,0 +1,18 @@
+[package]
+name = "synbit-server"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+synbit-core = { path = "../rust" }
+serde_json = "1"
+# Newer tokio/mio pull windows-sys 0.61, whose raw-dylib linking needs an
+# assembler the windows-gnu toolchain does not ship. Cargo.lock also holds mio 1.0.
+tokio = { version = "~1.44", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "io-util", "time"] }
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "=0.1.10", features = ["tokio"] }
+http-body-util = "0.1"
+
+[profile.release]
+lto = true
+codegen-units = 1

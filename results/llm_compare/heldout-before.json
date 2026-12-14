@@ -1,0 +1,101 @@
+[
+ {
+  "model": "claude-haiku-5-5",
+  "target": "cuda",
+  "runs": 3,
+  "tasks": 48,
+  "first": 48,
+  "final": 48,
+  "calls": 48,
+  "input": 40791,
+  "output": 32609,
+  "failed": {}
+ },
+ {
+  "model": "claude-haiku-5-5",
+  "target": "synbit-doc",
+  "runs": 3,
+  "tasks": 48,
+  "first": 38,
+  "final": 48,
+  "calls": 59,
+  "input": 95344,
+  "output": 47629,
+  "failed": {
+   "bitrev8": 3,
+   "clz_ctz": 2,
+   "group_totals": 1,
+   "icbrt": 1,
+   "nibble_matches": 2,
+   "second_distinct": 1
+  }
+ },
+ {
+  "model": "claude-haiku-5-5",
+  "target": "synbit",
+  "runs": 3,
+  "tasks": 48,
+  "first": 28,
+  "final": 45,
+  "calls": 75,
+  "input": 64847,
+  "output": 78369,
+  "failed": {
+   "icbrt": 3,
+   "clz_ctz": 2,
+   "sat_mul": 3,
+   "nibble_matches": 3,
+   "group_totals": 2,
+   "rotl_and_count": 3,
+   "bitrev8": 1,
+   "distinct_count": 1,
+   "max_subarray": 1,
+   "digit_sum_base": 1
+  }
+ },
+ {
+  "model": "claude-sonnet-5-5",
+  "target": "cuda",
+  "runs": 3,
+  "tasks": 48,
+  "first": 48,
+  "final": 48,
+  "calls": 48,
+  "input": 39735,
+  "output": 20940,
+  "failed": {}
+ },
+ {
+  "model": "claude-sonnet-5-5",
+  "target": "synbit-doc",
+  "runs": 3,
+  "tasks": 48,
+  "first": 47,
+  "final": 48,
+  "calls": 49,
+  "input": 76584,
+  "output": 10945,
+  "failed": {
+   "nibble_matches": 1
+  }
+ },
+ {
+  "model": "claude-sonnet-5-5",
+  "target": "synbit",
+  "runs": 3,
+  "tasks": 48,
+  "first": 34,
+  "final": 48,
+  "calls": 62,
+  "input": 48716,
+  "output": 22361,
+  "failed": {
+   "lcm_wrap": 3,
+   "icbrt": 3,
+   "clz_ctz": 2,
+   "rotl_and_count": 3,
+   "nibble_matches": 2,
+   "sat_mul": 1
+  }
+ }
+]

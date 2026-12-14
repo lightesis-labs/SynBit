@@ -1,0 +1,205 @@
+{
+ "cpu_count": 20,
+ "cpu_busy_before_pct": 52,
+ "rows": [
+  {
+   "workload": "lookup",
+   "meaning": "tìm nhị phân trong 1 triệu số",
+   "server": "synbit_gpu",
+   "connections": 64,
+   "p50_ms": 0.841,
+   "p99_ms": 3.081,
+   "requests_per_s": 63836.0
+  },
+  {
+   "workload": "lookup",
+   "meaning": "tìm nhị phân trong 1 triệu số",
+   "server": "synbit_gpu",
+   "connections": 1024,
+   "p50_ms": 18.637,
+   "p99_ms": 39.56,
+   "requests_per_s": 51616.0
+  },
+  {
+   "workload": "lookup",
+   "meaning": "tìm nhị phân trong 1 triệu số",
+   "server": "synbit_cpu_1core",
+   "connections": 64,
+   "p50_ms": 0.67,
+   "p99_ms": 3.681,
+   "requests_per_s": 80911.66666666667
+  },
+  {
+   "workload": "lookup",
+   "meaning": "tìm nhị phân trong 1 triệu số",
+   "server": "synbit_cpu_1core",
+   "connections": 1024,
+   "p50_ms": 15.76,
+   "p99_ms": 36.869,
+   "requests_per_s": 60441.333333333336
+  },
+  {
+   "workload": "lookup",
+   "meaning": "tìm nhị phân trong 1 triệu số",
+   "server": "node_1",
+   "connections": 64,
+   "p50_ms": 5.887,
+   "p99_ms": 18.394,
+   "requests_per_s": 9279.0
+  },
+  {
+   "workload": "lookup",
+   "meaning": "tìm nhị phân trong 1 triệu số",
+   "server": "node_1",
+   "connections": 1024,
+   "p50_ms": 22.829,
+   "p99_ms": 70.704,
+   "requests_per_s": 9065.0
+  },
+  {
+   "workload": "lookup",
+   "meaning": "tìm nhị phân trong 1 triệu số",
+   "server": "node_20",
+   "connections": 64,
+   "p50_ms": 2.043,
+   "p99_ms": 8.6,
+   "requests_per_s": 25591.666666666668
+  },
+  {
+   "workload": "lookup",
+   "meaning": "tìm nhị phân trong 1 triệu số",
+   "server": "node_20",
+   "connections": 1024,
+   "p50_ms": 11.114,
+   "p99_ms": 34.26,
+   "requests_per_s": 77719.33333333333
+  },
+  {
+   "workload": "nearest",
+   "meaning": "quét 16.384 số tìm số gần nhất",
+   "server": "synbit_gpu",
+   "connections": 64,
+   "p50_ms": 2.884,
+   "p99_ms": 6.47,
+   "requests_per_s": 20868.0
+  },
+  {
+   "workload": "nearest",
+   "meaning": "quét 16.384 số tìm số gần nhất",
+   "server": "synbit_gpu",
+   "connections": 1024,
+   "p50_ms": 16.866,
+   "p99_ms": 37.888,
+   "requests_per_s": 56880.333333333336
+  },
+  {
+   "workload": "nearest",
+   "meaning": "quét 16.384 số tìm số gần nhất",
+   "server": "synbit_cpu_1core",
+   "connections": 64,
+   "p50_ms": 84.446,
+   "p99_ms": 158.024,
+   "requests_per_s": 710.6666666666666
+  },
+  {
+   "workload": "nearest",
+   "meaning": "quét 16.384 số tìm số gần nhất",
+   "server": "synbit_cpu_1core",
+   "connections": 1024,
+   "p50_ms": 1302.521,
+   "p99_ms": 1378.13,
+   "requests_per_s": 738.3333333333334
+  },
+  {
+   "workload": "nearest",
+   "meaning": "quét 16.384 số tìm số gần nhất",
+   "server": "node_1",
+   "connections": 64,
+   "p50_ms": 8.964,
+   "p99_ms": 25.375,
+   "requests_per_s": 6444.666666666667
+  },
+  {
+   "workload": "nearest",
+   "meaning": "quét 16.384 số tìm số gần nhất",
+   "server": "node_1",
+   "connections": 1024,
+   "p50_ms": 26.69,
+   "p99_ms": 84.389,
+   "requests_per_s": 6482.666666666667
+  },
+  {
+   "workload": "nearest",
+   "meaning": "quét 16.384 số tìm số gần nhất",
+   "server": "node_20",
+   "connections": 64,
+   "p50_ms": 2.214,
+   "p99_ms": 9.511,
+   "requests_per_s": 23644.333333333332
+  },
+  {
+   "workload": "nearest",
+   "meaning": "quét 16.384 số tìm số gần nhất",
+   "server": "node_20",
+   "connections": 1024,
+   "p50_ms": 15.504,
+   "p99_ms": 36.291,
+   "requests_per_s": 63722.0
+  },
+  {
+   "workload": "nearest_big",
+   "meaning": "quét 262.144 số tìm số gần nhất",
+   "server": "synbit_gpu",
+   "connections": 64,
+   "p50_ms": 33.048,
+   "p99_ms": 42.583,
+   "requests_per_s": 2219.0
+  },
+  {
+   "workload": "nearest_big",
+   "meaning": "quét 262.144 số tìm số gần nhất",
+   "server": "synbit_gpu",
+   "connections": 1024,
+   "p50_ms": 39.215,
+   "p99_ms": 51.397,
+   "requests_per_s": 26910.666666666668
+  },
+  {
+   "workload": "nearest_big",
+   "meaning": "quét 262.144 số tìm số gần nhất",
+   "server": "node_1",
+   "connections": 64,
+   "p50_ms": 45.737,
+   "p99_ms": 78.675,
+   "requests_per_s": 1320.0
+  },
+  {
+   "workload": "nearest_big",
+   "meaning": "quét 262.144 số tìm số gần nhất",
+   "server": "node_1",
+   "connections": 1024,
+   "p50_ms": 56.07,
+   "p99_ms": 1512.983,
+   "requests_per_s": 1260.3333333333333
+  },
+  {
+   "workload": "nearest_big",
+   "meaning": "quét 262.144 số tìm số gần nhất",
+   "server": "node_20",
+   "connections": 64,
+   "p50_ms": 9.97,
+   "p99_ms": 27.665,
+   "requests_per_s": 5754.666666666667
+  },
+  {
+   "workload": "nearest_big",
+   "meaning": "quét 262.144 số tìm số gần nhất",
+   "server": "node_20",
+   "connections": 1024,
+   "p50_ms": 114.794,
+   "p99_ms": 2061.302,
+   "requests_per_s": 6794.0
+  }
+ ],
+ "cpu_busy_after_pct": 52
+}

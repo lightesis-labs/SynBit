@@ -1,0 +1,54 @@
+{
+  "device": "NVIDIA GeForce RTX 4070",
+  "python": "3.12.12",
+  "os": "Windows-11-10.0.26300-SP0",
+  "seed": 2026,
+  "repeats": 15,
+  "rounds": 3,
+  "rows": {
+    "1024": {
+      "synbit": {
+        "ms": 2.6818999904207885,
+        "tflops": 0.8007321882510097,
+        "differ_from_synbit": 0
+      },
+      "naive": {
+        "ms": 2.666599990334362,
+        "tflops": 0.8053265040816001,
+        "differ_from_synbit": 0
+      },
+      "tiled": {
+        "ms": 0.9304000122938305,
+        "tflops": 2.308129427799063,
+        "differ_from_synbit": 0
+      },
+      "tiled_fma": {
+        "ms": 0.9347000159323215,
+        "tflops": 2.2975110852629874,
+        "differ_from_synbit": 346106
+      }
+    },
+    "2048": {
+      "synbit": {
+        "ms": 21.28459999221377,
+        "tflops": 0.8071502020373723,
+        "differ_from_synbit": 0
+      },
+      "naive": {
+        "ms": 20.62709999154322,
+        "tflops": 0.8328785525373645,
+        "differ_from_synbit": 0
+      },
+      "tiled": {
+        "ms": 6.583400012459606,
+        "tflops": 2.609573951375541,
+        "differ_from_synbit": 0
+      },
+      "tiled_fma": {
+        "ms": 6.5848999947775155,
+        "tflops": 2.6089795133753517,
+        "differ_from_synbit": 1378713
+      }
+    }
+  }
+}

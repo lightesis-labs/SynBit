@@ -1,0 +1,53 @@
+# Vùng nhớ dùng chung có đáng thêm vào SynBit không (đo ngày 2026-12-13)
+
+Câu hỏi: nếu SynBit cho một nhóm luồng dùng chung một vùng nhớ nhanh trên card (shared memory),
+nhân ma trận nhanh lên bao nhiêu, và kết quả có còn **giống hệt từng bit** không?
+
+## Cách đo
+
+- Nhân hai ma trận số thực 32 bit, vuông, cạnh 1024 và 2048, hạt giống 2026.
+- Bốn bản trên cùng card, cùng dữ liệu:
+  - `synbit`: kernel SynBit hiện tại, mỗi luồng tính một ô (có kiểm tra ngoài mảng và giới hạn vòng lặp).
+  - `naive`: CUDA viết tay, cùng vòng lặp, không kiểm tra, không gộp nhân-cộng.
+  - `tiled`: CUDA viết tay, chia ô 16×16 rồi chép vào vùng nhớ dùng chung; **giữ nguyên thứ tự cộng**, không gộp nhân-cộng.
+  - `tiled_fma`: như `tiled` nhưng cho gộp nhân-cộng (chế độ nhanh).
+- Trung vị 15 lần chạy kernel trần (dữ liệu nằm sẵn trên card), 3 vòng đổi thứ tự, lấy trung vị.
+- RTX 4070, driver 610.88, Windows 11, Python 3.12.12, NVRTC 12.9. Máy dùng chung (lúc bắt đầu card rảnh 3%).
+
+## Kết quả
+
+| Cạnh | Bản | ms | TFLOP/s | Số ô khác SynBit |
+|---|---|---:|---:|---:|
+| 1024 | synbit | 2,68 | 0,80 | — |
+| 1024 | naive | 2,67 | 0,81 | 0 |
+| 1024 | tiled | **0,93** | 2,31 | **0** |
+| 1024 | tiled_fma | 0,94 | 2,30 | 346.106 / 1.048.576 |
+| 2048 | synbit | 21,3 | 0,81 | — |
+| 2048 | naive | 20,6 | 0,83 | 0 |
+| 2048 | tiled | **6,58** | 2,61 | **0** |
+| 2048 | tiled_fma | 6,59 | 2,61 | 1.378.713 / 4.194.304 |
+
+## Rút ra
+
+- **Lớp an toàn của SynBit gần như không tốn gì** ở bài này: SynBit chậm hơn bản viết tay không kiểm tra chỉ 0–3%.
+- **Vùng nhớ dùng chung nhanh hơn 2,9–3,2 lần mà kết quả vẫn giống hệt từng bit**, vì mỗi ô vẫn cộng theo đúng thứ tự cũ.
+  Đây là loại tăng tốc nên đặt ở chế độ mặc định.
+- **Gộp nhân-cộng không nhanh hơn chút nào** ở đây (bài bị chặn bởi việc đọc bộ nhớ), lại làm khác khoảng 1/3 số ô.
+- Còn cách xa giới hạn của card: RTX 4070 tính được khoảng 29 TFLOP/s số thực 32 bit; bản chia ô đơn giản mới đạt
+  khoảng 9%. Thư viện của NVIDIA (cuBLAS) không có sẵn trên máy nên **chưa đo**; thường thư viện đạt 50–70% giới hạn,
+  tức có thể còn nhanh hơn bản chia ô khoảng 6–8 lần (ước tính). Thư viện đó không giữ thứ tự cộng cố định.
+
+## Giới hạn
+
+- Một bài, một card, chỉ CUDA. Chưa thử Vulkan (có vùng nhớ dùng chung tương tự) và bản CPU đối chiếu cho kiểu kernel
+  chia ô.
+- Bản chia ô là dạng cơ bản (16×16, mỗi luồng một ô); các mẹo mạnh hơn (mỗi luồng nhiều ô, đọc trước) chưa thử.
+- Cạnh phải là bội của 16.
+
+## Chạy lại
+
+```powershell
+.venv-duel\Scripts\python bench\matmul_gap_bench.py
+```
+
+Số đầy đủ: `results/matmul_gap.json`.

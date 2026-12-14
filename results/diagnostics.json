@@ -1,0 +1,71 @@
+{
+ "meta": {
+  "python": "3.14.5",
+  "numpy": "2.5.4",
+  "os": "Windows-11-10.0.26300-SP0",
+  "repeats": 31,
+  "note": "medians; spread = max-min of the repeats"
+ },
+ "rows": [
+  {
+   "what": "good path cpu",
+   "n": 1024,
+   "us_with": 302.9999934369698,
+   "us_without": 381.799996830523,
+   "spread_us": 416.9000021647662
+  },
+  {
+   "what": "good path cpu",
+   "n": 1048576,
+   "us_with": 1564354.899994214,
+   "us_without": 1669513.2000022568,
+   "spread_us": 1959817.4999991897
+  },
+  {
+   "what": "good path gpu",
+   "n": 1024,
+   "us_with": 211.1999929184094,
+   "us_without": 168.20000018924475,
+   "spread_us": 4274.700011592358
+  },
+  {
+   "what": "good path gpu",
+   "n": 1048576,
+   "us_with": 8218.800008762628,
+   "us_without": 9092.400010558777,
+   "spread_us": 12975.099991308525
+  },
+  {
+   "what": "COUNTERS.add (one call)",
+   "us": 0.9700999944470823
+  },
+  {
+   "what": "locate_fault (fault in the last thread)",
+   "n": 1024,
+   "thread": 1023,
+   "ms": 4.5116999972378835
+  },
+  {
+   "what": "locate_fault (fault in the last thread)",
+   "n": 16384,
+   "thread": 16383,
+   "ms": 60.63779999385588
+  },
+  {
+   "what": "locate_fault (fault in the last thread)",
+   "n": 65536,
+   "thread": 65535,
+   "ms": 196.722900000168
+  },
+  {
+   "what": "save_bundle",
+   "mib": 1,
+   "ms": 4.249400008120574
+  },
+  {
+   "what": "save_bundle",
+   "mib": 64,
+   "ms": 149.9474000011105
+  }
+ ]
+}

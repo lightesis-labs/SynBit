@@ -1,0 +1,12 @@
+{
+ "python": "3.12.12",
+ "seed": 20261213,
+ "gpu": "NVIDIA GeForce RTX 4070, 610.88",
+ "cli": "2.1.346 (Claude Code)",
+ "versions": {
+  "numpy": "2.5.5",
+  "warp-lang": "1.20.1",
+  "taichi": "1.7.4",
+  "nvidia-cuda-nvrtc-cu12": "12.9.86"
+ }
+}

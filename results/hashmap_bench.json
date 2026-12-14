@@ -1,0 +1,675 @@
+{
+ "repeats": 5,
+ "seed": 2026,
+ "unit": "ms",
+ "python_limit_rows": 4194304,
+ "versions": {
+  "python": "3.14.5",
+  "numpy": "2.5.4",
+  "duckdb": "2.0.1"
+ },
+ "duckdb_threads": 20,
+ "cpu": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+ "rows": [
+  {
+   "n": 16384,
+   "case": "group_sum",
+   "min": {
+    "python_dict": 0.95,
+    "numpy_sort": 0.57,
+    "numpy_bincount": 0.05,
+    "duckdb": 1.88,
+    "gpu_host": 2.23,
+    "gpu_resident": 2.1,
+    "gpu_keep": 1.96,
+    "vulkan_host": 2.79,
+    "vulkan_resident": 2.58,
+    "vulkan_keep": 2.22
+   },
+   "median": {
+    "python_dict": 1.01,
+    "numpy_sort": 0.63,
+    "numpy_bincount": 0.05,
+    "duckdb": 2.17,
+    "gpu_host": 4.5,
+    "gpu_resident": 3.89,
+    "gpu_keep": 3.34,
+    "vulkan_host": 3.38,
+    "vulkan_resident": 2.66,
+    "vulkan_keep": 2.46
+   }
+  },
+  {
+   "n": 16384,
+   "case": "lookup",
+   "min": {
+    "python_dict": 0.79,
+    "numpy_sort": 0.12,
+    "duckdb": 1.75,
+    "duckdb_ordered": 2.26,
+    "gpu_host": 1.11,
+    "gpu_resident": 0.98,
+    "gpu_keep": 0.95,
+    "vulkan_host": 1.64,
+    "vulkan_resident": 1.42,
+    "vulkan_keep": 1.56
+   },
+   "median": {
+    "python_dict": 0.87,
+    "numpy_sort": 0.15,
+    "duckdb": 1.93,
+    "duckdb_ordered": 2.33,
+    "gpu_host": 1.5,
+    "gpu_resident": 1.06,
+    "gpu_keep": 1.12,
+    "vulkan_host": 2.01,
+    "vulkan_resident": 1.52,
+    "vulkan_keep": 1.68
+   }
+  },
+  {
+   "n": 16384,
+   "case": "dedup_few",
+   "min": {
+    "python_set": 0.13,
+    "python_set_unordered": 0.13,
+    "numpy_unique": 0.05,
+    "duckdb": 1.31,
+    "gpu_host": 2.02,
+    "gpu_resident": 1.78,
+    "gpu_keep": 1.66,
+    "vulkan_host": 2.2,
+    "vulkan_resident": 2.16,
+    "vulkan_keep": 2.12
+   },
+   "median": {
+    "python_set": 0.14,
+    "python_set_unordered": 0.18,
+    "numpy_unique": 0.1,
+    "duckdb": 1.84,
+    "gpu_host": 3.81,
+    "gpu_resident": 3.8,
+    "gpu_keep": 3.66,
+    "vulkan_host": 2.95,
+    "vulkan_resident": 2.36,
+    "vulkan_keep": 2.2
+   }
+  },
+  {
+   "n": 16384,
+   "case": "dedup_many",
+   "min": {
+    "python_set": 3.04,
+    "python_set_unordered": 1.09,
+    "numpy_unique": 0.92,
+    "duckdb": 2.69,
+    "gpu_host": 2.9,
+    "gpu_resident": 2.55,
+    "gpu_keep": 2.47,
+    "vulkan_host": 3.21,
+    "vulkan_resident": 3.11,
+    "vulkan_keep": 3.12
+   },
+   "median": {
+    "python_set": 3.05,
+    "python_set_unordered": 1.16,
+    "numpy_unique": 1.0,
+    "duckdb": 2.76,
+    "gpu_host": 4.26,
+    "gpu_resident": 4.49,
+    "gpu_keep": 4.51,
+    "vulkan_host": 3.78,
+    "vulkan_resident": 3.56,
+    "vulkan_keep": 3.14
+   }
+  },
+  {
+   "n": 65536,
+   "case": "group_sum",
+   "min": {
+    "python_dict": 5.58,
+    "numpy_sort": 2.85,
+    "numpy_bincount": 0.16,
+    "duckdb": 2.51,
+    "gpu_host": 4.23,
+    "gpu_resident": 2.41,
+    "gpu_keep": 2.3,
+    "vulkan_host": 2.75,
+    "vulkan_resident": 2.45,
+    "vulkan_keep": 2.3
+   },
+   "median": {
+    "python_dict": 5.68,
+    "numpy_sort": 2.96,
+    "numpy_bincount": 0.19,
+    "duckdb": 2.86,
+    "gpu_host": 5.31,
+    "gpu_resident": 2.78,
+    "gpu_keep": 2.77,
+    "vulkan_host": 3.18,
+    "vulkan_resident": 2.94,
+    "vulkan_keep": 2.45
+   }
+  },
+  {
+   "n": 65536,
+   "case": "lookup",
+   "min": {
+    "python_dict": 3.31,
+    "numpy_sort": 0.53,
+    "duckdb": 2.16,
+    "duckdb_ordered": 4.37,
+    "gpu_host": 1.45,
+    "gpu_resident": 1.69,
+    "gpu_keep": 1.78,
+    "vulkan_host": 1.97,
+    "vulkan_resident": 1.64,
+    "vulkan_keep": 1.59
+   },
+   "median": {
+    "python_dict": 3.47,
+    "numpy_sort": 0.54,
+    "duckdb": 2.56,
+    "duckdb_ordered": 4.5,
+    "gpu_host": 2.93,
+    "gpu_resident": 2.77,
+    "gpu_keep": 2.45,
+    "vulkan_host": 2.57,
+    "vulkan_resident": 1.7,
+    "vulkan_keep": 1.65
+   }
+  },
+  {
+   "n": 65536,
+   "case": "dedup_few",
+   "min": {
+    "python_set": 1.53,
+    "python_set_unordered": 1.54,
+    "numpy_unique": 0.3,
+    "duckdb": 1.82,
+    "gpu_host": 3.12,
+    "gpu_resident": 3.03,
+    "gpu_keep": 3.26,
+    "vulkan_host": 2.69,
+    "vulkan_resident": 2.17,
+    "vulkan_keep": 2.12
+   },
+   "median": {
+    "python_set": 1.66,
+    "python_set_unordered": 1.57,
+    "numpy_unique": 0.37,
+    "duckdb": 1.88,
+    "gpu_host": 4.25,
+    "gpu_resident": 4.34,
+    "gpu_keep": 4.27,
+    "vulkan_host": 2.94,
+    "vulkan_resident": 2.31,
+    "vulkan_keep": 2.15
+   }
+  },
+  {
+   "n": 65536,
+   "case": "dedup_many",
+   "min": {
+    "python_set": 13.96,
+    "python_set_unordered": 5.18,
+    "numpy_unique": 4.26,
+    "duckdb": 6.65,
+    "gpu_host": 4.62,
+    "gpu_resident": 5.32,
+    "gpu_keep": 5.3,
+    "vulkan_host": 3.6,
+    "vulkan_resident": 3.42,
+    "vulkan_keep": 3.38
+   },
+   "median": {
+    "python_set": 14.64,
+    "python_set_unordered": 5.78,
+    "numpy_unique": 5.11,
+    "duckdb": 6.84,
+    "gpu_host": 6.03,
+    "gpu_resident": 6.02,
+    "gpu_keep": 5.91,
+    "vulkan_host": 4.97,
+    "vulkan_resident": 3.84,
+    "vulkan_keep": 3.57
+   }
+  },
+  {
+   "n": 262144,
+   "case": "group_sum",
+   "min": {
+    "python_dict": 24.12,
+    "numpy_sort": 15.25,
+    "numpy_bincount": 1.92,
+    "duckdb": 3.22,
+    "gpu_host": 4.87,
+    "gpu_resident": 4.52,
+    "gpu_keep": 5.42,
+    "vulkan_host": 3.81,
+    "vulkan_resident": 2.82,
+    "vulkan_keep": 2.79
+   },
+   "median": {
+    "python_dict": 24.51,
+    "numpy_sort": 15.62,
+    "numpy_bincount": 1.96,
+    "duckdb": 3.7,
+    "gpu_host": 7.39,
+    "gpu_resident": 5.48,
+    "gpu_keep": 6.08,
+    "vulkan_host": 4.61,
+    "vulkan_resident": 3.29,
+    "vulkan_keep": 2.95
+   }
+  },
+  {
+   "n": 262144,
+   "case": "lookup",
+   "min": {
+    "python_dict": 18.85,
+    "numpy_sort": 3.52,
+    "duckdb": 3.92,
+    "duckdb_ordered": 9.06,
+    "gpu_host": 2.37,
+    "gpu_resident": 2.08,
+    "gpu_keep": 1.85,
+    "vulkan_host": 2.48,
+    "vulkan_resident": 2.06,
+    "vulkan_keep": 1.63
+   },
+   "median": {
+    "python_dict": 19.96,
+    "numpy_sort": 3.72,
+    "duckdb": 4.69,
+    "duckdb_ordered": 10.09,
+    "gpu_host": 3.4,
+    "gpu_resident": 2.89,
+    "gpu_keep": 3.37,
+    "vulkan_host": 3.25,
+    "vulkan_resident": 2.38,
+    "vulkan_keep": 1.69
+   }
+  },
+  {
+   "n": 262144,
+   "case": "dedup_few",
+   "min": {
+    "python_set": 5.95,
+    "python_set_unordered": 7.0,
+    "numpy_unique": 2.76,
+    "duckdb": 2.93,
+    "gpu_host": 5.93,
+    "gpu_resident": 5.51,
+    "gpu_keep": 5.57,
+    "vulkan_host": 3.01,
+    "vulkan_resident": 2.69,
+    "vulkan_keep": 2.68
+   },
+   "median": {
+    "python_set": 58.6,
+    "python_set_unordered": 45.65,
+    "numpy_unique": 16.54,
+    "duckdb": 13.76,
+    "gpu_host": 63.53,
+    "gpu_resident": 33.43,
+    "gpu_keep": 27.19,
+    "vulkan_host": 23.78,
+    "vulkan_resident": 21.51,
+    "vulkan_keep": 22.56
+   }
+  },
+  {
+   "n": 262144,
+   "case": "dedup_many",
+   "min": {
+    "python_set": 336.57,
+    "python_set_unordered": 152.16,
+    "numpy_unique": 176.4,
+    "duckdb": 24.56,
+    "gpu_host": 28.08,
+    "gpu_resident": 24.26,
+    "gpu_keep": 26.58,
+    "vulkan_host": 20.09,
+    "vulkan_resident": 25.99,
+    "vulkan_keep": 19.49
+   },
+   "median": {
+    "python_set": 403.08,
+    "python_set_unordered": 174.16,
+    "numpy_unique": 203.69,
+    "duckdb": 38.17,
+    "gpu_host": 48.22,
+    "gpu_resident": 43.04,
+    "gpu_keep": 57.74,
+    "vulkan_host": 37.56,
+    "vulkan_resident": 46.27,
+    "vulkan_keep": 38.65
+   }
+  },
+  {
+   "n": 1048576,
+   "case": "group_sum",
+   "min": {
+    "python_dict": 350.38,
+    "numpy_sort": 165.74,
+    "numpy_bincount": 18.67,
+    "duckdb": 14.9,
+    "gpu_host": 48.44,
+    "gpu_resident": 33.46,
+    "gpu_keep": 47.23,
+    "vulkan_host": 67.74,
+    "vulkan_resident": 52.06,
+    "vulkan_keep": 61.25
+   },
+   "median": {
+    "python_dict": 417.48,
+    "numpy_sort": 212.37,
+    "numpy_bincount": 24.14,
+    "duckdb": 19.87,
+    "gpu_host": 91.87,
+    "gpu_resident": 72.7,
+    "gpu_keep": 75.35,
+    "vulkan_host": 116.7,
+    "vulkan_resident": 79.63,
+    "vulkan_keep": 73.13
+   }
+  },
+  {
+   "n": 1048576,
+   "case": "lookup",
+   "min": {
+    "python_dict": 337.69,
+    "numpy_sort": 59.01,
+    "duckdb": 19.25,
+    "duckdb_ordered": 43.12,
+    "gpu_host": 11.22,
+    "gpu_resident": 11.03,
+    "gpu_keep": 6.92,
+    "vulkan_host": 18.55,
+    "vulkan_resident": 15.03,
+    "vulkan_keep": 10.29
+   },
+   "median": {
+    "python_dict": 691.9,
+    "numpy_sort": 101.78,
+    "duckdb": 28.63,
+    "duckdb_ordered": 58.86,
+    "gpu_host": 12.74,
+    "gpu_resident": 12.81,
+    "gpu_keep": 15.7,
+    "vulkan_host": 22.94,
+    "vulkan_resident": 25.46,
+    "vulkan_keep": 12.62
+   }
+  },
+  {
+   "n": 1048576,
+   "case": "dedup_few",
+   "min": {
+    "python_set": 96.36,
+    "python_set_unordered": 98.0,
+    "numpy_unique": 37.43,
+    "duckdb": 8.49,
+    "gpu_host": 34.61,
+    "gpu_resident": 40.3,
+    "gpu_keep": 32.96,
+    "vulkan_host": 55.93,
+    "vulkan_resident": 47.76,
+    "vulkan_keep": 45.26
+   },
+   "median": {
+    "python_set": 189.21,
+    "python_set_unordered": 207.42,
+    "numpy_unique": 54.85,
+    "duckdb": 10.38,
+    "gpu_host": 103.69,
+    "gpu_resident": 60.8,
+    "gpu_keep": 49.33,
+    "vulkan_host": 59.36,
+    "vulkan_resident": 56.82,
+    "vulkan_keep": 57.34
+   }
+  },
+  {
+   "n": 1048576,
+   "case": "dedup_many",
+   "min": {
+    "python_set": 1712.66,
+    "python_set_unordered": 634.48,
+    "numpy_unique": 813.83,
+    "duckdb": 70.11,
+    "gpu_host": 75.19,
+    "gpu_resident": 67.82,
+    "gpu_keep": 71.09,
+    "vulkan_host": 86.46,
+    "vulkan_resident": 106.73,
+    "vulkan_keep": 98.81
+   },
+   "median": {
+    "python_set": 2083.55,
+    "python_set_unordered": 771.24,
+    "numpy_unique": 1448.29,
+    "duckdb": 99.96,
+    "gpu_host": 122.09,
+    "gpu_resident": 130.25,
+    "gpu_keep": 123.33,
+    "vulkan_host": 161.94,
+    "vulkan_resident": 162.76,
+    "vulkan_keep": 192.21
+   }
+  },
+  {
+   "n": 4194304,
+   "case": "group_sum",
+   "min": {
+    "python_dict": 2824.27,
+    "numpy_sort": 951.15,
+    "numpy_bincount": 116.2,
+    "duckdb": 86.16,
+    "gpu_host": 48.49,
+    "gpu_resident": 38.84,
+    "gpu_keep": 44.33,
+    "vulkan_host": 106.67,
+    "vulkan_resident": 110.39,
+    "vulkan_keep": 99.1
+   },
+   "median": {
+    "python_dict": 3028.03,
+    "numpy_sort": 1353.39,
+    "numpy_bincount": 157.62,
+    "duckdb": 134.41,
+    "gpu_host": 132.23,
+    "gpu_resident": 77.88,
+    "gpu_keep": 55.52,
+    "vulkan_host": 164.42,
+    "vulkan_resident": 116.2,
+    "vulkan_keep": 142.95
+   }
+  },
+  {
+   "n": 4194304,
+   "case": "lookup",
+   "min": {
+    "python_dict": 3502.52,
+    "numpy_sort": 384.73,
+    "duckdb": 63.57,
+    "duckdb_ordered": 135.52,
+    "gpu_host": 32.05,
+    "gpu_resident": 16.74,
+    "gpu_keep": 17.93,
+    "vulkan_host": 57.82,
+    "vulkan_resident": 41.52,
+    "vulkan_keep": 36.72
+   },
+   "median": {
+    "python_dict": 5245.77,
+    "numpy_sort": 479.58,
+    "duckdb": 85.5,
+    "duckdb_ordered": 154.75,
+    "gpu_host": 69.2,
+    "gpu_resident": 39.56,
+    "gpu_keep": 37.61,
+    "vulkan_host": 100.08,
+    "vulkan_resident": 93.99,
+    "vulkan_keep": 65.24
+   }
+  },
+  {
+   "n": 4194304,
+   "case": "dedup_few",
+   "min": {
+    "python_set": 1023.91,
+    "python_set_unordered": 483.34,
+    "numpy_unique": 152.74,
+    "duckdb": 49.75,
+    "gpu_host": 75.18,
+    "gpu_resident": 67.42,
+    "gpu_keep": 64.76,
+    "vulkan_host": 117.43,
+    "vulkan_resident": 115.27,
+    "vulkan_keep": 100.75
+   },
+   "median": {
+    "python_set": 1073.81,
+    "python_set_unordered": 614.84,
+    "numpy_unique": 221.17,
+    "duckdb": 68.15,
+    "gpu_host": 81.19,
+    "gpu_resident": 71.4,
+    "gpu_keep": 71.96,
+    "vulkan_host": 138.39,
+    "vulkan_resident": 136.43,
+    "vulkan_keep": 118.06
+   }
+  },
+  {
+   "n": 4194304,
+   "case": "dedup_many",
+   "min": {
+    "python_set": 6953.03,
+    "python_set_unordered": 3403.2,
+    "numpy_unique": 5163.9,
+    "duckdb": 244.36,
+    "gpu_host": 74.48,
+    "gpu_resident": 58.17,
+    "gpu_keep": 67.75,
+    "vulkan_host": 184.48,
+    "vulkan_resident": 175.21,
+    "vulkan_keep": 147.52
+   },
+   "median": {
+    "python_set": 7643.73,
+    "python_set_unordered": 3712.63,
+    "numpy_unique": 5587.94,
+    "duckdb": 287.89,
+    "gpu_host": 89.51,
+    "gpu_resident": 75.1,
+    "gpu_keep": 112.72,
+    "vulkan_host": 271.28,
+    "vulkan_resident": 207.34,
+    "vulkan_keep": 208.93
+   }
+  },
+  {
+   "n": 16777216,
+   "case": "group_sum",
+   "min": {
+    "numpy_sort": 6928.28,
+    "numpy_bincount": 580.87,
+    "duckdb": 448.42,
+    "gpu_host": 148.2,
+    "gpu_resident": 72.72,
+    "gpu_keep": 79.66,
+    "vulkan_host": 496.67,
+    "vulkan_resident": 491.67,
+    "vulkan_keep": 475.17
+   },
+   "median": {
+    "numpy_sort": 7000.58,
+    "numpy_bincount": 669.2,
+    "duckdb": 481.63,
+    "gpu_host": 200.92,
+    "gpu_resident": 161.93,
+    "gpu_keep": 132.68,
+    "vulkan_host": 664.67,
+    "vulkan_resident": 590.5,
+    "vulkan_keep": 486.41
+   }
+  },
+  {
+   "n": 16777216,
+   "case": "lookup",
+   "min": {
+    "numpy_sort": 2573.43,
+    "duckdb": 319.38,
+    "duckdb_ordered": 756.93,
+    "gpu_host": 66.64,
+    "gpu_resident": 36.69,
+    "gpu_keep": 34.34,
+    "vulkan_host": 228.6,
+    "vulkan_resident": 179.65,
+    "vulkan_keep": 111.32
+   },
+   "median": {
+    "numpy_sort": 3330.06,
+    "duckdb": 407.54,
+    "duckdb_ordered": 992.73,
+    "gpu_host": 101.12,
+    "gpu_resident": 44.75,
+    "gpu_keep": 72.94,
+    "vulkan_host": 305.55,
+    "vulkan_resident": 192.13,
+    "vulkan_keep": 129.87
+   }
+  },
+  {
+   "n": 16777216,
+   "case": "dedup_few",
+   "min": {
+    "numpy_unique": 2019.99,
+    "duckdb": 243.72,
+    "gpu_host": 94.21,
+    "gpu_resident": 68.94,
+    "gpu_keep": 66.96,
+    "vulkan_host": 402.84,
+    "vulkan_resident": 406.77,
+    "vulkan_keep": 301.98
+   },
+   "median": {
+    "numpy_unique": 3022.5,
+    "duckdb": 438.62,
+    "gpu_host": 122.94,
+    "gpu_resident": 91.07,
+    "gpu_keep": 105.37,
+    "vulkan_host": 478.45,
+    "vulkan_resident": 624.82,
+    "vulkan_keep": 497.12
+   }
+  },
+  {
+   "n": 16777216,
+   "case": "dedup_many",
+   "min": {
+    "numpy_unique": 25832.74,
+    "duckdb": 1138.64,
+    "gpu_host": 221.6,
+    "gpu_resident": 182.81,
+    "gpu_keep": 181.92,
+    "vulkan_host": 787.49,
+    "vulkan_resident": 705.37,
+    "vulkan_keep": 796.19
+   },
+   "median": {
+    "numpy_unique": 27847.02,
+    "duckdb": 1224.18,
+    "gpu_host": 240.19,
+    "gpu_resident": 201.98,
+    "gpu_keep": 209.9,
+    "vulkan_host": 890.85,
+    "vulkan_resident": 1111.93,
+    "vulkan_keep": 888.07
+   }
+  }
+ ]
+}

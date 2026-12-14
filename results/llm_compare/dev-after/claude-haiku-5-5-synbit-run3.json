@@ -1,0 +1,209 @@
+{
+ "model": "claude-haiku-5-5",
+ "target": "synbit",
+ "run": 3,
+ "repairs": 2,
+ "tasks": {
+  "mulhi": {
+   "attempts": [
+    {
+     "source": "def _mulhi32(x: u32, y: u32) -> u32:\n    xl = x & 0xFFFF\n    xh = x >> 16\n    yl = y & 0xFFFF\n    yh = y >> 16\n\n    ll = xl * yl\n    lh = xl * yh\n    hl = xh * yl\n    hh = xh * yh\n\n    s = (lh & 0xFFFF) + (hl & 0xFFFF) + (ll >> 16)\n    return hh + (lh >> 16) + (hl >> 16) + (s >> 16)\n\n\ndef mulhi(t: index, a: u32s, b: u32s) -> u32:\n    return _mulhi32(a[t], b[t])\n",
+     "ok": true
+    }
+   ],
+   "input": 753,
+   "output": 1304
+  },
+  "modpow": {
+   "attempts": [
+    {
+     "source": "def mulmod(x: u32, y: u32, m: u32) -> u32:\n    # Computes (x * y) mod m using only 32-bit values, assuming x < m and y < m.\n    # Processes y's bits MSB-first: r = 2r + bit * x (mod m), with no overflow.\n    r = 0\n    for i in range(32):\n        # r = 2r mod m\n        if r >= m - r:\n            r = r - (m - r)\n        else:\n            r = r + r\n        if (y >> (31 - i)) & 1:\n            # r = r + x mod m\n            if r >= m - x:\n                r = r - (m - x)\n            else:\n                r = r + x\n    return r\n\n\ndef modpow(t: index, a: u32s, e: u32s, m: u32s) -> u32:\n    mod = m[t]\n    base = a[t] % mod\n    exp = e[t]\n    result = 1 % mod  # 0^0 = 1, then reduced mod m\n    for i in range(32):\n        if (exp >> i) & 1:\n            result = mulmod(result, base, mod)\n        base = mulmod(base, base, mod)\n    return result\n",
+     "ok": false,
+     "error": "RuntimeError: compile: type mismatch u32 / i32 (convert with i32(), u32(), f32(); a variable first given a plain integer is i32: start it with `x: u32 = 0`) (line 7)"
+    },
+    {
+     "source": "def addmod(x: u32, y: u32, m: u32) -> u32:\n    # x, y < m. Returns (x + y) mod m without overflow.\n    if x >= m - y:\n        return x - (m - y)\n    return x + y\n\n\ndef mulmod(x: u32, y: u32, m: u32) -> u32:\n    # x, y < m. Returns (x * y) mod m using double-and-add, LSB-first.\n    r: u32 = 0\n    addend: u32 = x\n    bits: u32 = y\n    for _ in range(32):\n        if bits & 1:\n            r = addmod(r, addend, m)\n        addend = addmod(addend, addend, m)\n        bits = bits >> 1\n    return r\n\n\ndef modpow(t: index, a: u32s, e: u32s, m: u32s) -> u32:\n    mod: u32 = m[t]\n    base: u32 = a[t] % mod\n    exp: u32 = e[t]\n    one: u32 = 1\n    result: u32 = one % mod  # 0^0 = 1, then reduced mod m\n    for _ in range(32):\n        if exp & 1:\n            result = mulmod(result, base, mod)\n        base = mulmod(base, base, mod)\n        exp = exp >> 1\n    return result\n",
+     "ok": true
+    }
+   ],
+   "input": 2058,
+   "output": 3061
+  },
+  "box_floor": {
+   "attempts": [
+    {
+     "source": "def box_floor(t: index, a: i32s) -> i32:\n    n = len(a)\n    lo = t - 2\n    if lo < 0:\n        lo = 0\n    hi = t + 2\n    if hi > n - 1:\n        hi = n - 1\n    s = 0\n    for i in range(lo, hi + 1):\n        s += a[i]\n    c = hi - lo + 1\n    return s // c\n",
+     "ok": true
+    }
+   ],
+   "input": 766,
+   "output": 566
+  },
+  "median9": {
+   "attempts": [
+    {
+     "source": "def lo(x: i32, y: i32) -> i32:\n    return x if x < y else y\n\ndef hi(x: i32, y: i32) -> i32:\n    return y if x < y else x\n\ndef median9(t: index, a: i32s) -> i32:\n    n = len(a)\n    v0 = a[(t + 0) % n]\n    v1 = a[(t + 1) % n]\n    v2 = a[(t + 2) % n]\n    v3 = a[(t + 3) % n]\n    v4 = a[(t + 4) % n]\n    v5 = a[(t + 5) % n]\n    v6 = a[(t + 6) % n]\n    v7 = a[(t + 7) % n]\n    v8 = a[(t + 8) % n]\n\n    # Odd-even transposition sort, 9 rounds (sorts 9 elements exactly).\n    # Even round: (0,1),(2,3),(4,5),(6,7)\n    v0, v1 = lo(v0, v1), hi(v0, v1)\n    v2, v3 = lo(v2, v3), hi(v2, v3)\n    v4, v5 = lo(v4, v5), hi(v4, v5)\n    v6, v7 = lo(v6, v7), hi(v6, v7)\n    # Odd round: (1,2),(3,4),(5,6),(7,8)\n    v1, v2 = lo(v1, v2), hi(v1, v2)\n    v3, v4 = lo(v3, v4), hi(v3, v4)\n    v5, v6 = lo(v5, v6), hi(v5, v6)\n    v7, v8 = lo(v7, v8), hi(v7, v8)\n    # Even round\n    v0, v1 = lo(v0, v1), hi(v0, v1)\n    v2, v3 = lo(v2, v3), hi(v2, v3)\n    v4, v5 = lo(v4, v5), hi(v4, v5)\n    v6, v7 = lo(v6, v7), hi(v6, v7)\n    # Odd round\n    v1, v2 = lo(v1, v2), hi(v1, v2)\n    v3, v4 = lo(v3, v4), hi(v3, v4)\n    v5, v6 = lo(v5, v6), hi(v5, v6)\n    v7, v8 = lo(v7, v8), hi(v7, v8)\n    # Even round\n    v0, v1 = lo(v0, v1), hi(v0, v1)\n    v2, v3 = lo(v2, v3), hi(v2, v3)\n    v4, v5 = lo(v4, v5), hi(v4, v5)\n    v6, v7 = lo(v6, v7), hi(v6, v7)\n    # Odd round\n    v1, v2 = lo(v1, v2), hi(v1, v2)\n    v3, v4 = lo(v3, v4), hi(v3, v4)\n    v5, v6 = lo(v5, v6), hi(v5, v6)\n    v7, v8 = lo(v7, v8), hi(v7, v8)\n    # Even round\n    v0, v1 = lo(v0, v1), hi(v0, v1)\n    v2, v3 = lo(v2, v3), hi(v2, v3)\n    v4, v5 = lo(v4, v5), hi(v4, v5)\n    v6, v7 = lo(v6, v7), hi(v6, v7)\n    # Odd round\n    v1, v2 = lo(v1, v2), hi(v1, v2)\n    v3, v4 = lo(v3, v4), hi(v3, v4)\n    v5, v6 = lo(v5, v6), hi(v5, v6)\n    v7, v8 = lo(v7, v8), hi(v7, v8)\n    # Even round\n    v0, v1 = lo(v0, v1), hi(v0, v1)\n    v2, v3 = lo(v2, v3), hi(v2, v3)\n    v4, v5 = lo(v4, v5), hi(v4, v5)\n    v6, v7 = lo(v6, v7), hi(v6, v7)\n    # Odd round\n    v1, v2 = lo(v1, v2), hi(v1, v2)\n    v3, v4 = lo(v3, v4), hi(v3, v4)\n    v5, v6 = lo(v5, v6), hi(v5, v6)\n    v7, v8 = lo(v7, v8), hi(v7, v8)\n    # Even round\n    v0, v1 = lo(v0, v1), hi(v0, v1)\n    v2, v3 = lo(v2, v3), hi(v2, v3)\n    v4, v5 = lo(v4, v5), hi(v4, v5)\n    v6, v7 = lo(v6, v7), hi(v6, v7)\n    # Odd round\n    v1, v2 = lo(v1, v2), hi(v1, v2)\n    v3, v4 = lo(v3, v4), hi(v3, v4)\n    v5, v6 = lo(v5, v6), hi(v5, v6)\n    v7, v8 = lo(v7, v8), hi(v7, v8)\n    # Even round\n    v0, v1 = lo(v0, v1), hi(v0, v1)\n    v2, v3 = lo(v2, v3), hi(v2, v3)\n    v4, v5 = lo(v4, v5), hi(v4, v5)\n    v6, v7 = lo(v6, v7), hi(v6, v7)\n\n    return v4\n",
+     "ok": false,
+     "error": "RuntimeError: compile: unsupported assignment target (line 21)"
+    },
+    {
+     "source": "def lo(x: i32, y: i32) -> i32:\n    return x if x < y else y\n\ndef hi(x: i32, y: i32) -> i32:\n    return y if x < y else x\n\ndef median9(t: index, a: i32s) -> i32:\n    n = len(a)\n    v0 = a[(t + 0) % n]\n    v1 = a[(t + 1) % n]\n    v2 = a[(t + 2) % n]\n    v3 = a[(t + 3) % n]\n    v4 = a[(t + 4) % n]\n    v5 = a[(t + 5) % n]\n    v6 = a[(t + 6) % n]\n    v7 = a[(t + 7) % n]\n    v8 = a[(t + 8) % n]\n\n    # Odd-even transposition sort, 9 rounds.\n    # Round 1 (even): (0,1),(2,3),(4,5),(6,7)\n    s = lo(v0, v1); v1 = hi(v0, v1); v0 = s\n    s = lo(v2, v3); v3 = hi(v2, v3); v2 = s\n    s = lo(v4, v5); v5 = hi(v4, v5); v4 = s\n    s = lo(v6, v7); v7 = hi(v6, v7); v6 = s\n    # Round 2 (odd): (1,2),(3,4),(5,6),(7,8)\n    s = lo(v1, v2); v2 = hi(v1, v2); v1 = s\n    s = lo(v3, v4); v4 = hi(v3, v4); v3 = s\n    s = lo(v5, v6); v6 = hi(v5, v6); v5 = s\n    s = lo(v7, v8); v8 = hi(v7, v8); v7 = s\n    # Round 3 (even)\n    s = lo(v0, v1); v1 = hi(v0, v1); v0 = s\n    s = lo(v2, v3); v3 = hi(v2, v3); v2 = s\n    s = lo(v4, v5); v5 = hi(v4, v5); v4 = s\n    s = lo(v6, v7); v7 = hi(v6, v7); v6 = s\n    # Round 4 (odd)\n    s = lo(v1, v2); v2 = hi(v1, v2); v1 = s\n    s = lo(v3, v4); v4 = hi(v3, v4); v3 = s\n    s = lo(v5, v6); v6 = hi(v5, v6); v5 = s\n    s = lo(v7, v8); v8 = hi(v7, v8); v7 = s\n    # Round 5 (even)\n    s = lo(v0, v1); v1 = hi(v0, v1); v0 = s\n    s = lo(v2, v3); v3 = hi(v2, v3); v2 = s\n    s = lo(v4, v5); v5 = hi(v4, v5); v4 = s\n    s = lo(v6, v7); v7 = hi(v6, v7); v6 = s\n    # Round 6 (odd)\n    s = lo(v1, v2); v2 = hi(v1, v2); v1 = s\n    s = lo(v3, v4); v4 = hi(v3, v4); v3 = s\n    s = lo(v5, v6); v6 = hi(v5, v6); v5 = s\n    s = lo(v7, v8); v8 = hi(v7, v8); v7 = s\n    # Round 7 (even)\n    s = lo(v0, v1); v1 = hi(v0, v1); v0 = s\n    s = lo(v2, v3); v3 = hi(v2, v3); v2 = s\n    s = lo(v4, v5); v5 = hi(v4, v5); v4 = s\n    s = lo(v6, v7); v7 = hi(v6, v7); v6 = s\n    # Round 8 (odd)\n    s = lo(v1, v2); v2 = hi(v1, v2); v1 = s\n    s = lo(v3, v4); v4 = hi(v3, v4); v3 = s\n    s = lo(v5, v6); v6 = hi(v5, v6); v5 = s\n    s = lo(v7, v8); v8 = hi(v7, v8); v7 = s\n    # Round 9 (even)\n    s = lo(v0, v1); v1 = hi(v0, v1); v0 = s\n    s = lo(v2, v3); v3 = hi(v2, v3); v2 = s\n    s = lo(v4, v5); v5 = hi(v4, v5); v4 = s\n    s = lo(v6, v7); v7 = hi(v6, v7); v6 = s\n\n    return v4\n",
+     "ok": true
+    }
+   ],
+   "input": 3331,
+   "output": 7139
+  },
+  "edit_distance": {
+   "attempts": [
+    {
+     "source": "def symbol_at(packed: u32, i: i32) -> i32:\n    return (packed >> (2 * i)) & 3\n\n\ndef edit_distance(t: index, a: u32s, b: u32s) -> i32:\n    x = a[t]\n    y = b[t]\n\n    prev = [0] * 9\n    cur = [0] * 9\n    for j in range(9):\n        prev[j] = j\n\n    for i in range(1, 9):\n        cur[0] = i\n        si = symbol_at(x, i - 1)\n        for j in range(1, 9):\n            sj = symbol_at(y, j - 1)\n            cost = 0\n            if si != sj:\n                cost = 1\n            best = prev[j - 1] + cost\n            del_cost = prev[j] + 1\n            if del_cost < best:\n                best = del_cost\n            ins_cost = cur[j - 1] + 1\n            if ins_cost < best:\n                best = ins_cost\n            cur[j] = best\n        for j in range(9):\n            prev[j] = cur[j]\n\n    return prev[8]\n",
+     "ok": false,
+     "error": "RuntimeError: compile: a thread has no lists or arrays of its own: use separate variables, pack small values into the bits of an integer, or recompute them (line 9)"
+    },
+    {
+     "source": "def symbol_at(packed: u32, i: i32) -> i32:\n    return (packed >> (2 * i)) & 3\n\n\ndef cell(row: u32, j: i32) -> i32:\n    return (row >> (4 * (j - 1))) & 15\n\n\ndef edit_distance(t: index, a: u32s, b: u32s) -> i32:\n    x = a[t]\n    y = b[t]\n\n    prev = 0\n    for j in range(1, 9):\n        prev = prev | (j << (4 * (j - 1)))\n\n    for i in range(1, 9):\n        si = symbol_at(x, i - 1)\n        cur = 0\n        left = i\n        diag = i - 1\n        for j in range(1, 9):\n            up = cell(prev, j)\n            sj = symbol_at(y, j - 1)\n            cost = 1\n            if si == sj:\n                cost = 0\n            best = diag + cost\n            if up + 1 < best:\n                best = up + 1\n            if left + 1 < best:\n                best = left + 1\n            cur = cur | (best << (4 * (j - 1)))\n            diag = up\n            left = best\n        prev = cur\n\n    return cell(prev, 8)\n",
+     "ok": true
+    }
+   ],
+   "input": 2008,
+   "output": 2929
+  },
+  "life_step": {
+   "attempts": [
+    {
+     "source": "def neighbor_count(g: i32s, w: i32, h: i32, r: i32, c: i32) -> i32:\n    count = 0\n    for dr in range(-1, 2):\n        for dc in range(-1, 2):\n            if dr != 0 or dc != 0:\n                rr = (r + dr + h) % h\n                cc = (c + dc + w) % w\n                count += g[rr * w + cc]\n    return count\n\ndef life_step(t: index, g: i32s, w: i32, h: i32) -> i32:\n    r = t // w\n    c = t % w\n    n = neighbor_count(g, w, h, r, c)\n    alive = g[t]\n    if n == 3:\n        return 1\n    if alive == 1 and n == 2:\n        return 1\n    return 0\n",
+     "ok": true
+    }
+   ],
+   "input": 773,
+   "output": 859
+  },
+  "run_length": {
+   "attempts": [
+    {
+     "source": "def run_start(t: index, a: i32s) -> index:\n    s = t\n    while s > 0 and a[s - 1] == a[t]:\n        s = s - 1\n    return s\n\ndef run_end(t: index, a: i32s) -> index:\n    e = t\n    n = len(a)\n    while e + 1 < n and a[e + 1] == a[t]:\n        e = e + 1\n    return e\n\ndef run_length(t: index, a: i32s) -> i32:\n    return run_end(t, a) - run_start(t, a) + 1\n",
+     "ok": false,
+     "error": "RuntimeError: compile: run_end: return type must be i32, u32, f32 or None (line 7)"
+    },
+    {
+     "source": "def run_left(t: index, a: i32s) -> i32:\n    s = t\n    c = 0\n    while s > 0 and a[s - 1] == a[t]:\n        s = s - 1\n        c = c + 1\n    return c\n\ndef run_right(t: index, a: i32s) -> i32:\n    e = t\n    c = 0\n    n = len(a)\n    while e + 1 < n and a[e + 1] == a[t]:\n        e = e + 1\n        c = c + 1\n    return c\n\ndef run_length(t: index, a: i32s) -> i32:\n    return run_left(t, a) + run_right(t, a) + 1\n",
+     "ok": true
+    }
+   ],
+   "input": 1695,
+   "output": 1545
+  },
+  "lis_row": {
+   "attempts": [
+    {
+     "source": "def lis_at(a: i32s, base: index) -> i32:\n    dp = [1] * 12\n    best = 0\n    for i in range(12):\n        dp[i] = 1\n        for j in range(i):\n            if a[base + j] < a[base + i] and dp[j] + 1 > dp[i]:\n                dp[i] = dp[j] + 1\n        if dp[i] > best:\n            best = dp[i]\n    return best\n\ndef lis_row(t: index, a: i32s) -> i32:\n    return lis_at(a, t * 12)\n",
+     "ok": false,
+     "error": "RuntimeError: compile: lis_at returns a value, so it may not write arrays (line 14)"
+    },
+    {
+     "source": "The error comes from the helper `lis_at`, which writes to the local array `dp` but returns a value. Inlining the logic into the kernel avoids the helper:\n\ndef lis_row(t: index, a: i32s) -> i32:\n    base = t * 12\n    dp = [1] * 12\n    best = 0\n    for i in range(12):\n        dp[i] = 1\n        for j in range(i):\n            if a[base + j] < a[base + i] and dp[j] + 1 > dp[i]:\n                dp[i] = dp[j] + 1\n        if dp[i] > best:\n            best = dp[i]\n    return best\n",
+     "ok": false,
+     "error": "RuntimeError: parse: invalid syntax (line 1)"
+    },
+    {
+     "source": "def lis_row(t: index, a: i32s) -> i32:\n    base = t * 12\n    dp = [1] * 12\n    best = 0\n    for i in range(12):\n        dp[i] = 1\n        for j in range(i):\n            if a[base + j] < a[base + i] and dp[j] + 1 > dp[i]:\n                dp[i] = dp[j] + 1\n        if dp[i] > best:\n            best = dp[i]\n    return best\n",
+     "ok": false,
+     "error": "RuntimeError: compile: a thread has no lists or arrays of its own: use separate variables, pack small values into the bits of an integer, or recompute them (line 3)"
+    }
+   ],
+   "input": 2936,
+   "output": 3193
+  },
+  "inversions_row": {
+   "attempts": [
+    {
+     "source": "def inversions_row(t: index, a: i32s) -> i32:\n    base = t * 16\n    count = 0\n    for i in range(16):\n        for j in range(i + 1, 16):\n            if a[base + i] > a[base + j]:\n                count += 1\n    return count\n",
+     "ok": true
+    }
+   ],
+   "input": 747,
+   "output": 389
+  },
+  "spmv": {
+   "attempts": [
+    {
+     "source": "def spmv(t: index, row_ptr: i32s, col: i32s, val: i32s, x: i32s) -> i32:\n    acc: i32 = 0\n    start = row_ptr[t]\n    end = row_ptr[t + 1]\n    for k in range(start, end):\n        acc = acc + val[k] * x[col[k]]\n    return acc\n",
+     "ok": true
+    }
+   ],
+   "input": 812,
+   "output": 331
+  },
+  "group_argmax": {
+   "attempts": [
+    {
+     "source": "def group_argmax(t: index, keys: i32s, values: i32s, best: i32s) -> None:\n    score = values[t] * 32768 + (32767 - t)\n    atomic_max(best, keys[t], score)\n",
+     "ok": true
+    }
+   ],
+   "input": 822,
+   "output": 567
+  },
+  "relax_edges": {
+   "attempts": [
+    {
+     "source": "def try_add_i32(a: i32, b: i32) -> bool:\n    # True if a + b fits in i32 without overflow (a, b >= 0 here).\n    return b <= 2147483647 - a\n\n\ndef relax_edges(t: index, dist: i32s, eu: i32s, ev: i32s, ew: i32s, new: i32s) -> None:\n    u = eu[t]\n    du = dist[u]\n    if du == 2147483647:\n        return\n    w = ew[t]\n    if not try_add_i32(du, w):\n        return\n    cand = du + w\n    # Multiple edges may target the same v, so the update must be an atomic min.\n    atomic_min(new, ev[t], cand)\n",
+     "ok": false,
+     "error": "RuntimeError: compile: try_add_i32: return type must be i32, u32, f32 or None (line 1)"
+    },
+    {
+     "source": "def relax_edges(t: index, dist: i32s, eu: i32s, ev: i32s, ew: i32s, new: i32s) -> None:\n    u = eu[t]\n    du = dist[u]\n    if du == 2147483647:\n        return\n    w = ew[t]\n    if du > 2147483647 - w:\n        return\n    atomic_min(new, ev[t], du + w)\n",
+     "ok": true
+    }
+   ],
+   "input": 2015,
+   "output": 1334
+  },
+  "crc32": {
+   "attempts": [
+    {
+     "source": "def crc32_update(crc: u32, byte: u32) -> u32:\n    crc = crc ^ byte\n    for _ in range(8):\n        if crc & 1:\n            crc = (crc >> 1) ^ 0xEDB88320\n        else:\n            crc = crc >> 1\n    return crc\n\ndef crc32(t: index, a: u32s) -> u32:\n    word = a[t]\n    crc = 0xFFFFFFFF\n    for i in range(4):\n        byte = (word >> (8 * i)) & 0xFF\n        crc = crc32_update(crc, byte)\n    return crc ^ 0xFFFFFFFF\n",
+     "ok": false,
+     "error": "RuntimeError: compile: type mismatch i32 / u32 (convert with i32(), u32(), f32(); a variable first given a plain integer is i32: start it with `x: u32 = 0`) (line 2)"
+    },
+    {
+     "source": "def crc32_update(crc: u32, byte: u32) -> u32:\n    c: u32 = crc ^ byte\n    for _ in range(8):\n        if (c & u32(1)) != u32(0):\n            c = (c >> u32(1)) ^ u32(0xEDB88320)\n        else:\n            c = c >> u32(1)\n    return c\n\ndef crc32(t: index, a: u32s) -> u32:\n    word: u32 = a[t]\n    crc: u32 = u32(0xFFFFFFFF)\n    for i in range(4):\n        shift: u32 = u32(8 * i)\n        byte: u32 = (word >> shift) & u32(0xFF)\n        crc = crc32_update(crc, byte)\n    return crc ^ u32(0xFFFFFFFF)\n",
+     "ok": true
+    }
+   ],
+   "input": 1801,
+   "output": 1506
+  },
+  "in_polygon": {
+   "attempts": [
+    {
+     "source": "def cross_sign(ax: i32s, ay: i32s, bx: i32s, by: i32s, cx: i32s, cy: i32s) -> i32:\n    # Exact integer cross product of (b - a) x (c - a).\n    # |coords| <= 10000 gives |terms| <= 4e8 and |result| <= 8e8, so it fits in i32.\n    return (bx - ax) * (cy - ay) - (cx - ax) * (by - ay)\n\n\ndef in_polygon(t: index, px: i32s, py: i32s, vx: i32s, vy: i32s) -> i32:\n    x = px[t]\n    y = py[t]\n    n = len(vx)\n    wn = 0  # winding number\n\n    for i in range(n):\n        j = i + 1\n        if j == n:\n            j = 0\n        ax = vx[i]\n        ay = vy[i]\n        bx = vx[j]\n        by = vy[j]\n\n        if ay <= y:\n            if by > y:\n                # Upward crossing; point strictly left of edge a->b\n                if cross_sign(ax, ay, bx, by, x, y) > 0:\n                    wn += 1\n        else:\n            if by <= y:\n                # Downward crossing; point strictly right of edge a->b\n                if cross_sign(ax, ay, bx, by, x, y) < 0:\n                    wn -= 1\n\n    if wn != 0:\n        return 1\n    return 0\n",
+     "ok": true
+    }
+   ],
+   "input": 812,
+   "output": 1330
+  },
+  "civil_date": {
+   "attempts": [
+    {
+     "source": "def days_to_era(z: i32) -> i32:\n    return z // 146097\n\n\ndef year_of_era(doe: i32) -> i32:\n    return (doe - doe // 1460 + doe // 36524 - doe // 146096) // 365\n\n\ndef day_of_year(doe: i32, yoe: i32) -> i32:\n    return doe - (365 * yoe + yoe // 4 - yoe // 100)\n\n\ndef civil_date(t: index, days: i32s) -> i32:\n    z = days[t] + 719468\n    era = days_to_era(z)\n    doe = z - era * 146097\n    yoe = year_of_era(doe)\n    doy = day_of_year(doe, yoe)\n    mp = (5 * doy + 2) // 153\n    d = doy - (153 * mp + 2) // 5 + 1\n    m = mp + 3 if mp < 10 else mp - 9\n    y = yoe + era * 400 + (1 if m <= 2 else 0)\n    return y * 10000 + m * 100 + d\n",
+     "ok": true
+    }
+   ],
+   "input": 770,
+   "output": 1806
+  },
+  "morton": {
+   "attempts": [
+    {
+     "source": "def spread16(v: u32) -> u32:\n    v = v & 0x0000FFFF\n    v = (v | (v << 8)) & 0x00FF00FF\n    v = (v | (v << 4)) & 0x0F0F0F0F\n    v = (v | (v << 2)) & 0x33333333\n    v = (v | (v << 1)) & 0x55555555\n    return v\n\ndef morton(t: index, x: u32s, y: u32s) -> u32:\n    return spread16(x[t]) | (spread16(y[t]) << 1)\n",
+     "ok": true
+    }
+   ],
+   "input": 775,
+   "output": 545
+  }
+ }
+}

@@ -1,0 +1,84 @@
+{
+ "repeats": 7,
+ "seed": 2026,
+ "unit": "ms",
+ "digit_bits": 8,
+ "block_range": [
+  128,
+  4096
+ ],
+ "rows": [
+  {
+   "n": 4096,
+   "numpy_sort": 0.14,
+   "numpy_group": 0.1,
+   "numpy_join": 0.07,
+   "gpu_sort": 0.84,
+   "gpu_group": 2.51,
+   "gpu_join": 1.78,
+   "vulkan_sort": 1.31,
+   "vulkan_group": 2.57,
+   "vulkan_join": 2.28
+  },
+  {
+   "n": 16384,
+   "numpy_sort": 0.7,
+   "numpy_group": 0.57,
+   "numpy_join": 0.31,
+   "gpu_sort": 1.41,
+   "gpu_group": 2.36,
+   "gpu_join": 1.67,
+   "vulkan_sort": 1.4,
+   "vulkan_group": 2.72,
+   "vulkan_join": 2.38
+  },
+  {
+   "n": 65536,
+   "numpy_sort": 3.32,
+   "numpy_group": 2.82,
+   "numpy_join": 1.81,
+   "gpu_sort": 2.47,
+   "gpu_group": 4.83,
+   "gpu_join": 3.75,
+   "vulkan_sort": 1.72,
+   "vulkan_group": 2.98,
+   "vulkan_join": 2.64
+  },
+  {
+   "n": 262144,
+   "numpy_sort": 16.85,
+   "numpy_group": 16.15,
+   "numpy_join": 13.92,
+   "gpu_sort": 2.98,
+   "gpu_group": 5.92,
+   "gpu_join": 4.44,
+   "vulkan_sort": 2.0,
+   "vulkan_group": 3.96,
+   "vulkan_join": 2.62
+  },
+  {
+   "n": 1048576,
+   "numpy_sort": 89.45,
+   "numpy_group": 91.8,
+   "numpy_join": 345.95,
+   "gpu_sort": 11.76,
+   "gpu_group": 26.39,
+   "gpu_join": 18.12,
+   "vulkan_sort": 7.98,
+   "vulkan_group": 22.24,
+   "vulkan_join": 23.09
+  },
+  {
+   "n": 16777216,
+   "numpy_sort": 6992.19,
+   "numpy_group": 7369.75,
+   "numpy_join": 7199.27,
+   "gpu_sort": 83.49,
+   "gpu_group": 88.54,
+   "gpu_join": 74.51,
+   "vulkan_sort": 170.7,
+   "vulkan_group": 355.81,
+   "vulkan_join": 224.38
+  }
+ ]
+}

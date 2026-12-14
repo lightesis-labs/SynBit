@@ -1,0 +1,261 @@
+{
+  "environment": {
+    "gpu": "NVIDIA GeForce RTX 4070, 610.88, 3 %, 4100 MiB",
+    "cpu": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+    "threads": 20,
+    "python": "3.12.12",
+    "versions": {
+      "numpy": "2.5.5",
+      "taichi": "1.7.4",
+      "warp-lang": "1.20.1",
+      "numba": "0.68.1"
+    },
+    "seed": 2026
+  },
+  "results": {
+    "handcuda": {
+      "mandel": {
+        "first": 7.857399992644787,
+        "wrong": 0,
+        "hot": 1.1993000080110505
+      },
+      "lookup": {
+        "first": 24.02119999169372,
+        "wrong": 0,
+        "hot": 6.177799994475208
+      },
+      "saxpy": {
+        "first": 50.94250000547618,
+        "wrong": 0,
+        "hot": 0.44440000783652067
+      },
+      "small": {
+        "first": 1.574499998241663,
+        "wrong": 0,
+        "hot": 0.011299998732283711
+      }
+    },
+    "synbit-kernel": {
+      "mandel": {
+        "first": 25.44379999744706,
+        "wrong": 0,
+        "hot": 1.5573999990010634
+      },
+      "lookup": {
+        "first": 34.858300001360476,
+        "wrong": 0,
+        "hot": 7.016599993221462
+      },
+      "saxpy": {
+        "first": 57.37080000108108,
+        "wrong": 0,
+        "hot": 0.48160000005736947
+      },
+      "small": {
+        "first": 7.4874999991152436,
+        "wrong": 0,
+        "hot": 0.03595000453060493
+      }
+    },
+    "synbit": {
+      "mandel": {
+        "first": 22.219899998162873,
+        "wrong": 0,
+        "hot": 2.213200001278892,
+        "call": 7.345400008489378
+      },
+      "lookup": {
+        "first": 53.32720000296831,
+        "wrong": 0,
+        "hot": 7.1336999972118065,
+        "call": 38.877899991348386
+      },
+      "saxpy": {
+        "first": 75.36200000322424,
+        "wrong": 0,
+        "hot": 3.209599992260337,
+        "call": 70.23979999939911
+      },
+      "sum": {
+        "first": 48.77580000902526,
+        "wrong": 0,
+        "hot": 0.4512000014074147,
+        "call": 14.27079999120906
+      },
+      "small": {
+        "first": 0.7726000039838254,
+        "wrong": 0,
+        "hot": 0.09434999810764566,
+        "call": 0.11735000589396805
+      }
+    },
+    "taichi": {
+      "mandel": {
+        "first": 139.7836000105599,
+        "wrong": 9818,
+        "hot": 0.9695000044303015,
+        "call": 10.313899998436682
+      },
+      "lookup": {
+        "first": 154.8426999943331,
+        "wrong": 0,
+        "hot": 4.491999992751516,
+        "call": 46.19730000558775
+      },
+      "saxpy": {
+        "first": 189.55530000675935,
+        "wrong": 2620750,
+        "hot": 1.7496999935247004,
+        "call": 364.8946000030264
+      },
+      "sum": {
+        "first": 366.0424999980023,
+        "wrong": 0,
+        "hot": 0.6718000076944008,
+        "call": 61.67130000540055
+      },
+      "small": {
+        "first": 14.94200000888668,
+        "wrong": 175,
+        "hot": 0.7404499992844649,
+        "call": 1.2229499916429631
+      }
+    },
+    "warp": {
+      "mandel": {
+        "error": "WarpCodegenError: Error while parsing function \"mandel\" at H:\\SynBit\\bench\\duel_bench.py:347:\n        n += 1\n;Error mutating a constant x inside a dynamic loop, use the following syntax: pi = float(3.141) to declare a dynamic variable"
+      },
+      "lookup": {
+        "error": "WarpCodegenError: Error while parsing function \"lookup\" at H:\\SynBit\\bench\\duel_bench.py:363:\n            hi = mid\n;Error mutating a constant lo inside a dynamic loop, use the following syntax: pi = float(3.141) to declare a dynamic variable"
+      },
+      "saxpy": {
+        "first": 431.91339999611955,
+        "wrong": 2620750,
+        "hot": 0.45760000648442656,
+        "call": 48.828700004378334
+      },
+      "sum": {
+        "error": "RuntimeError: Unsupported data type: int32"
+      },
+      "small": {
+        "first": 4.63820000004489,
+        "wrong": 175,
+        "hot": 0.020499996026046574,
+        "call": 0.16509999841218814
+      }
+    },
+    "synbit-vulkan": {
+      "mandel": {
+        "first": 17.50059999176301,
+        "wrong": 0,
+        "hot": 2.0650999940698966,
+        "call": 9.207600000081584
+      },
+      "lookup": {
+        "first": 59.10890000814106,
+        "wrong": 0,
+        "hot": 4.736500006401911,
+        "call": 52.33360000420362
+      },
+      "saxpy": {
+        "first": 105.10330001125112,
+        "wrong": 0,
+        "hot": 1.1611000081757084,
+        "call": 92.51360000052955
+      },
+      "sum": {
+        "first": 49.97480000020005,
+        "wrong": 0,
+        "hot": 1.3922000071033835,
+        "call": 63.936299993656576
+      },
+      "small": {
+        "first": 64.12280000222381,
+        "wrong": 0,
+        "hot": 1.4873999971314333,
+        "call": 4.146149993175641
+      }
+    },
+    "taichi-vulkan": {
+      "mandel": {
+        "first": 231.97829999844544,
+        "wrong": 9390,
+        "hot": 2.3397000040858984,
+        "call": 11.977400004980154
+      },
+      "lookup": {
+        "first": 83.11890000186395,
+        "wrong": 0,
+        "hot": 6.785399993532337,
+        "call": 52.702999993925914
+      },
+      "saxpy": {
+        "first": 116.93360000208486,
+        "wrong": 2620750,
+        "hot": 1.4221000019460917,
+        "call": 195.81719998677727
+      },
+      "sum": {
+        "first": 166.76710000319872,
+        "wrong": 0,
+        "hot": 3.164399997331202,
+        "call": 76.70089999737684
+      },
+      "small": {
+        "first": 16.42889999493491,
+        "wrong": 175,
+        "hot": 2.100750003592111,
+        "call": 8.1569500034675
+      }
+    },
+    "numba": {
+      "mandel": {
+        "first": 772.4180999939563,
+        "wrong": 0,
+        "call": 339.85720000055153
+      },
+      "lookup": {
+        "first": 1392.6459000067553,
+        "wrong": 0,
+        "call": 564.7369000071194
+      },
+      "saxpy": {
+        "first": 1185.3414000070188,
+        "wrong": 0,
+        "call": 54.94570000155363
+      },
+      "sum": {
+        "first": 1414.1450000024633,
+        "wrong": 0,
+        "call": 5.233600008068606
+      },
+      "small": {
+        "first": 680.6664999894565,
+        "wrong": 0,
+        "call": 1.524800005427096
+      }
+    },
+    "numpy": {
+      "lookup": {
+        "first": 715.3943000012077,
+        "wrong": 0,
+        "call": 1449.8665999999503
+      },
+      "saxpy": {
+        "first": 136.1058999900706,
+        "wrong": 0,
+        "call": 211.6742000071099
+      },
+      "sum": {
+        "first": 42.56309999618679,
+        "wrong": 0,
+        "call": 31.8876000092132
+      },
+      "small": {
+        "first": 0.0261999957729131,
+        "wrong": 0,
+        "call": 0.0043000036384910345
+      }
+    }
+  }
+}

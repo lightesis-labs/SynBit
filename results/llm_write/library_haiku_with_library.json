@@ -1,0 +1,27 @@
+{
+ "hypot": [
+  "def hypot(t: index, a: f32s, b: f32s) -> f32:\n    x = a[t]\n    y = b[t]\n    return sqrt(x * x + y * y)\n"
+ ],
+ "sigmoid": [
+  "def sigmoid(t: index, x: f32s) -> f32:\n    v = x[t]\n    return 1.0 / (1.0 + exp(-v))\n"
+ ],
+ "softplus": [
+  "def softplus(t: index, x: f32s) -> f32:\n    v = x[t]\n    return max(v, 0.0) + log(1.0 + exp(-abs(v)))\n"
+ ],
+ "rotate_x": [
+  "def rotate_x(t: index, x: f32s, y: f32s, angle: f32) -> f32:\n    c: f32 = cos(angle)\n    s: f32 = sin(angle)\n    return x[t] * c - y[t] * s\n",
+  "def rotate_x(t: index, x: f32s, y: f32s, angle: f32) -> f32:\n    c = cos(angle)\n    s = sin(angle)\n    return x[t] * c - y[t] * s\n"
+ ],
+ "cube_root": [
+  "def cbrt_refine(x: f32) -> f32:\n    y = exp(log(x) / 3.0)\n    y = y - (y * y * y - x) / (3.0 * y * y)\n    return y\n\ndef cube_root(t: index, a: f32s) -> f32:\n    return cbrt_refine(a[t])\n"
+ ],
+ "ceil_div": [
+  "def k(t: index, a: f32s, b: f32s) -> f32:\n    return ceil(a[t] / b[t])\n"
+ ],
+ "prime_count": [
+  "def is_prime(v: i32) -> i32:\n    if v < 2:\n        return 0\n    for d in range(2, v):\n        if d * d > v:\n            break\n        if v % d == 0:\n            return 0\n    return 1\n\ndef prime_count(t: index) -> i32:\n    count = 0\n    for v in range(2, i32(t) + 2):\n        count += is_prime(v)\n    return count\n"
+ ],
+ "scale_clamp": [
+  "def clamp01(v: f32) -> f32:\n    if v < 0.0:\n        return 0.0\n    elif v > 1.0:\n        return 1.0\n    return v\n\ndef scale_clamp(t: index, a: f32s, s: f32) -> f32:\n    return clamp01(a[t] * s)\n"
+ ]
+}

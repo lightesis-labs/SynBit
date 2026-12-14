@@ -1,0 +1,450 @@
+{
+ "gpu": "NVIDIA GeForce RTX 4070",
+ "n": 1000000,
+ "dim": 768,
+ "runs": [
+  {
+   "kind": "float32",
+   "impl": "synbit",
+   "batch": 1,
+   "candidates": 10,
+   "rerank": null,
+   "kernel_ms": 7.7,
+   "total_ms": 10.772,
+   "ms_per_query": 10.772,
+   "recall10_checked": 1.0,
+   "checked_queries": 24,
+   "ids_equal_numpy": null
+  },
+  {
+   "kind": "float32",
+   "impl": "synbit",
+   "batch": 16,
+   "candidates": 10,
+   "rerank": null,
+   "kernel_ms": 14.427,
+   "total_ms": 22.18,
+   "ms_per_query": 1.386,
+   "recall10_checked": 1.0,
+   "checked_queries": 384,
+   "ids_equal_numpy": null
+  },
+  {
+   "kind": "float32",
+   "impl": "cuda",
+   "batch": 1,
+   "candidates": 10,
+   "rerank": null,
+   "kernel_ms": 7.101,
+   "total_ms": 9.359,
+   "ms_per_query": 9.359,
+   "recall10_checked": 1.0,
+   "checked_queries": 24,
+   "ids_equal_numpy": null
+  },
+  {
+   "kind": "float32",
+   "impl": "cuda",
+   "batch": 16,
+   "candidates": 10,
+   "rerank": null,
+   "kernel_ms": 7.94,
+   "total_ms": 14.338,
+   "ms_per_query": 0.896,
+   "recall10_checked": 1.0,
+   "checked_queries": 384,
+   "ids_equal_numpy": null
+  },
+  {
+   "kind": "int8",
+   "impl": "synbit",
+   "batch": 1,
+   "candidates": 10,
+   "rerank": null,
+   "kernel_ms": 4.099,
+   "total_ms": 3.199,
+   "ms_per_query": 3.199,
+   "recall10_checked": 0.7917,
+   "checked_queries": 24,
+   "ids_equal_numpy": true
+  },
+  {
+   "kind": "int8",
+   "impl": "synbit",
+   "batch": 1,
+   "candidates": 50,
+   "rerank": "float32",
+   "kernel_ms": 4.099,
+   "total_ms": 4.858,
+   "ms_per_query": 4.858,
+   "recall10_checked": 0.9792,
+   "checked_queries": 24,
+   "ids_equal_numpy": null
+  },
+  {
+   "kind": "int8",
+   "impl": "synbit",
+   "batch": 1,
+   "check_top1000_equal_numpy": true
+  },
+  {
+   "kind": "int8",
+   "impl": "synbit",
+   "batch": 16,
+   "candidates": 10,
+   "rerank": null,
+   "kernel_ms": 9.605,
+   "total_ms": 13.524,
+   "ms_per_query": 0.845,
+   "recall10_checked": 0.7966,
+   "checked_queries": 384,
+   "ids_equal_numpy": true
+  },
+  {
+   "kind": "int8",
+   "impl": "synbit",
+   "batch": 16,
+   "candidates": 50,
+   "rerank": "float32",
+   "kernel_ms": 9.605,
+   "total_ms": 17.43,
+   "ms_per_query": 1.089,
+   "recall10_checked": 0.9922,
+   "checked_queries": 384,
+   "ids_equal_numpy": null
+  },
+  {
+   "kind": "int8",
+   "impl": "synbit",
+   "batch": 16,
+   "check_top1000_equal_numpy": true
+  },
+  {
+   "kind": "int8",
+   "impl": "cuda",
+   "batch": 1,
+   "candidates": 10,
+   "rerank": null,
+   "kernel_ms": 3.615,
+   "total_ms": 5.237,
+   "ms_per_query": 5.237,
+   "recall10_checked": 0.7917,
+   "checked_queries": 24,
+   "ids_equal_numpy": true
+  },
+  {
+   "kind": "int8",
+   "impl": "cuda",
+   "batch": 1,
+   "candidates": 50,
+   "rerank": "float32",
+   "kernel_ms": 3.615,
+   "total_ms": 10.953,
+   "ms_per_query": 10.953,
+   "recall10_checked": 0.9792,
+   "checked_queries": 24,
+   "ids_equal_numpy": null
+  },
+  {
+   "kind": "int8",
+   "impl": "cuda",
+   "batch": 1,
+   "check_top1000_equal_numpy": true
+  },
+  {
+   "kind": "int8",
+   "impl": "cuda",
+   "batch": 16,
+   "candidates": 10,
+   "rerank": null,
+   "kernel_ms": 8.748,
+   "total_ms": 35.965,
+   "ms_per_query": 2.248,
+   "recall10_checked": 0.7966,
+   "checked_queries": 384,
+   "ids_equal_numpy": true
+  },
+  {
+   "kind": "int8",
+   "impl": "cuda",
+   "batch": 16,
+   "candidates": 50,
+   "rerank": "float32",
+   "kernel_ms": 8.748,
+   "total_ms": 17.635,
+   "ms_per_query": 1.102,
+   "recall10_checked": 0.9922,
+   "checked_queries": 384,
+   "ids_equal_numpy": null
+  },
+  {
+   "kind": "int8",
+   "impl": "cuda",
+   "batch": 16,
+   "check_top1000_equal_numpy": true
+  },
+  {
+   "kind": "int8",
+   "impl": "cuda_dp4a",
+   "batch": 1,
+   "candidates": 10,
+   "rerank": null,
+   "kernel_ms": 4.345,
+   "total_ms": 8.377,
+   "ms_per_query": 8.377,
+   "recall10_checked": 0.7917,
+   "checked_queries": 24,
+   "ids_equal_numpy": true
+  },
+  {
+   "kind": "int8",
+   "impl": "cuda_dp4a",
+   "batch": 1,
+   "candidates": 50,
+   "rerank": "float32",
+   "kernel_ms": 4.345,
+   "total_ms": 7.246,
+   "ms_per_query": 7.246,
+   "recall10_checked": 0.9792,
+   "checked_queries": 24,
+   "ids_equal_numpy": null
+  },
+  {
+   "kind": "int8",
+   "impl": "cuda_dp4a",
+   "batch": 1,
+   "check_top1000_equal_numpy": true
+  },
+  {
+   "kind": "int8",
+   "impl": "cuda_dp4a",
+   "batch": 16,
+   "candidates": 10,
+   "rerank": null,
+   "kernel_ms": 3.205,
+   "total_ms": 8.565,
+   "ms_per_query": 0.535,
+   "recall10_checked": 0.7966,
+   "checked_queries": 384,
+   "ids_equal_numpy": true
+  },
+  {
+   "kind": "int8",
+   "impl": "cuda_dp4a",
+   "batch": 16,
+   "candidates": 50,
+   "rerank": "float32",
+   "kernel_ms": 3.205,
+   "total_ms": 12.336,
+   "ms_per_query": 0.771,
+   "recall10_checked": 0.9922,
+   "checked_queries": 384,
+   "ids_equal_numpy": null
+  },
+  {
+   "kind": "int8",
+   "impl": "cuda_dp4a",
+   "batch": 16,
+   "check_top1000_equal_numpy": true
+  },
+  {
+   "kind": "bit",
+   "impl": "synbit",
+   "batch": 1,
+   "candidates": 10,
+   "rerank": null,
+   "kernel_ms": 1.243,
+   "total_ms": 6.034,
+   "ms_per_query": 6.034,
+   "recall10_checked": 0.5125,
+   "checked_queries": 24,
+   "ids_equal_numpy": true
+  },
+  {
+   "kind": "bit",
+   "impl": "synbit",
+   "batch": 1,
+   "candidates": 200,
+   "rerank": "float32",
+   "kernel_ms": 1.243,
+   "total_ms": 7.151,
+   "ms_per_query": 7.151,
+   "recall10_checked": 0.9417,
+   "checked_queries": 24,
+   "ids_equal_numpy": null
+  },
+  {
+   "kind": "bit",
+   "impl": "synbit",
+   "batch": 1,
+   "candidates": 1000,
+   "rerank": "float32",
+   "kernel_ms": 1.243,
+   "total_ms": 9.225,
+   "ms_per_query": 9.225,
+   "recall10_checked": 0.9917,
+   "checked_queries": 24,
+   "ids_equal_numpy": null
+  },
+  {
+   "kind": "bit",
+   "impl": "synbit",
+   "batch": 1,
+   "check_top1000_equal_numpy": true
+  },
+  {
+   "kind": "bit",
+   "impl": "synbit",
+   "batch": 16,
+   "candidates": 10,
+   "rerank": null,
+   "kernel_ms": 4.193,
+   "total_ms": 6.714,
+   "ms_per_query": 0.42,
+   "recall10_checked": 0.5578,
+   "checked_queries": 384,
+   "ids_equal_numpy": true
+  },
+  {
+   "kind": "bit",
+   "impl": "synbit",
+   "batch": 16,
+   "candidates": 200,
+   "rerank": "float32",
+   "kernel_ms": 4.193,
+   "total_ms": 24.329,
+   "ms_per_query": 1.521,
+   "recall10_checked": 0.9526,
+   "checked_queries": 384,
+   "ids_equal_numpy": null
+  },
+  {
+   "kind": "bit",
+   "impl": "synbit",
+   "batch": 16,
+   "candidates": 1000,
+   "rerank": "float32",
+   "kernel_ms": 4.193,
+   "total_ms": 94.127,
+   "ms_per_query": 5.883,
+   "recall10_checked": 0.9901,
+   "checked_queries": 384,
+   "ids_equal_numpy": null
+  },
+  {
+   "kind": "bit",
+   "impl": "synbit",
+   "batch": 16,
+   "check_top1000_equal_numpy": true
+  },
+  {
+   "kind": "bit",
+   "impl": "cuda",
+   "batch": 1,
+   "candidates": 10,
+   "rerank": null,
+   "kernel_ms": 0.298,
+   "total_ms": 1.027,
+   "ms_per_query": 1.027,
+   "recall10_checked": 0.5125,
+   "checked_queries": 24,
+   "ids_equal_numpy": true
+  },
+  {
+   "kind": "bit",
+   "impl": "cuda",
+   "batch": 1,
+   "candidates": 200,
+   "rerank": "float32",
+   "kernel_ms": 0.298,
+   "total_ms": 2.51,
+   "ms_per_query": 2.51,
+   "recall10_checked": 0.9417,
+   "checked_queries": 24,
+   "ids_equal_numpy": null
+  },
+  {
+   "kind": "bit",
+   "impl": "cuda",
+   "batch": 1,
+   "candidates": 1000,
+   "rerank": "float32",
+   "kernel_ms": 0.298,
+   "total_ms": 11.122,
+   "ms_per_query": 11.122,
+   "recall10_checked": 0.9917,
+   "checked_queries": 24,
+   "ids_equal_numpy": null
+  },
+  {
+   "kind": "bit",
+   "impl": "cuda",
+   "batch": 1,
+   "check_top1000_equal_numpy": true
+  },
+  {
+   "kind": "bit",
+   "impl": "cuda",
+   "batch": 16,
+   "candidates": 10,
+   "rerank": null,
+   "kernel_ms": 0.628,
+   "total_ms": 7.827,
+   "ms_per_query": 0.489,
+   "recall10_checked": 0.5578,
+   "checked_queries": 384,
+   "ids_equal_numpy": true
+  },
+  {
+   "kind": "bit",
+   "impl": "cuda",
+   "batch": 16,
+   "candidates": 200,
+   "rerank": "float32",
+   "kernel_ms": 0.628,
+   "total_ms": 42.971,
+   "ms_per_query": 2.686,
+   "recall10_checked": 0.9526,
+   "checked_queries": 384,
+   "ids_equal_numpy": null
+  },
+  {
+   "kind": "bit",
+   "impl": "cuda",
+   "batch": 16,
+   "candidates": 1000,
+   "rerank": "float32",
+   "kernel_ms": 0.628,
+   "total_ms": 96.383,
+   "ms_per_query": 6.024,
+   "recall10_checked": 0.9901,
+   "checked_queries": 384,
+   "ids_equal_numpy": null
+  },
+  {
+   "kind": "bit",
+   "impl": "cuda",
+   "batch": 16,
+   "check_top1000_equal_numpy": true
+  }
+ ],
+ "stores": {
+  "float32": {
+   "vram_MB": 3072.0,
+   "encode_upload_s": 31.03
+  },
+  "int8": {
+   "vram_MB": 768.0,
+   "encode_upload_s": 18.65
+  },
+  "bit": {
+   "vram_MB": 96.0,
+   "encode_upload_s": 11.32
+  }
+ },
+ "cpu_numpy": {
+  "float32_batch1_ms": 186.523,
+  "float32_batch16_ms": 691.88,
+  "bit_numpy_batch1_ms": 304.7
+ }
+}

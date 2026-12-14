@@ -1,0 +1,45 @@
+{
+ "model": "claude-sonnet-5-5",
+ "spec": true,
+ "spec_file": "results/llm_write/spec_no_library.md",
+ "suite": "library",
+ "tokens": {
+  "calls": 8,
+  "input": 11142,
+  "output": 5804
+ },
+ "tasks": 8,
+ "pass_at_1": 1.0,
+ "pass_after_repairs": 1.0,
+ "mean_repair_rounds_when_passed": 0.0,
+ "per_task": {
+  "hypot": [
+   "pass"
+  ],
+  "sigmoid": [
+   "pass"
+  ],
+  "softplus": [
+   "pass"
+  ],
+  "rotate_x": [
+   "pass"
+  ],
+  "cube_root": [
+   "pass"
+  ],
+  "ceil_div": [
+   "pass"
+  ],
+  "prime_count": [
+   "pass"
+  ],
+  "scale_clamp": [
+   "pass"
+  ]
+ },
+ "prompt_chars": 2870,
+ "prompt_words": 488,
+ "answer_chars": 3080,
+ "answer_words": 673
+}

@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=77", "numpy"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "synbit"
+version = "0.1.0"
+description = "Typed Python kernels on the GPU (CUDA or Vulkan), checked bit for bit against a CPU reference"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+dependencies = ["numpy"]
+
+[project.optional-dependencies]
+mcp = ["mcp>=2.3,<3"]
+cuda = ["nvidia-cuda-nvrtc-cu12"]   # only the interpreter / C++ GPU modes (batch, serve) need it
+
+[project.scripts]
+synbit = "synbit.cli:main"
+
+[tool.setuptools]
+packages = ["synbit"]

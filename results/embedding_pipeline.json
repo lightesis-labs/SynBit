@@ -1,0 +1,167 @@
+{
+ "gpu": "NVIDIA GeForce RTX 4070, 610.88",
+ "rows": [
+  {
+   "clustered": true,
+   "visible": 1.0,
+   "queries": 1,
+   "gpu_ms": 7.038700001430698,
+   "numpy_ms": 112.6834000024246,
+   "gpu_ms_per_query": 7.038700001430698,
+   "top10_overlap_numpy": 1.0
+  },
+  {
+   "clustered": true,
+   "visible": 1.0,
+   "queries": 8,
+   "gpu_ms": 14.398700004676357,
+   "numpy_ms": 464.8884000052931,
+   "gpu_ms_per_query": 1.7998375005845446,
+   "top10_overlap_numpy": 1.0
+  },
+  {
+   "clustered": true,
+   "visible": 1.0,
+   "queries": 16,
+   "gpu_ms": 15.07689998834394,
+   "numpy_ms": 509.2082000046503,
+   "gpu_ms_per_query": 0.9423062492714962,
+   "top10_overlap_numpy": 1.0
+  },
+  {
+   "clustered": true,
+   "visible": 0.100112,
+   "queries": 1,
+   "gpu_ms": 7.921299998997711,
+   "numpy_ms": 150.89900000020862,
+   "gpu_ms_per_query": 7.921299998997711,
+   "top10_overlap_numpy": 1.0
+  },
+  {
+   "clustered": true,
+   "visible": 0.100112,
+   "queries": 8,
+   "gpu_ms": 14.400800006114878,
+   "numpy_ms": 472.54060000705067,
+   "gpu_ms_per_query": 1.8001000007643597,
+   "top10_overlap_numpy": 1.0
+  },
+  {
+   "clustered": true,
+   "visible": 0.100112,
+   "queries": 16,
+   "gpu_ms": 31.016799999633804,
+   "numpy_ms": 488.5863999952562,
+   "gpu_ms_per_query": 1.9385499999771127,
+   "top10_overlap_numpy": 1.0
+  },
+  {
+   "clustered": true,
+   "visible": 0.00969,
+   "queries": 1,
+   "gpu_ms": 2.1023000008426607,
+   "numpy_ms": 103.16130000865087,
+   "gpu_ms_per_query": 2.1023000008426607,
+   "top10_overlap_numpy": 1.0
+  },
+  {
+   "clustered": true,
+   "visible": 0.00969,
+   "queries": 8,
+   "gpu_ms": 6.124899999122135,
+   "numpy_ms": 357.90129999804776,
+   "gpu_ms_per_query": 0.7656124998902669,
+   "top10_overlap_numpy": 1.0
+  },
+  {
+   "clustered": true,
+   "visible": 0.00969,
+   "queries": 16,
+   "gpu_ms": 30.039799996302463,
+   "numpy_ms": 561.5389000013238,
+   "gpu_ms_per_query": 1.877487499768904,
+   "top10_overlap_numpy": 1.0
+  },
+  {
+   "clustered": false,
+   "visible": 1.0,
+   "queries": 1,
+   "gpu_ms": 5.961799994111061,
+   "numpy_ms": 130.55480000912212,
+   "gpu_ms_per_query": 5.961799994111061,
+   "top10_overlap_numpy": 1.0
+  },
+  {
+   "clustered": false,
+   "visible": 1.0,
+   "queries": 8,
+   "gpu_ms": 9.998300010920502,
+   "numpy_ms": 346.66070000093896,
+   "gpu_ms_per_query": 1.2497875013650628,
+   "top10_overlap_numpy": 1.0
+  },
+  {
+   "clustered": false,
+   "visible": 1.0,
+   "queries": 16,
+   "gpu_ms": 15.833500001463108,
+   "numpy_ms": 399.10080000117887,
+   "gpu_ms_per_query": 0.9895937500914442,
+   "top10_overlap_numpy": 1.0
+  },
+  {
+   "clustered": false,
+   "visible": 0.100378,
+   "queries": 1,
+   "gpu_ms": 33.080499997595325,
+   "numpy_ms": 110.87699999916367,
+   "gpu_ms_per_query": 33.080499997595325,
+   "top10_overlap_numpy": 1.0
+  },
+  {
+   "clustered": false,
+   "visible": 0.100378,
+   "queries": 8,
+   "gpu_ms": 7.140000001527369,
+   "numpy_ms": 334.87930000410415,
+   "gpu_ms_per_query": 0.8925000001909211,
+   "top10_overlap_numpy": 1.0
+  },
+  {
+   "clustered": false,
+   "visible": 0.100378,
+   "queries": 16,
+   "gpu_ms": 21.972400005324744,
+   "numpy_ms": 694.2988999944646,
+   "gpu_ms_per_query": 1.3732750003327965,
+   "top10_overlap_numpy": 1.0
+  },
+  {
+   "clustered": false,
+   "visible": 0.010176,
+   "queries": 1,
+   "gpu_ms": 8.486299993819557,
+   "numpy_ms": 121.95459999202285,
+   "gpu_ms_per_query": 8.486299993819557,
+   "top10_overlap_numpy": 1.0
+  },
+  {
+   "clustered": false,
+   "visible": 0.010176,
+   "queries": 8,
+   "gpu_ms": 24.951699990197085,
+   "numpy_ms": 329.4705000007525,
+   "gpu_ms_per_query": 3.1189624987746356,
+   "top10_overlap_numpy": 1.0
+  },
+  {
+   "clustered": false,
+   "visible": 0.010176,
+   "queries": 16,
+   "gpu_ms": 12.943699999595992,
+   "numpy_ms": 791.8291999958456,
+   "gpu_ms_per_query": 0.8089812499747495,
+   "top10_overlap_numpy": 1.0
+  }
+ ]
+}

@@ -1,0 +1,38 @@
+{
+ "gpu": "NVIDIA GeForce RTX 4070",
+ "file_bytes": 1073741824,
+ "cpu_busy_before_pct": 52,
+ "disks": [
+  {
+   "dir": "C:\\Users\\thang\\AppData\\Local\\Temp",
+   "python_read_then_upload_cached_GBs": 0.376,
+   "reader_direct_GBs": 2.569,
+   "reader_direct_1_thread_GBs": 1.998,
+   "reader_direct_8_threads_GBs": 3.626,
+   "reader_direct_1MB_blocks_GBs": 3.07,
+   "reader_cached_GBs": 2.106,
+   "reader_chunks_256MB_GBs": 2.952
+  },
+  {
+   "dir": "H:\\SynBit",
+   "python_read_then_upload_cached_GBs": 0.533,
+   "reader_direct_GBs": 3.125,
+   "reader_direct_1_thread_GBs": 2.506,
+   "reader_direct_8_threads_GBs": 3.465,
+   "reader_direct_1MB_blocks_GBs": 3.293,
+   "reader_cached_GBs": 4.552,
+   "reader_chunks_256MB_GBs": 3.197
+  },
+  {
+   "dir": "D:\\fileio_TLxuIr",
+   "python_read_then_upload_cached_GBs": 1.433,
+   "reader_direct_GBs": 0.141,
+   "reader_direct_1_thread_GBs": 0.16,
+   "reader_direct_8_threads_GBs": 0.139,
+   "reader_direct_1MB_blocks_GBs": 0.12,
+   "reader_cached_GBs": 3.903,
+   "reader_chunks_256MB_GBs": 0.148
+  }
+ ],
+ "cpu_busy_after_pct": 20
+}

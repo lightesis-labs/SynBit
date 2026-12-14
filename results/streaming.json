@@ -1,0 +1,24 @@
+{
+ "repeats": 5,
+ "seed": 2026,
+ "rows": [
+  {
+   "backend": "gpu",
+   "elements": 256000000,
+   "rows": 4194304,
+   "readahead_ms": 740.5,
+   "queue1_ms": 704.5,
+   "whole_file_in_ram_ms": 474.6,
+   "sum": 128007752.0
+  },
+  {
+   "backend": "vulkan",
+   "elements": 256000000,
+   "rows": 4194304,
+   "readahead_ms": 2572.8,
+   "queue1_ms": 2349.1,
+   "whole_file_in_ram_ms": 772.8,
+   "sum": 128007752.0
+  }
+ ]
+}

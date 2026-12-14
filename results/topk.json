@@ -1,0 +1,47 @@
+{
+ "backend": "gpu",
+ "rows": [
+  {
+   "n": 1048576,
+   "k": 1,
+   "numpy_ms": 0.08,
+   "card_topk_ms": 4.71,
+   "card_fullsort_ms": 7.77
+  },
+  {
+   "n": 1048576,
+   "k": 100,
+   "numpy_ms": 2.53,
+   "card_topk_ms": 4.26,
+   "card_fullsort_ms": 7.27
+  },
+  {
+   "n": 1048576,
+   "k": 10000,
+   "numpy_ms": 1.55,
+   "card_topk_ms": 3.65,
+   "card_fullsort_ms": 7.13
+  },
+  {
+   "n": 16777216,
+   "k": 1,
+   "numpy_ms": 4.49,
+   "card_topk_ms": 12.2,
+   "card_fullsort_ms": 111.47
+  },
+  {
+   "n": 16777216,
+   "k": 100,
+   "numpy_ms": 54.79,
+   "card_topk_ms": 12.64,
+   "card_fullsort_ms": 207.37
+  },
+  {
+   "n": 16777216,
+   "k": 10000,
+   "numpy_ms": 169.88,
+   "card_topk_ms": 27.41,
+   "card_fullsort_ms": 177.92
+  }
+ ]
+}

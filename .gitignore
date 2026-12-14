@@ -1,0 +1,27 @@
+__pycache__/
+*.pyc
+.venv/
+rust/target/
+server/target/
+p.out
+results/native.dll
+results/native.lib
+results/native.pdb
+build/
+*.egg-info/
+dist/
+experiments/quant_1m/data/
+experiments/quant_1m/pylib/
+experiments/quant_1m/*.log
+experiments/quant_1m/*.err
+# Máy ảo Python và thư mục làm việc cục bộ (không đưa lên GitHub)
+.venv-duel/
+.lcagent/
+rust/target*/
+server/target*/
+*.npy
+*.npz
+*.parquet
+*.hdf5
+*.dll
+*.so

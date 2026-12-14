@@ -1,0 +1,30 @@
+{"mode": "async, one GET per value (64 connections)", "values": 20000, "seconds": 0.7767779999994673, "values_per_s": 25747.38213493909}
+{"mode": "async submit(), 1024 coroutines", "values": 200000, "seconds": 1.9468403000064427, "values_per_s": 102730.56295338561}
+{"mode": "async batch(), chunks of 65536", "values": 200000, "seconds": 0.018890200008172542, "values_per_s": 10587500.392450754}
+{"mode": "sync batch(), whole array", "values": 200000, "seconds": 0.023377100005745888, "values_per_s": 8555381.118737642}
+{"mode":"node one GET per value (64 sockets)","values":20000,"seconds":0.661047,"values_per_s":30255.03481598131}
+{"mode":"node submit(), 1024 promises","values":200000,"seconds":0.2583634999999999,"values_per_s":774103.1531156687}
+{"mode":"node batch(), chunks of 65536","values":200000,"seconds":0.00775229999999965,"values_per_s":25798795.1962655}
+{"mode":"go one GET per value (64 conns)","seconds":0.4274698,"values":20000,"values_per_s":46786.93091301421}
+{"mode":"go Submit, 1024 goroutines","seconds":0.5030251,"values":200000,"values_per_s":397594.473913926}
+{"mode":"go BatchInt32, chunks of 65536","seconds":0.0090388,"values":200000,"values_per_s":22126830.995264858}
+{"mode": "async, one GET per value (64 connections)", "values": 20000, "seconds": 0.8463021000061417, "values_per_s": 23632.223055874325}
+{"mode": "async submit(), 1024 coroutines", "values": 200000, "seconds": 2.1569406000053277, "values_per_s": 92723.92573050273}
+{"mode": "async batch(), chunks of 65536", "values": 200000, "seconds": 0.010720599995693192, "values_per_s": 18655672.264644366}
+{"mode": "sync batch(), whole array", "values": 200000, "seconds": 0.016296499990858138, "values_per_s": 12272573.87243851}
+{"mode":"node one GET per value (64 sockets)","values":20000,"seconds":0.7534086000000001,"values_per_s":26546.02031354566}
+{"mode":"node submit(), 1024 promises","values":200000,"seconds":0.2441853000000001,"values_per_s":819050.1230008518}
+{"mode":"node batch(), chunks of 65536","values":200000,"seconds":0.019122499999999945,"values_per_s":10458883.51418489}
+{"mode":"go one GET per value (64 conns)","seconds":0.5742199,"values":20000,"values_per_s":34829.86221828954}
+{"mode":"go Submit, 1024 goroutines","seconds":3.227489,"values":200000,"values_per_s":61967.678278686624}
+{"mode":"go BatchInt32, chunks of 65536","seconds":0.0257284,"values":200000,"values_per_s":7773510.983971021}
+{"mode": "async, one GET per value (64 connections)", "values": 20000, "seconds": 1.0811657000012929, "values_per_s": 18498.55207206082}
+{"mode": "async submit(), 1024 coroutines", "values": 200000, "seconds": 1.7380448999902, "values_per_s": 115071.82582056867}
+{"mode": "async batch(), chunks of 65536", "values": 200000, "seconds": 0.01845649999449961, "values_per_s": 10836290.740909915}
+{"mode": "sync batch(), whole array", "values": 200000, "seconds": 0.02440920000663027, "values_per_s": 8193631.907054471}
+{"mode":"node one GET per value (64 sockets)","values":20000,"seconds":0.7231923,"values_per_s":27655.16170457014}
+{"mode":"node submit(), 1024 promises","values":200000,"seconds":0.2659346,"values_per_s":752064.6053578586}
+{"mode":"node batch(), chunks of 65536","values":200000,"seconds":0.009862100000000283,"values_per_s":20279656.46261894}
+{"mode":"go one GET per value (64 conns)","seconds":0.6266091,"values":20000,"values_per_s":31917.825642813037}
+{"mode":"go Submit, 1024 goroutines","seconds":2.727876,"values":200000,"values_per_s":73317.1155873654}
+{"mode":"go BatchInt32, chunks of 65536","seconds":0.020926,"values":200000,"values_per_s":9557488.292076843}

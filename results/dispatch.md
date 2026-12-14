@@ -1,0 +1,10 @@
+# CPU hay card cho phép tính mảng kiểu NumPy (2026-12-13)
+
+- **Câu hỏi.** Có nên tự chuyển phép tính mảng nhỏ (`synbit.array`) sang CPU như `tables` và `top_k` đang làm không?
+- **Mã đã đọc.** `synbit/array.py` (Context chỉ dùng đúng backend người dùng chọn; chỉ dòng gọi `tables` mới để `tables.HOST_ROWS` quyết định), `synbit/calibrate.py` (mốc chỉ cho sort/group/join/top_k).
+- **Cách đo.** `python bench/dispatch_bench.py gpu`: `where(x>0.5, x*2+1, 0).sum()` trên f32 ngẫu nhiên mới mỗi lượt, `verify=False`, trung vị 5 lượt, RTX 4070 CUDA, gồm cả chép dữ liệu lên.
+- **Kết quả (ms, CPU Rust / CUDA).** 256: 0,52 / 1,15. 1.024: 0,92 / 0,91. 4.096: 1,51 / 1,57. 16.384: 7,5 / 1,2. 65.536: 21,8 / 2,3. 262.144: 110 / 3,4. 1.048.576: 782 / 22. 4.194.304: 7356 / 91.
+- **Kết luận (âm).** Điểm hoà vốn nằm quanh 1.000–4.000 phần tử và phần thắng của CPU Rust tối đa ~0,6 ms (dưới 1 nghìn phần tử), vì CPU Rust là bộ chạy lại (tham chiếu) chứ không phải đường nhanh. Chuyển tự động sang nó không đáng. Muốn lợi thật phải biên dịch đồ thị lười sang NumPy cho mảng nhỏ, nhưng sẽ khó giữ cùng từng bit (thứ tự cộng f32, `-0.0`), nên chưa làm.
+- **Giảm chi phí cố định (2026-12-13).** Phép rút gọn (`sum/min/max`) từng sinh mã kernel bằng cách duyệt lại đồ thị cho từng phần tử trong 32 phần tử của một luồng. Nay duyệt một lần làm mẫu rồi chép, đổi tên biến (`_fold_graph`). `python bench/overhead_bench.py gpu|vulkan`, bản cũ/mới chạy xen kẽ 3 vòng, trung vị 200 lượt, RTX 4070, máy dùng chung: CUDA `verify=False` 1.024 phần tử 0,89–1,34 → 0,70–0,81 ms; 16.384 phần tử 1,27–1,87 → 0,91–1,03 ms; `verify=True` nhanh hơn khoảng 0–30%; Vulkan 0–60% (dao động mạnh). Kết quả giống từng bit so với đường lưu mảng rồi mới rút gọn (CPU, CUDA, Vulkan); 46 bài `tests/test_array.py` đạt. Các số hoà vốn ở trên đo trước thay đổi này.
+- **Chưa làm.** `_written_slots` trong `synbit/agent.py` giải mã lại toàn bộ chương trình 2 lần mỗi lượt gọi card (khoảng 1/5 thời gian phía Python khi chạy profiler) dù `_compiled_meta` đã tính sẵn.
+- **Ghi chú.** Với `verify=True` (mặc định) CPU Rust còn chậm hơn nhiều khi mảng lớn (xem ghi chú JSON trong bộ nhớ dự án).
