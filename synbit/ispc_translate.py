@@ -303,7 +303,12 @@ static inline Q u32 farith(Q float f) { \
   Q u32 r = intbits(f); return (r & 0x7FFFFFFF) > 0x7F800000 ? 0x7FFFFFFF : r; } \
 static inline Q u32 fsqrt_c(Q u32 v) { \
   Q u32 r = intbits(sqrt(floatbits(v))); return (r & 0x7FFFFFFF) > 0x7F800000 ? 0x7FC00000 : r; } \
-static inline Q u32 bit(Q bool v) { return v ? 1 : 0; }
+static inline Q u32 bit(Q bool v) { return v ? 1 : 0; } \
+static inline Q u32 popc_c(Q u32 v) { return (Q u32)popcnt((Q int32)v); } \
+static inline Q int32 byte_c(Q u32 v, uniform int k) { return ((Q int32)(v << (24 - k))) >> 24; } \
+static inline Q u32 dp4a_c(Q u32 a, Q u32 b) { \
+  return (Q u32)(byte_c(a, 0) * byte_c(b, 0) + byte_c(a, 8) * byte_c(b, 8) \
+                 + byte_c(a, 16) * byte_c(b, 16) + byte_c(a, 24) * byte_c(b, 24)); }
 HELPERS(uniform)
 HELPERS(varying)
 """
@@ -322,6 +327,7 @@ _EXPR = {
     "NOT": "bit({a} == 0)", "FNEG": "{a} ^ 0x80000000",
     "I2F": "f2b(({q} float)({q} int32){a})", "U2F": "f2b(({q} float){a})",
     "F2I": "f2i(b2f({a}))", "F2U": "f2u(b2f({a}))", "SQRT": "fsqrt_c({a})",
+    "POPC": "popc_c({a})", "DP4A": "dp4a_c({a}, {b})",
 }
 
 

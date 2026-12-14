@@ -4,10 +4,12 @@ import unittest
 
 import numpy as np
 
+from machine import needs
 from synbit import cpu_ref, rust_core
 from synbit.isa import Program, pack
 
 
+@needs("vulkan")
 class VulkanFeatures(unittest.TestCase):
     def test_concurrent_device_selection(self):
         def features(index):

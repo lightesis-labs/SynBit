@@ -6,12 +6,13 @@
 
 ```
 synbit-server --program program.json --table table.bin
-    [--listen 127.0.0.1:8080] [--backend gpu|cpu] [--device 0]
+    [--listen 127.0.0.1:8080] [--backend gpu|vulkan|cpu] [--device 0]
     [--max-batch 65536] [--max-wait-us 200]
     [--fields N] [--pipeline-depth 1|2]
     [--reduce reduce.json] [--split-threads 0]
 ```
 
+- `--backend`: `gpu` là card NVIDIA (CUDA); `vulkan` là mọi card có trình điều khiển Vulkan (AMD, Intel, tích hợp, NVIDIA); `cpu` chạy bằng bộ thông dịch trên chip thường. `vulkan` chạy lần lượt (bỏ qua `--pipeline-depth`); có `--reduce` mà `--split-threads 0` thì lấy bằng `--max-batch`. Đường này mới được kiểm thử để đúng kết quả, chưa đo tốc độ.
 - `--fields N`: số cột đầu vào của mỗi hàng. Không đặt thì lấy theo chương trình: mọi mảng sau mảng bảng là cột đầu vào (có `--reduce` thì mặc định 1 cột, phần còn lại là vùng nháp).
 - `--pipeline-depth 2` (mặc định): chuẩn bị lô sau trong lúc card còn chạy lô trước. `1` chạy lần lượt.
 - Dựng máy chủ trên Windows không có Visual Studio: dùng bộ biên dịch GNU như `python -m synbit.rust_core build`, rồi `cargo +stable-x86_64-pc-windows-gnu build --release` trong `server/`.
@@ -37,6 +38,28 @@ Invoke-RestMethod "$url/batch" -Method Post -Headers $headers -ContentType 'appl
 
 Hai hàng trả về lần lượt `1.5` và `16.5`.
 
+## Nối nhiều chương trình trên card (`--then`)
+
+Thêm `--then buoc2.json` (lặp lại được, chạy theo thứ tự viết) để đáp án của
+bước trước thành đầu vào của bước sau mà không chép về máy hay qua mạng:
+
+```powershell
+synbit-server --program tra_cuu.json --table bang.bin --then nhay.json --then cham_diem.json
+```
+
+- Mỗi bước sau chạy một luồng cho mỗi hàng, nhận `(đáp_án_trước)` hoặc
+  `(bảng, đáp_án_trước)`, không có tham số đơn, và phải trả một giá trị. Kiểu
+  mảng đáp án phải trùng kiểu trả về của bước trước; bảng là bảng chung, chỉ đọc.
+- Dùng được cùng `--reduce` (bước nối nhận đáp án của lượt gộp) trên `gpu`,
+  `vulkan`, `cpu`. Sai hình dạng thì máy chủ không khởi động.
+- Lỗi ở bất kỳ bước nào (chỉ số ngoài mảng, hết lượt lặp) làm cả lô trả 500;
+  lô sau vẫn chạy bình thường.
+- `/info` và `/healthz` báo kiểu `returns` của bước cuối; `/info` có thêm
+  `stages` là số bước nối.
+- Chưa có: bảng riêng cho từng bước, bước nhận nhiều đáp án, nhiều chương trình
+  độc lập theo đường dẫn riêng (vẫn chạy mỗi chương trình một máy chủ).
+- Kiểm thử: `tests/test_server_chain.py`. Số đo: `docs/PAPER_NOTES.md`.
+
 ## Trang tự mô tả `GET /info`
 
 Gọi khi ứng dụng kết nối để biết cách gửi dữ liệu. Ứng dụng có thể bỏ qua các trường chưa dùng. Với chương trình mẫu và cấu hình mặc định, phản hồi HTTP 200 là JSON như sau.
@@ -51,6 +74,7 @@ Gọi khi ứng dụng kết nối để biết cách gửi dữ liệu. Ứng d
   "max_batch": 65536,
   "max_body_bytes": 16777216,
   "pipeline_depth": 2,
+  "stages": 0,
   "auth": false,
   "table_replace": false
 }

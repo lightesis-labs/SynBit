@@ -7,6 +7,7 @@ import zlib
 
 import numpy as np
 
+from machine import CARDS, MODES, needs
 from synbit import checker, compiler, cpu_ref, progfile, races, rust_core
 from synbit.backends import Runner
 from synbit.batch import BatchRunner, Job
@@ -79,7 +80,6 @@ def sizes(t: index, a: u32s) -> u32:
     barrier()
     return u32(len(first) * 1000 + len(second)) + u32(second[(t + 1) % 300] > 1.0)
 """
-MODES = ("python", "cpu", "gpu", "vulkan", "rust", "native", "interp")
 
 
 def bytes_from_words(words):
@@ -91,7 +91,7 @@ def bytes_from_words(words):
 class SharedPrograms(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.gpu = Gpu()
+        cls.gpu = Gpu() if "gpu" in CARDS else None
         cls.validator = shutil.which("spirv-val")
 
     def compile(self, src, budget=1 << 24):
@@ -235,6 +235,7 @@ def zero(t: index, a: u32s) -> u32:
             with self.assertRaises(ValueError):
                 rust_core.encode(bad)
 
+    @needs("gpu")
     def test_launch_in_chunks_stays_aligned_to_groups(self):
         p = self.compile(REVERSE)
         a = np.arange(1000, dtype=np.uint32) + 5
@@ -252,6 +253,7 @@ def zero(t: index, a: u32s) -> u32:
             out.free()
             runner.close()
 
+    @needs("gpu")
     def test_mixed_batch_and_compiled_cache_keep_shared_sizes(self):
         p = self.compile(REVERSE)
         a = np.arange(301, dtype=np.uint32) + 1
@@ -299,7 +301,7 @@ class SharedProgramBytes(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "checksum"):
                 decode(damaged)
             # Header: sizes of the shared arrays and the number of them.
-            for offset, value in ((11, 0), (11, 9), (11, 2), (12, 0), (12, MAX_SHARED_WORDS + 1), (1, 4), (1, 6),
+            for offset, value in ((11, 0), (11, 9), (11, 2), (12, 0), (12, MAX_SHARED_WORDS + 1), (1, 4), (1, max(progfile.VERSIONS) + 1),
                                   (column, pack("SLOAD", 0, 1, 0)),
                                   (column, pack("SSTORE", 0, 0, p.n_regs))):
                 forged = list(words)

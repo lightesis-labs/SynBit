@@ -3,9 +3,15 @@ import os
 import unittest
 
 import numpy as np
-from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+
+try:                        # only the OpenSSL cross-checks need it
+    from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+except ImportError:
+    Cipher = None
 
 from synbit import blocks, hashing, tables
+
+needs_openssl = unittest.skipIf(Cipher is None, "the cryptography package is not installed")
 
 LENGTHS = (0, 1, 3, 54, 55, 56, 57, 63, 64, 65, 119, 120, 128, 300)
 
@@ -126,6 +132,7 @@ class Sha256Test(unittest.TestCase):
 
 
 class ChaCha20Test(unittest.TestCase):
+    @needs_openssl
     def test_matches_openssl_for_odd_lengths_and_counters_on_every_backend(self):
         key, nonce = os.urandom(32), os.urandom(12)
         for backend in BACKENDS:
@@ -146,6 +153,7 @@ class ChaCha20Test(unittest.TestCase):
         self.assertEqual(got[:16].hex(), "6e2e359a2568f98041ba0728dd0d6981")
         self.assertEqual(hashing.chacha20_xor(got, key, nonce, 1, "cpu"), text)
 
+    @needs_openssl
     def test_data_on_a_card_stays_there_and_round_trips(self):
         key, nonce, data = os.urandom(32), os.urandom(12), os.urandom(4096)
         for backend in CARDS:
@@ -235,6 +243,7 @@ class Speck32Test(unittest.TestCase):
 
 
 class AesCtrTest(unittest.TestCase):
+    @needs_openssl
     def test_matches_openssl_for_every_key_size_on_every_backend(self):
         for backend in BACKENDS:
             for key_size in (16, 24, 32):
@@ -243,6 +252,7 @@ class AesCtrTest(unittest.TestCase):
                     with self.subTest(backend=backend, key=key_size, size=size):
                         self.assertEqual(hashing.aes_ctr_xor(data, key, iv, backend), aes_reference(data, key, iv))
 
+    @needs_openssl
     def test_counter_carries_across_words_and_wraps_at_128_bits(self):
         key, data = os.urandom(16), os.urandom(100)
         for iv in (bytes(12) + b"\xff" * 4, bytes(8) + b"\xff" * 8, b"\xff" * 16):
@@ -258,6 +268,7 @@ class AesCtrTest(unittest.TestCase):
         self.assertEqual(hashing.aes_ctr_xor(bytes(16), key, block, "cpu").hex(),
                          "69c4e0d86a7b0430d8cdb78070b4c55a")
 
+    @needs_openssl
     def test_data_on_a_card_stays_there(self):
         key, iv, data = os.urandom(32), os.urandom(16), os.urandom(5000)
         for backend in CARDS:

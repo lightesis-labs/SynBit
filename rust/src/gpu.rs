@@ -514,6 +514,40 @@ mod api {
     }
 }
 pub use api::{in_flight_threads, resident_call, BatchPipeline, Resident};
+
+/// Programs that each take the answers of the step before them, one thread per
+/// request. A stage's arrays are (answers) or (table, answers); it has no
+/// scalars and returns the next answers. Returns the type of the last answers.
+pub fn check_chain<'a>(table: &str, mut answer: &'a str, stages: &'a [Program]) -> Result<&'a str> {
+    for (index, stage) in stages.iter().enumerate() {
+        verify(stage)?;
+        let reads_table = stage.arrays.len() == 2;
+        let fits = match stage.arrays.as_slice() {
+            [input] => input == answer,
+            [first, input] => first == table && input == answer,
+            _ => false,
+        };
+        if !fits || !stage.scalars.is_empty() || stage.returns == "none" {
+            return Err(format!(
+                "stage {} must take ({answer}) or ({table}, {answer}), no scalars, and return a value",
+                index + 1
+            ));
+        }
+        if reads_table && writes_first_array(stage) {
+            return Err("batch table must be read-only".into());
+        }
+        answer = &stage.returns;
+    }
+    Ok(answer)
+}
+
+/// Whether a kernel stores into its first array (stores and atomics).
+pub fn writes_first_array(program: &Program) -> bool {
+    program.code.iter().any(|&word| {
+        let (op, _, array, _) = crate::unpack(word);
+        matches!(op, 38 | 42..=44) && array == 0
+    })
+}
 /// Run threads 0..n on CUDA device `device`; arrays are updated in place.
 pub fn run<A: AsMut<[u32]>>(
     p: &Program,

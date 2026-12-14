@@ -9,24 +9,29 @@ pub mod ptx;
 pub mod registers;
 pub mod spirv;
 pub mod structure;
+pub(crate) mod tables;
 pub mod vulkan;
 
 use serde::{Deserialize, Serialize};
 
 pub type Result<T> = std::result::Result<T, String>;
-pub const NAMES: [&str; 49] = [
+pub const NAMES: [&str; 51] = [
     "NOP", "CONST", "MOV", "ADD", "SUB", "MUL", "IDIV", "IMOD", "UDIV", "UMOD", "FADD", "FSUB",
     "FMUL", "FDIV", "EQ", "NE", "ILT", "ILE", "ULT", "ULE", "FEQ", "FNE", "FLT", "FLE", "AND",
     "OR", "XOR", "SHL", "SHR", "SAR", "NOT", "FNEG", "I2F", "U2F", "F2I", "F2U", "LEN", "LOAD",
     "STORE", "JMP", "JZ", "RET", "ATOMIC_ADD", "ATOMIC_MIN", "ATOMIC_MAX", "SQRT", "SLOAD",
-    "SSTORE", "BARRIER",
+    "SSTORE", "BARRIER", "POPC", "DP4A",
 ];
-pub const MAX_REGS: usize = 64;
+/// A program with up to LEGACY_REGS registers is written in the older formats; one that
+/// needs more is format v6, up to MAX_REGS (an instruction names a register with 8 bits).
+pub const LEGACY_REGS: usize = 64;
+pub const MAX_REGS: usize = 256;
 pub(crate) const KINDS: [&str; NAMES.len()] = [
     "---", "rk-", "rr-", "rrr", "rrr", "rrr", "rrr", "rrr", "rrr", "rrr", "rrr", "rrr", "rrr",
     "rrr", "rrr", "rrr", "rrr", "rrr", "rrr", "rrr", "rrr", "rrr", "rrr", "rrr", "rrr", "rrr",
     "rrr", "rrr", "rrr", "rrr", "rr-", "rr-", "rr-", "rr-", "rr-", "rr-", "rs-", "rsr", "rsr",
     "-tt", "rtt", "r--", "rsr", "rsr", "rsr", "rr-", "rhr", "rhr", "---",
+    "rr-", "rrr",
 ];
 /// Shared memory (bitmap v5): at most 8 arrays and 4096 words (16 KiB) per group,
 /// the work-group memory every Vulkan device must offer.

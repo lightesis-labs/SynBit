@@ -119,6 +119,8 @@ const BITWISE_OR: u32 = 197;
 const BITWISE_XOR: u32 = 198;
 const BITWISE_AND: u32 = 199;
 const NOT: u32 = 200;
+const BIT_FIELD_S_EXTRACT: u32 = 202;
+const BIT_COUNT: u32 = 205;
 const CONTROL_BARRIER: u32 = 224;
 const ATOMIC_IADD: u32 = 234;
 const ATOMIC_SMIN: u32 = 236;
@@ -817,6 +819,23 @@ impl Kernel<'_> {
             45 => {
                 let x = g.load(regs[a]);
                 Some(g.val(FUNCTION_CALL, t_uint, &[self.fsqrt.expect("SQRT present"), x]))
+            }
+            49 => {
+                let x = g.load(regs[a]);
+                Some(g.val(BIT_COUNT, t_uint, &[x]))
+            }
+            50 => {
+                let (x, y) = (g.load(regs[a]), g.load(regs[b]));
+                let width = g.c(8);
+                let mut sum = c0;
+                for bit in [0, 8, 16, 24] {
+                    let at = g.c(bit);
+                    let left = g.val(BIT_FIELD_S_EXTRACT, t_uint, &[x, at, width]);
+                    let right = g.val(BIT_FIELD_S_EXTRACT, t_uint, &[y, at, width]);
+                    let product = g.u(IMUL, left, right);
+                    sum = g.u(IADD, sum, product);
+                }
+                Some(sum)
             }
             14 | 15 => {
                 let c = g.cmp(if op == 14 { IEQUAL } else { INOT_EQUAL }, x, y);

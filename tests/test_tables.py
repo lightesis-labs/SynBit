@@ -4,12 +4,12 @@ from unittest import mock
 
 import numpy as np
 
+from machine import BACKENDS, CARDS, needs
 from synbit import tables
-from synbit.blocks import BACKENDS, BlockError, Flow, put
+from synbit.blocks import BlockError, Flow, put
 from synbit.tables import argsort, group_by, join, sort, take
 
 F32 = np.float32
-CARDS = ("gpu", "vulkan")
 
 
 def bits(array):
@@ -184,6 +184,7 @@ class TablesTest(unittest.TestCase):
             with self.assertRaises(BlockError):
                 call()
 
+    @needs("vulkan")
     def test_vulkan_batched_launches_survive_a_device_that_forgot_its_kernels(self):
         from synbit.blocks import _device
         device = _device("vulkan")
@@ -196,12 +197,14 @@ class TablesTest(unittest.TestCase):
         device._keys.clear()
         np.testing.assert_array_equal(argsort(keys, "vulkan"), expected)
 
+    @needs("vulkan")
     def test_a_fault_of_an_earlier_launch_is_reported_once_and_the_next_run_is_clean(self):
         data = np.arange(8, dtype=np.int32)
         with self.assertRaises(Exception):
             np.asarray(take(data, np.array([8], np.int32), "vulkan"))
         np.testing.assert_array_equal(take(data, np.array([7, 0], np.int32), "vulkan"), [7, 0])
 
+    @needs("gpu")
     def test_join_that_is_too_large_is_refused(self):
         same = np.zeros(1 << 16, np.int32)
         with self.assertRaisesRegex(BlockError, "limit"):
@@ -224,7 +227,7 @@ class TablesTest(unittest.TestCase):
                 order = argsort(values, backend)
                 order = take(order, argsort(take(held, order)))
                 np.testing.assert_array_equal(order, np.lexsort((values, keys)))
-            other = CARDS[1 - CARDS.index(backend)]
+            other = "vulkan" if backend == "gpu" else "gpu"
             with self.assertRaises(BlockError):
                 argsort(table["add"], other)
 

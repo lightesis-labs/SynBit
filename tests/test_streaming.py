@@ -5,8 +5,9 @@ from pathlib import Path
 
 import numpy as np
 
+from machine import BACKENDS
 from synbit import streaming
-from synbit.blocks import BACKENDS, BlockError, Flow
+from synbit.blocks import BlockError, Flow
 
 F32 = np.float32
 

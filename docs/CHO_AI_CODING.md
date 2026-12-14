@@ -53,6 +53,7 @@ Cộng dồn, lọc, sắp xếp, gom nhóm, ghép bảng đã có sẵn ([BLOCK
 - Nhiều luồng cộng vào cùng một ô phải dùng `atomic_add` (chỉ số nguyên). `+=` thường ra sai mà không báo.
 - Một biến một kiểu. Số nguyên mới là `i32`; muốn `u32` thì ghi `x: u32 = 0`. Số thực viết `0.0`.
 - Không sửa mảng đang đọc trong bước lặp: đọc bản cũ, trả bản mới.
+- Đếm bit 1 dùng `popcount(x)`; tích vô hướng 4 số 8 bit có dấu nén trong một từ dùng `dot4(a, b)` (nhanh hơn tự tách byte). Cả hai nhận `i32`/`u32`, trả `i32`.
 
 ## 6. Bắt buộc trước khi báo xong
 

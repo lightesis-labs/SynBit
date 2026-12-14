@@ -63,6 +63,29 @@ for {
 - Mỗi `Buffer` chỉ dùng được với phiên đã tạo ra nó; đưa sang phiên khác bị báo lỗi. `Library` và `Session` dùng được từ
   nhiều goroutine; các lệnh trên một `Session` chạy lần lượt.
 
+## Sắp xếp, gom nhóm, ghép bảng ngay trên card
+
+`Session` làm được các thao tác bảng mà không chép dữ liệu về máy; kết quả là
+mảng mới trên card, dùng tiếp cho lệnh sau:
+
+```go
+groups, err := s.GroupBy(dShop, core.Int32, dMoney, core.Int32, core.Add)
+order, err := s.Argsort(groups.Add, core.Int32, true) // true: giảm dần
+best, err := s.Take(groups.Key, order, nil)
+```
+
+| Lệnh | Trả về |
+|---|---|
+| `Sort`, `Argsort` | giá trị đã sắp, hoặc số thứ tự dòng (giữ thứ tự cũ khi bằng nhau) |
+| `Take(values, rows, fill)` | `values[rows]`; `fill` khác `nil` thay cho dòng âm |
+| `GroupBy` | `Key`, `Count` và `Add`/`Min`/`Max` đã yêu cầu |
+| `Join(left, right, kind, keepLeft)` | số dòng hai bên; dòng trái không khớp có dòng phải -1 |
+
+- Kiểu phần tử (`core.Int32`, `core.Uint32`, `core.Float32`) do nơi gọi nói ra.
+- Gọi `Free` cho mảng kết quả khi không dùng nữa; `Close` giải phóng tất cả.
+- Lệnh bị từ chối (chỉ số ngoài mảng, ghép ra quá một tỷ dòng) trả lỗi và phiên
+  vẫn dùng tiếp được.
+
 ## Đã kiểm chứng
 
 - Windows 11, RTX 4070 (driver 610.88): các bài trong `go/core/core_test.go` đạt
@@ -70,6 +93,9 @@ for {
   byte tệp chương trình; 32 goroutine; bảng giữ trên card bằng cả hai loại phiên).
 - Linux (container `golang:1.22` trong WSL2, `--gpus all`): CPU và CUDA đạt, kể cả
   phiên CUDA và bộ dò tranh chấp (`-race`); phần Vulkan bỏ qua vì ảnh không có Vulkan.
+- Sắp xếp, gom nhóm, ghép bảng (`go/core/tables_test.go`, 2026-12-14): đạt trên
+  CUDA trong container Linux `golang:1.22` kèm `-race`. Chưa chạy từ Go trên
+  Windows hoặc Vulkan (phần lõi Vulkan được kiểm thử từ Python và Node.js).
 - Chưa chạy thử trên macOS, máy Linux thật, máy tại biên ARM.
 
 ```powershell

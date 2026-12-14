@@ -5,10 +5,12 @@ from dataclasses import asdict
 
 import numpy as np
 
+from machine import needs
 from synbit import cpu_ref, rust_core
 from synbit.compiler import compile_source
 
 
+@needs("vulkan")
 class VulkanLifecycleTest(unittest.TestCase):
     def test_repeated_close_leaves_other_contexts_alive(self):
         resident = rust_core.vulkan_resident

@@ -10,13 +10,13 @@ from synbit.cuda import Gpu
 import matmul_gap_bench as mg
 
 gpu = Gpu(0)
-n = 2048
+n = int(sys.argv[1]) if len(sys.argv) > 1 else 2048
 rng = np.random.default_rng(2026)
 a, b = rng.random(n * n, dtype=np.float32), rng.random(n * n, dtype=np.float32)
 da, db = gpu.alloc(a.nbytes).upload(a.view(np.uint32)), gpu.alloc(b.nbytes).upload(b.view(np.uint32))
 scratch = gpu.alloc(4 * n * n)
 want = None
-for tile in (4, 5, 6, 8):
+for tile in (4, 5, 6, 7, 8):
     nd.TILE = tile
     try:
         program = rust_core.compile_source(nd._tiled_source("f32"))

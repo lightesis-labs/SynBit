@@ -6,6 +6,7 @@ import unittest
 
 import numpy as np
 
+from machine import CARDS
 from synbit import aio
 from synbit.blocks import BlockError, Flow
 
@@ -26,8 +27,9 @@ class AioTest(unittest.TestCase):
             return await aio.gather(*[(f.reduce, data, "add", "cpu") for f in flows])
 
         self.assertEqual(asyncio.run(main()), want)
-        cards = asyncio.run(aio.gather(*[(f.reduce, data, "add", "gpu") for f in flows]))
-        self.assertEqual(cards, want)
+        for card in CARDS:
+            got = asyncio.run(aio.gather(*[(f.reduce, data, "add", card) for f in flows]))
+            self.assertEqual(got, want)
 
     def test_a_loop_keeps_running_while_a_call_waits(self):
         release = threading.Event()

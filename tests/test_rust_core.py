@@ -1,6 +1,7 @@
 """Differential checks: Rust compiler/program bytes/CPU/Driver and direct PTX."""
 from dataclasses import asdict
 import json
+import os
 from pathlib import Path
 import subprocess
 import unittest
@@ -9,12 +10,15 @@ from unittest.mock import patch
 import numpy as np
 
 import kernels
+from machine import BACKENDS, CARDS, CUDA_MODES, needs
 from synbit import cpu_ref, progfile, rust_core
 from synbit.compiler import CompileError, compile_kernel, compile_source
 from synbit.isa import NAMES, Program, pack
 from synbit.backends import Runner
 from synbit.cuda import Gpu
 import test_synbit as reference
+
+CLI = Path(rust_core.ROOT, "rust", "target", "release", "synbit.exe" if os.name == "nt" else "synbit")
 
 
 # Every control flow shape the compiler can emit, nested in each other.
@@ -69,8 +73,9 @@ def uses_switch(program):
 
 
 class RustPrograms(reference.Programs):
-    MODES = ("rust",)
+    MODES = ("rust",) if "gpu" in CARDS else ()
 
+    @needs("gpu")
     def test_direct_ptx_does_not_require_nvrtc(self):
         with patch("synbit.cuda._load_nvrtc", side_effect=AssertionError("NVRTC must not be used")):
             gpu = Gpu()
@@ -81,7 +86,7 @@ class RustPrograms(reference.Programs):
         reference = super().all_backends(program, n, scalars, arrays)
         # The entire execution path runs inside Rust, including CUDA loading,
         # memory ownership, launch, fault checks and cleanup.
-        for mode in ("cpu", "gpu", "vulkan"):
+        for mode in BACKENDS:
             data = [a.copy() for a in arrays]
             out = rust_core.run(program, n, scalars, data, backend=mode)
             for want, got in zip(reference, [out] + data):
@@ -93,7 +98,7 @@ class RustPrograms(reference.Programs):
             (compile_source("def f(i: index, a: i32s) -> i32:\n return a[i+5]"), [np.zeros(8, np.uint32)], "bounds"),
             (compile_source("def f(i: index) -> i32:\n while 1:\n  pass", budget=10), [], "budget"),
         ]
-        for backend in ("cpu", "gpu", "vulkan"):
+        for backend in BACKENDS:
             for p, arrays, message in programs:
                 with self.assertRaisesRegex(rust_core.RustError, message):
                     rust_core.run(p, 8, arrays=arrays, backend=backend)
@@ -117,9 +122,11 @@ class RustPrograms(reference.Programs):
                              pack(name, dest, 1, b), pack("RET", dest)],
                             [], 4, [], ["u32", "u32"], "u32")
                 want = cpu_ref.run(p, len(x), arrays=[x, y])
-                for label, got in (("CPU", rust_core.run(p, len(x), arrays=[x.copy(), y.copy()], backend="cpu")),
-                                   ("PTX", Runner(self.gpu, p).run(len(x), arrays=[x.copy(), y.copy()])),
-                                   ("Vulkan", rust_core.run(p, len(x), arrays=[x.copy(), y.copy()], backend="vulkan"))):
+                results = [(backend, rust_core.run(p, len(x), arrays=[x.copy(), y.copy()], backend=backend))
+                           for backend in BACKENDS]
+                if self.gpu:
+                    results.append(("PTX", Runner(self.gpu, p).run(len(x), arrays=[x.copy(), y.copy()])))
+                for label, got in results:
                     self.assert_same_bits(want, got, 10 <= op <= 13, f"{label} {name} d={dest}")
 
     @staticmethod
@@ -160,14 +167,14 @@ class RustPrograms(reference.Programs):
         for budget, message in ((100, None), (2, "budget")):
             p = Program(code, [5, 1], 5, [], [], "u32", budget)
             self.assertTrue(uses_switch(p))
-            for backend in ("cpu", "gpu", "vulkan"):
+            for backend in BACKENDS:
                 if message:
                     with self.assertRaisesRegex(rust_core.RustError, message):
                         rust_core.run(p, 8, backend=backend)
                 else:
                     np.testing.assert_array_equal(rust_core.run(p, 8, backend=backend),
                                                   cpu_ref.run(p, 8), err_msg=backend)
-            for mode in ("rust", "native", "interp"):
+            for mode in CUDA_MODES:
                 runner = Runner(Gpu(), p, mode)
                 if message:
                     with self.assertRaisesRegex(cpu_ref.Fault, message):
@@ -175,6 +182,7 @@ class RustPrograms(reference.Programs):
                 else:
                     np.testing.assert_array_equal(runner.run(8), cpu_ref.run(p, 8), err_msg=mode)
 
+    @needs("vulkan")
     def test_vulkan_steps_share_buffers(self):
         # Later steps must see what earlier ones wrote, and every repetition
         # starts again from the uploaded data.
@@ -192,6 +200,7 @@ class RustPrograms(reference.Programs):
         with self.assertRaisesRegex(ValueError, "overlap"):
             rust_core.vulkan_steps([add], [(0, 1, (), [0], 1)], [data, data[:1]])
 
+    @needs("vulkan")
     def test_vulkan_resident_reuses_the_output(self):
         # The same output id across runs: same size, smaller, larger, after a fault.
         pick = rust_core.compile_source("def f(t: index, a: u32s, k: i32) -> u32:\n return a[t + k]")
@@ -234,7 +243,7 @@ class RustPrograms(reference.Programs):
                          pack(name, 3, 1, 0 if op >= 30 else 2), pack("RET", 3)],
                         [], 4, [], ["u32", "u32"], "u32")
             want = cpu_ref.run(p, len(x), arrays=[x, y])
-            for backend in ("cpu", "gpu", "vulkan"):
+            for backend in BACKENDS:
                 got = rust_core.run(p, len(x), arrays=[x.copy(), y.copy()], backend=backend)
                 self.assert_same_bits(want, got, op <= 13, f"{backend} {name}")
 
@@ -297,7 +306,7 @@ class RustCore(unittest.TestCase):
 
     def test_verifier_and_malformed_transport(self):
         p = compile_kernel(kernels.lookup)
-        for field, value in (("n_regs", 100), ("budget", 2**31), ("code", [255]),
+        for field, value in (("n_regs", 300), ("budget", 2**31), ("code", [255]),
                              ("arrays", ["none"]), ("returns", "bad"), ("code", [pack("MOV")])):
             payload = asdict(p); payload[field] = value
             with self.assertRaises(rust_core.RustError):
@@ -309,15 +318,15 @@ class RustCore(unittest.TestCase):
             with self.assertRaises(rust_core.RustError):
                 rust_core.request("decode", data=data)
         for device in (2**32, "invalid", 1.5):
-            for backend in ("gpu", "vulkan"):
+            for backend in CARDS:
                 with self.assertRaisesRegex(rust_core.RustError, "device index"):
                     rust_core.request(backend, program=asdict(p), n=0, scalars=[], arrays=[[], []], device=device)
 
+    @unittest.skipUnless(CLI.is_file(), "the Rust command is not built")
     def test_cli_has_no_python_runtime_dependency(self):
         p = compile_kernel(kernels.lookup)
-        executable = Path(rust_core.ROOT, "rust", "target", "release", "synbit.exe")
         payload = {"op": "cpu", "program": asdict(p), "n": 3, "scalars": [], "arrays": [[1, 3, 5], [0, 3, 6]]}
-        proc = subprocess.run([str(executable)], input=json.dumps(payload), text=True, capture_output=True, check=True)
+        proc = subprocess.run([str(CLI)],input=json.dumps(payload), text=True, capture_output=True, check=True)
         self.assertEqual(json.loads(proc.stdout)["ok"]["out"], [0, 1, 3])
 
     def test_compile_errors_report_line_numbers(self):

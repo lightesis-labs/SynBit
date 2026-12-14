@@ -106,6 +106,7 @@ struct CoreApi {
     run: Option<FnSynbitRun>,
     vulkan_steps: FnSynbitVulkanSteps,
     vulkan_resident: FnSynbitVulkanResident,
+    cuda_resident: FnSynbitVulkanResident,
 }
 
 // Handles and function pointers from synbit_core are thread-safe to share.
@@ -402,6 +403,7 @@ unsafe extern "C" fn js_load_core(env: napi_env, info: napi_callback_info) -> na
         run: run_sym,
         vulkan_steps: core_sym!("synbit_vulkan_steps", FnSynbitVulkanSteps),
         vulkan_resident: core_sym!("synbit_vulkan_resident", FnSynbitVulkanResident),
+        cuda_resident: core_sym!("synbit_cuda_resident", FnSynbitVulkanResident),
     };
 
     {
@@ -509,13 +511,31 @@ unsafe extern "C" fn js_vulkan_resident(env: napi_env, info: napi_callback_info)
     let Some((_, free_fn, _, _, resident_fn)) = core_fns() else {
         return fail(env, "synbit_core is not loaded; call loadCore(path) first");
     };
+    resident(env, info, free_fn, resident_fn)
+}
+
+unsafe extern "C" fn js_cuda_resident(env: napi_env, info: napi_callback_info) -> napi_value {
+    let found = CORE.lock().unwrap().as_ref().map(|c| (c.free, c.cuda_resident));
+    let Some((free_fn, resident_fn)) = found else {
+        return fail(env, "synbit_core is not loaded; call loadCore(path) first");
+    };
+    resident(env, info, free_fn, resident_fn)
+}
+
+/// `(json, data?)` passed to one of the core's kept contexts.
+unsafe fn resident(
+    env: napi_env,
+    info: napi_callback_info,
+    free_fn: FnSynbitFree,
+    resident_fn: FnSynbitVulkanResident,
+) -> napi_value {
     let mut argc = 2usize;
     let mut argv = [null_mut(); 2];
     if with_napi(|n| (n.get_cb_info)(env, info, &mut argc, argv.as_mut_ptr(), null_mut(), null_mut()))
         != NAPI_OK
         || argc < 1
     {
-        return fail(env, "vulkanResident(json, data?) requires at least 1 argument");
+        return fail(env, "resident(json, data?) requires at least 1 argument");
     }
     let mut ptr: *mut u32 = null_mut();
     let mut len: usize = 0;
@@ -570,6 +590,7 @@ pub unsafe extern "C" fn napi_register_module_v1(
         prop(b"runDirect\0", js_run_direct),
         prop(b"vulkanSteps\0", js_vulkan_steps),
         prop(b"vulkanResident\0", js_vulkan_resident),
+        prop(b"cudaResident\0", js_cuda_resident),
     ];
     if with_napi(|n| (n.define_properties)(env, exports, props.len(), props.as_ptr())) != NAPI_OK {
         return null_mut();

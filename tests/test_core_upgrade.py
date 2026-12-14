@@ -8,7 +8,7 @@ import unittest
 import numpy as np
 
 from synbit import compiler, cpu_ref, rust_core
-from synbit.isa import MAX_REGS
+from synbit.isa import LEGACY_REGS
 from test_atomic import bytes_from_words
 
 BACKENDS = ("cpu", "gpu", "vulkan")
@@ -23,7 +23,7 @@ def f(i: index, k: u32, a: u32s, b: f32s) -> u32:
 
 def many_constants(count):
     """A chain using `count` distinct constants, all alive until the end when
-    loaded up front (more than MAX_REGS registers)."""
+    loaded up front (more than LEGACY_REGS registers)."""
     lines = ["def f(i: index, a: u32s) -> u32:", "    x = a[i]"]
     lines += [f"    x = x * u32({7 + 2 * j}) + u32({1000 + j})" for j in range(count)]
     lines += ["    a[i] = x", "    return x"]
@@ -147,10 +147,10 @@ class KeptCudaContext(unittest.TestCase):
 
 class ConstantsWhereUsed(unittest.TestCase):
     def test_many_constants_compile_and_match(self):
-        source = many_constants(MAX_REGS + 20)
+        source = many_constants(LEGACY_REGS + 20)
         rust, python = rust_core.compile_source(source), compiler.compile_source(source)
         self.assertEqual(rust, python)            # both compilers give the same program
-        self.assertLessEqual(rust.n_regs, MAX_REGS)
+        self.assertLessEqual(rust.n_regs, LEGACY_REGS)
         a = np.arange(300, dtype=np.uint32) * np.uint32(40503)
         want_out, want = reference(rust, 300, [], [a])
         for backend in BACKENDS:
@@ -159,7 +159,7 @@ class ConstantsWhereUsed(unittest.TestCase):
             np.testing.assert_array_equal(b, want[0], err_msg=backend)
 
     def test_constants_in_loops_and_branches(self):
-        body = "\n".join(f"            x = x * u32({3 + 2 * j}) + u32({500 + j})" for j in range(MAX_REGS))
+        body = "\n".join(f"            x = x * u32({3 + 2 * j}) + u32({500 + j})" for j in range(LEGACY_REGS))
         source = f"""
 def f(i: index, n: i32, a: u32s) -> u32:
     x = a[i]

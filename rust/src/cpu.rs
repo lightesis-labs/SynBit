@@ -210,7 +210,7 @@ fn span<M: Memory + ?Sized>(
     mut put: impl FnMut(usize, u32),
 ) -> Result<()> {
     let start = |tid: usize| {
-        let mut r = [0u32; 64];
+        let mut r = [0u32; crate::MAX_REGS];
         r[0] = tid as u32;
         r[1..1 + scalars.len()].copy_from_slice(scalars);
         Thread { r, pc: 0, budget: p.budget }
@@ -255,7 +255,7 @@ fn arithmetic(value: f32) -> u32 {
 }
 
 struct Thread {
-    r: [u32; 64],
+    r: [u32; crate::MAX_REGS],
     pc: usize,
     budget: u32,
 }
@@ -280,7 +280,7 @@ fn go<M: Memory + ?Sized>(
             let here = *pc;
             let (op, d, a, b) = unpack(p.code[here]);
             *pc += 1;
-            let (x, y) = if (2..=35).contains(&op) || op == 45 {
+            let (x, y) = if (2..=35).contains(&op) || matches!(op, 45 | 49 | 50) {
                 (r[a], r[b])
             } else {
                 (0, 0)
@@ -399,6 +399,14 @@ fn go<M: Memory + ?Sized>(
                     }
                 }
                 48 => return Ok(Stop::Barrier),
+                49 => x.count_ones(),
+                // Dot product of the four signed bytes of two words.
+                50 => x
+                    .to_le_bytes()
+                    .iter()
+                    .zip(y.to_le_bytes())
+                    .map(|(&a, b)| a as i8 as i32 * b as i8 as i32)
+                    .sum::<i32>() as u32,
                 // IEEE square root (correctly rounded); NaN results are one quiet NaN.
                 45 => {
                     let s = fx.sqrt();

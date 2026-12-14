@@ -51,6 +51,7 @@ print(y[:5], np.asarray(y).shape)              # lúc này y mới được tạ
 - Mảng đã tạo đầy đủ được tải về máy, tính mã nội dung và thống kê: tốn theo kích thước. Chỉ tạo khi thật cần.
 - Chuỗi phép quá dài, hoặc quá nhiều mảng/số cho một kernel, tự cắt thành nhiều kernel.
 - `backend="cpu"` là trình thông dịch kernel để kiểm tra với dữ liệu nhỏ, không phải đường chạy nhanh.
+- `sort`, `argsort` (và phần sắp xếp của `unique`) trên mảng lớn (card NVIDIA hoặc Vulkan, ngữ cảnh một card) lấy thẳng dữ liệu trên card và để kết quả ở đó, không chép về máy. Với `verify=True`, kernel chạy sau trên kết quả vẫn tải nó về để đối chiếu, như với mọi kết quả nằm trên card.
 
 ## Ngữ cảnh, chạy song song, nhiều card
 

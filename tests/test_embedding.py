@@ -3,6 +3,7 @@ from unittest import mock
 
 import numpy as np
 
+from machine import needs
 from synbit.cuda import Gpu
 from synbit.embedding import EmbeddingIndex, reference_scores, top_k_reference
 
@@ -19,6 +20,7 @@ def make(n, dim, groups, seed=3, clustered=False):
     return vec, ts, grp
 
 
+@needs("gpu")
 class TestEmbeddingIndex(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

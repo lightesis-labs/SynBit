@@ -5,11 +5,11 @@ import unittest
 
 import numpy as np
 
+from machine import BACKENDS
 from synbit import compiler, rust_core
 from synbit.checker import check_source
 from synbit.compiler import CompileError
 
-BACKENDS = ("cpu", "gpu", "vulkan")
 N = 257
 MASK = (1 << 32) - 1
 A = np.random.default_rng(5).integers(0, 1 << 32, N, dtype=np.uint32)

@@ -18,6 +18,7 @@
 <p align="center">
   <a href="docs/NGUYEN_LY.md">Nguyên lý</a> ·
   <a href="docs/BENCHMARKS.md">Số đo (benchmark)</a> ·
+  <a href="docs/HO_TRO_PHAN_CUNG.md">Phần cứng hỗ trợ</a> ·
   <a href="docs/TONG_QUAN_KY_THUAT.md">Tài liệu kỹ thuật</a> ·
   <a href="CONTRIBUTING.md">Đóng góp</a> ·
   <a href="LICENSE">Giấy phép MIT</a>

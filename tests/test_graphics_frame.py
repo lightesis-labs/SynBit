@@ -4,6 +4,7 @@ import unittest
 import numpy as np
 
 from bench import graphics_frame as frame
+from machine import BACKENDS
 from synbit import cpu_ref, rust_core
 from synbit.cuda import CudaError, Gpu
 
@@ -70,7 +71,7 @@ class GraphicsFrame(unittest.TestCase):
         np.testing.assert_allclose(height, -1.0, atol=0.01)
 
     def test_cut_off_scene_data_is_reported(self):
-        for backend in ("python", "cpu", "gpu", "vulkan"):
+        for backend in ("python",) + BACKENDS:
             with self.subTest(backend), self.assertRaisesRegex(
                     (cpu_ref.Fault, rust_core.RustError), "out of bounds"):
                 self.render(backend, frame.SCENE[:-1])

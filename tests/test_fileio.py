@@ -1,9 +1,12 @@
+from __future__ import annotations  # `index` and `i32s` in the kernel are not Python names
+
 import os
 import sys
 import tempfile
 import unittest
 
 import numpy as np
+from machine import needs
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from synbit.backends import Runner  # noqa: E402
@@ -16,6 +19,7 @@ def twice(i: index, data: i32s) -> i32:  # noqa: F821
     return data[i] * 2
 
 
+@needs("gpu")
 class FileReaderTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

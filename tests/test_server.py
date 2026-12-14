@@ -7,6 +7,7 @@ import tempfile
 import unittest
 
 import numpy as np
+from machine import BACKENDS, needs
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [ROOT, os.path.join(ROOT, "bench")]
@@ -29,10 +30,10 @@ class ServerTest(unittest.TestCase):
         response = connection.getresponse()
         return response.status, response.read().decode()
 
-    def test_answers_and_bad_requests_on_both_backends(self):
+    def test_answers_and_bad_requests_on_every_backend(self):
         queries = np.fromfile(self.paths["queries.bin"], np.int32)
         expected = np.fromfile(self.paths["expected.bin"], np.int32)
-        for backend in ("gpu", "cpu"):
+        for backend in BACKENDS:
             with net_bench.server(net_bench.rust_command(self.paths, backend)) as address:
                 connection = http.client.HTTPConnection(address, timeout=30)
                 for q, answer in zip(queries[:50], expected[:50]):
@@ -41,13 +42,16 @@ class ServerTest(unittest.TestCase):
                     self.assertEqual(self.get(connection, path)[0], 400, path)
                 connection.close()
 
-    def test_split_scan_matches_on_both_backends_and_odd_thread_budgets(self):
+    def test_split_scan_matches_on_every_backend_and_odd_thread_budgets(self):
         # 7 and 50 threads do not divide the table: slices differ in length, and a
         # budget below the batch size must still give each request one part
         paths = net_bench.write_inputs(self.folder.name, "nearest_split", count=300)
         queries = np.fromfile(paths["queries.bin"], np.int32)
         expected = np.fromfile(paths["expected.bin"], np.int32)
-        for backend, budget in (("gpu", "0"), ("gpu", "7"), ("gpu", "100000"), ("cpu", "50")):
+        for backend, budget in (("gpu", "0"), ("gpu", "7"), ("gpu", "100000"), ("cpu", "50"),
+                                ("vulkan", "0"), ("vulkan", "7"), ("vulkan", "100000")):
+            if backend not in BACKENDS:
+                continue
             command = net_bench.rust_command(paths, backend, "--split-threads", budget)
             with net_bench.server(command) as address:
                 connection = http.client.HTTPConnection(address, timeout=60)
@@ -66,7 +70,7 @@ class ServerTest(unittest.TestCase):
                 paths = net_bench.write_inputs(self.folder.name, name, count=2)
                 np.array(table, np.int32).tofile(paths["table.bin"])
                 answer = int(np.argmin(np.abs(np.array(table, np.int64) - q)))
-                for backend in ("gpu", "cpu"):
+                for backend in BACKENDS:
                     command = net_bench.rust_command(paths, backend, "--split-threads", "2")
                     with net_bench.server(command) as address:
                         connection = http.client.HTTPConnection(address, timeout=30)
@@ -98,6 +102,7 @@ class ServerTest(unittest.TestCase):
         self.assertNotEqual(failed.returncode, 0)
         self.assertIn("split kernel needs", failed.stderr)
 
+    @needs("gpu")
     def test_many_connections_get_their_own_answers(self):
         for name in net_bench.WORKLOADS:
             paths = net_bench.write_inputs(self.folder.name, name, count=500)

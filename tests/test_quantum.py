@@ -3,10 +3,11 @@ import unittest
 
 import numpy as np
 
+from machine import BACKENDS, CARDS, needs
 from synbit import quantum
 from synbit.quantum import H, X, Y, Z, S, T, StateVector, rx, ry, rz, phase
 
-FAST = ("numpy", "cpu", "gpu", "vulkan")  # "python" rat cham, chi thu mach nho
+FAST = ("numpy",) + BACKENDS  # "python" rat cham, chi thu mach nho
 
 
 def random_unitary(rng):
@@ -34,7 +35,7 @@ class Physics(unittest.TestCase):
     """Ket qua biet truoc bang ly thuyet, kiem tren ban doi chieu NumPy va tren GPU."""
 
     def each(self, qubits):
-        for backend in ("numpy", "gpu"):
+        for backend in ("numpy",) + tuple(card for card in CARDS if card == "gpu"):
             with self.subTest(backend=backend), StateVector(qubits, backend) as s:
                 yield s
 
@@ -87,6 +88,7 @@ class Physics(unittest.TestCase):
         np.testing.assert_allclose(rz(np.pi), -1j * Z, atol=1e-12)
         np.testing.assert_allclose(phase(np.pi / 2), S, atol=1e-12)
 
+    @needs("gpu")
     def test_measure_bell_pair_agrees_and_collapses(self):
         rng = np.random.default_rng(7)
         seen = set()
@@ -122,11 +124,12 @@ class Physics(unittest.TestCase):
 
 class Sampling(unittest.TestCase):
     def test_basis_state_always_gives_itself(self):
-        for backend in ("numpy", "gpu", "vulkan"):
+        for backend in ("numpy",) + CARDS:
             with StateVector(10, backend) as s:
                 s.apply(X, 0).apply(X, 9)  # chi so 513: chi mot nhom co xac suat, cac nhom khac bang 0
                 np.testing.assert_array_equal(s.sample(300, np.random.default_rng(2)), np.full(300, 513))
 
+    @needs("gpu")
     def test_frequencies_follow_probabilities(self):
         rng = np.random.default_rng(8)
         v = rng.standard_normal(1 << 11) + 1j * rng.standard_normal(1 << 11)
@@ -175,7 +178,7 @@ class SameBitsEverywhere(unittest.TestCase):
 
     def test_multi_group_sums_on_gpu(self):
         # 2^12 phan tu: nhieu luong cong don, moi luong GROUP phan tu xen ke.
-        self.run_all(12, random_circuit(12, 30, 5), ("numpy", "gpu", "vulkan"))
+        self.run_all(12, random_circuit(12, 30, 5), ("numpy",) + CARDS)
 
     def test_loaded_state(self):
         rng = np.random.default_rng(4)

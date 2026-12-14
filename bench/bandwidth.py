@@ -25,12 +25,14 @@ from synbit.cuda import Gpu  # noqa: E402
 MB, GB = 1 << 20, 10 ** 9
 BLOCK = 8 * MB
 
-k32 = C.WinDLL("kernel32", use_last_error=True)
-k32.CreateFileW.restype = W.HANDLE
-k32.CreateFileW.argtypes = [W.LPCWSTR, W.DWORD, W.DWORD, C.c_void_p, W.DWORD, W.DWORD, W.HANDLE]
-k32.VirtualAlloc.restype = C.c_void_p
-k32.VirtualAlloc.argtypes = [C.c_void_p, C.c_size_t, W.DWORD, W.DWORD]
-k32.CloseHandle.argtypes = [W.HANDLE]
+# None elsewhere: other scripts import this module on Linux without running the measurements
+k32 = C.WinDLL("kernel32", use_last_error=True) if os.name == "nt" else None
+if k32:
+    k32.CreateFileW.restype = W.HANDLE
+    k32.CreateFileW.argtypes = [W.LPCWSTR, W.DWORD, W.DWORD, C.c_void_p, W.DWORD, W.DWORD, W.HANDLE]
+    k32.VirtualAlloc.restype = C.c_void_p
+    k32.VirtualAlloc.argtypes = [C.c_void_p, C.c_size_t, W.DWORD, W.DWORD]
+    k32.CloseHandle.argtypes = [W.HANDLE]
 
 
 class Overlapped(C.Structure):
@@ -38,7 +40,9 @@ class Overlapped(C.Structure):
                 ("Offset", W.DWORD), ("OffsetHigh", W.DWORD), ("hEvent", W.HANDLE)]
 
 
-k32.ReadFile.argtypes = k32.WriteFile.argtypes = [W.HANDLE, C.c_void_p, W.DWORD, C.POINTER(W.DWORD), C.POINTER(Overlapped)]
+if k32:
+    k32.ReadFile.argtypes = k32.WriteFile.argtypes = [W.HANDLE, C.c_void_p, W.DWORD, C.POINTER(W.DWORD),
+                                                      C.POINTER(Overlapped)]
 
 
 def aligned(n):

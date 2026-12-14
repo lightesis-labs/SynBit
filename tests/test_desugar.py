@@ -3,6 +3,7 @@ from dataclasses import asdict
 
 import numpy as np
 
+from machine import BACKENDS
 from synbit import rust_core
 from synbit.compiler import CompileError, compile_source
 
@@ -57,7 +58,7 @@ class Desugar(unittest.TestCase):
             program = rust_core.compile_source(KERNELS[name])
             py_arrays = [a.tolist() for a in arrays]
             want = python_result(KERNELS[name], n, py_arrays, scalars)
-            for backend in ("cpu", "gpu", "vulkan"):
+            for backend in BACKENDS:
                 got = rust_core.run(program, n, scalars, [a.view(np.uint32).copy() for a in arrays], backend=backend)
                 got = got.view(np.float32) if name == "floats" else got.view(np.int32)
                 np.testing.assert_array_equal(got, np.array(want, got.dtype), err_msg=f"{name} {backend}")

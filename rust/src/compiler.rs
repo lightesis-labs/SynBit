@@ -1,6 +1,6 @@
 //! Lower a structured Python AST into SynBit words. Python only parses source;
 //! type checking, allocation, control flow and instruction emission live here.
-use crate::{registers, verify, Program, Result, MAX_REGS, MAX_SHARED, MAX_SHARED_WORDS, NAMES};
+use crate::{registers, verify, Program, Result, LEGACY_REGS, MAX_REGS, MAX_SHARED, MAX_SHARED_WORDS, NAMES};
 use serde_json::Value;
 use std::collections::HashMap;
 
@@ -187,6 +187,14 @@ impl Compiler {
         }
         self.shared.push((name, t[..3].into(), words));
         Ok(())
+    }
+    /// The register of an i32 or u32 argument that `function` reads as a bit pattern.
+    fn bits(&mut self, node: &Value, function: &str) -> Result<Operand> {
+        let (value, t) = self.expr(node, Some("i32"))?;
+        if t == "f32" {
+            return Err(format!("{function}() takes integers"));
+        }
+        Ok(value)
     }
     fn operands(
         &mut self,
@@ -492,6 +500,18 @@ impl Compiler {
             }
             "Call"
                 if kind(&v["func"]) == "Name"
+                    && v["func"]["id"] == "dot4"
+                    && list(v, "args")?.len() == 2
+                    && list(v, "keywords")?.is_empty() =>
+            {
+                let a = self.bits(&v["args"][0], "dot4")?;
+                let b = self.bits(&v["args"][1], "dot4")?;
+                let r = self.reg()?;
+                self.emit("DP4A", r, a, b);
+                Ok((r, "i32".into()))
+            }
+            "Call"
+                if kind(&v["func"]) == "Name"
                     && list(v, "args")?.len() == 1
                     && list(v, "keywords")?.is_empty() =>
             {
@@ -506,6 +526,10 @@ impl Compiler {
                     let r = self.reg()?;
                     self.emit("LEN", r, Operand::Reg(slot), zero);
                     return Ok((r, "i32".into()));
+                }
+                if name == "popcount" {
+                    let a = self.bits(arg, name)?;
+                    return Ok((self.unary("POPC", a)?, "i32".into()));
                 }
                 if name == "sqrt" {
                     // Hardware-free, correctly rounded square root (opcode 45, bitmap v4).
@@ -821,17 +845,22 @@ pub fn compile(tree: &Value, budget: u64) -> Result<Program> {
         code.push((i.op, reg(i.d), a, b));
     }
     let mut n_regs = base + n;
-    if n_regs > MAX_REGS {
+    if n_regs > LEGACY_REGS {
         n_regs = registers::compact(&mut code, 1 + c.scalars.len());
     }
-    if n_regs > MAX_REGS {
-        // Still too many: load each constant just before the instruction that
-        // uses it, into a short-lived register, instead of holding them all.
-        code = constants_at_use(&c.code, base);
-        n_regs = registers::compact(&mut code, 1 + c.scalars.len());
-        if n_regs > MAX_REGS {
-            return Err("kernel needs too many registers".into());
+    if n_regs > LEGACY_REGS {
+        // Still more than the older formats hold: load each constant just before the
+        // instruction that uses it, into a short-lived register, instead of holding
+        // them all. Keep that version only if it needs fewer registers.
+        let mut again = constants_at_use(&c.code, base);
+        let count = registers::compact(&mut again, 1 + c.scalars.len());
+        if count < n_regs {
+            code = again;
+            n_regs = count;
         }
+    }
+    if n_regs > MAX_REGS {
+        return Err("kernel needs too many registers".into());
     }
     let mut words = Vec::with_capacity(code.len());
     for (op, d, a, b) in code {

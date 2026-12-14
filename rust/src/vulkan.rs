@@ -4,7 +4,7 @@
 //! Devices must guarantee exact f32 behaviour (denormals, signed zero,
 //! Inf/NaN, round-to-nearest-even); others are rejected rather than giving
 //! results that differ from the CPU reference.
-use crate::{spirv, verify, Program, Result};
+use crate::{spirv, tables, verify, Program, Result};
 use ash::vk;
 use std::{
     collections::HashMap,
@@ -1517,6 +1517,35 @@ impl Held {
     }
 }
 
+impl tables::Card for Resident {
+    fn words(&self, id: u64) -> Option<usize> {
+        self.held.get(&id).map(|held| held.words)
+    }
+
+    fn reserve(&mut self, id: u64, words: usize) -> Result<()> {
+        if self.held.get(&id).is_some_and(|held| held.words == words) {
+            return Ok(());
+        }
+        self.alloc(id, u32::try_from(words).map_err(|_| "array exceeds u32 indexing")?)
+    }
+
+    fn download(&mut self, id: u64, out: &mut [u32]) -> Result<()> {
+        Resident::download(self, id, out)
+    }
+
+    fn free(&mut self, id: u64) {
+        Resident::free(self, id);
+    }
+
+    fn launch(&mut self, key: u64, program: &Program, n: u32, scalars: &[u32], arrays: &[u64], out: u64) -> Result<()> {
+        self.run(key, Some(program), n, scalars, arrays, out, true)
+    }
+
+    fn flush(&mut self) -> Result<()> {
+        Resident::flush(self)
+    }
+}
+
 type Registry = std::collections::HashMap<u64, Arc<Mutex<Resident>>>;
 
 /// Every adapter the loader lists, in the index order `open` takes.
@@ -1584,6 +1613,9 @@ pub fn resident_call(request: &serde_json::Value, data: &mut [u32]) -> Result<se
         Arc::clone(guard.1.get(&ctx).ok_or("unknown Vulkan context")?)
     };
     let mut r = context.lock().map_err(|_| "Vulkan context poisoned")?;
+    if tables::OPS.contains(&op) {
+        return tables::call(&mut *r, op, request);
+    }
     match op {
         "budget" => return Ok(serde_json::json!(r.budget())),
         "forget_kernel" => r.forget_kernel(num("key")?),

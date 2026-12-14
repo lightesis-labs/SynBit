@@ -353,11 +353,11 @@ class _Work:
     Use as a context manager: on a card it holds the device and reports faults at the end.
     """
 
-    def __init__(self, backend):
+    def __init__(self, backend, device=None):
         if backend not in BACKENDS:
             raise BlockError(f"backend must be one of {BACKENDS}")
         self.backend = backend
-        self.device = _device(backend) if backend in CARDS else None
+        self.device = (device or _device(backend)) if backend in CARDS else None
         self.runs = []                   # repeated plans, whose buffers go when the call ends
 
     def __enter__(self):
@@ -562,10 +562,11 @@ def _host_join(left, right, how, kind, limit):
     return left_rows, right_rows
 
 
-def _sort(work, keys, kind, descending=False):
-    """(sortable keys in order, input position of each) of a non-empty column."""
+def _sort(work, keys, kind, descending=False, into=None):
+    """(sortable keys in order, input position of each) of a non-empty column. The positions are
+    written to `into` when given (the even number of passes leaves them in the first buffer)."""
     n = keys.size
-    position = work.words(n)
+    position = work.words(n) if into is None else into
     key = work.launch(_KEY_SOURCE[kind], n, [_NAN_KEY if descending else 0], [keys, position])
     next_key, next_position = work.words(n), work.words(n)
     radix = 1 << _DIGIT_BITS
@@ -733,6 +734,16 @@ def sort(values, backend=None, descending=False):
             return work.empty(kind)
         position = _sort(work, values, kind, descending)[1]
         return work.result(work.launch(_GATHER_SOURCE, values.size, [], [values, position]), kind)
+
+
+def _order_into(data, out, descending, positions):
+    """sort (or, with `positions`, argsort) of a non-empty DeviceArray, on its own card, written
+    into `out`, a _Borrowed buffer of the same length that the caller owns (synbit/card_order.py)."""
+    with _Work(data.backend, data.device) as work:
+        kind, values = work.column(data)
+        position = _sort(work, values, kind, descending, out if positions else None)[1]
+        if not positions:
+            work.launch(_GATHER_SOURCE, values.size, [], [values, position], out)
 
 
 def take(values, rows, backend=None, fill=None):

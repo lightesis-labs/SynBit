@@ -301,6 +301,33 @@ impl Session {
     }
 }
 
+/// Called with the session's context current.
+impl crate::tables::Card for Session {
+    fn words(&self, id: u64) -> Option<usize> {
+        self.held.get(&id).map(|held| held.words)
+    }
+
+    fn reserve(&mut self, id: u64, words: usize) -> Result<()> {
+        Session::reserve(self, id, words).map(|_| ())
+    }
+
+    fn download(&mut self, id: u64, out: &mut [u32]) -> Result<()> {
+        Session::download(self, id, out)
+    }
+
+    fn free(&mut self, id: u64) {
+        self.release(id);
+    }
+
+    fn launch(&mut self, key: u64, program: &Program, n: u32, scalars: &[u32], arrays: &[u64], out: u64) -> Result<()> {
+        self.run(key, Some(program), n, scalars, arrays, out, true)
+    }
+
+    fn flush(&mut self) -> Result<()> {
+        Session::flush(self)
+    }
+}
+
 type Sessions = HashMap<u64, std::sync::Arc<Mutex<Session>>>;
 /// All open sessions, addressed by number so the C boundary stays small.
 static SESSIONS: Mutex<Option<(u64, Sessions)>> = Mutex::new(None);
@@ -335,7 +362,14 @@ pub fn resident_call(request: &serde_json::Value, data: &mut [u32]) -> Result<se
         std::sync::Arc::clone(sessions.get(&ctx).ok_or("unknown CUDA context")?)
     };
     let mut session = session.lock().map_err(|_| "CUDA context poisoned")?;
+    if crate::tables::OPS.contains(&op) {
+        return session.current(|s| crate::tables::call(s, op, request));
+    }
     session.current(|s| match op {
+        "alloc" => {
+            let words = u32::try_from(num("words")?).map_err(|_| "array exceeds u32 indexing")?;
+            s.reserve(num("id")?, words as usize).map(|_| ())
+        }
         "upload" => s.upload(num("id")?, data),
         "download" => s.download(num("id")?, data),
         "free" => {

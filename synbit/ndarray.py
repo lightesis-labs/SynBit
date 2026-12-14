@@ -451,7 +451,8 @@ def _run(flat_inputs, source, size, scalars, kind):
 
 
 # ---- matmul in tiles ---------------------------------------------------------------------
-TILE = 4                    # one thread computes TILE x TILE cells; 8 x 4 needs too many registers
+TILE = 7                    # one thread computes TILE x TILE cells (97 registers, program format v6);
+                            # 4 x 4 fitted the old 64-register limit but was 10-35% slower (RTX 4070)
 TILED_CELLS = 1 << 20       # smaller products finish no later with one thread per cell (RTX 4070)
 
 

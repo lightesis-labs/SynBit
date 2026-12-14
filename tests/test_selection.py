@@ -4,6 +4,7 @@ import numpy as np
 
 from unittest import mock
 
+from machine import BACKENDS
 from synbit import tables
 from synbit.selection import top_k
 
@@ -14,7 +15,7 @@ class TestTopKCard(unittest.TestCase):
     def test_backends_match_numpy(self):
         rng = np.random.default_rng(7)
         with mock.patch.dict(tables.HOST_ROWS, dict.fromkeys(tables.HOST_ROWS, 0)):
-            for backend in ("ref", "cpu", "gpu"):
+            for backend in ("ref",) + tuple(name for name in BACKENDS if name != "vulkan"):
                 for dtype in (np.uint32, np.int32, np.float32):
                     a = (rng.integers(0, 40, 2000) - 20).astype(dtype) if dtype != np.uint32 \
                         else rng.integers(0, 40, 2000).astype(dtype)

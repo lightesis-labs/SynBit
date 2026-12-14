@@ -1,4 +1,6 @@
 """Đo đường truyền và gọi thật qua HTTP. So từng hàng với kết quả đã biết."""
+from __future__ import annotations  # `index`, `f32s`... trong kernel không phải tên Python
+
 import argparse
 import http.client
 import json

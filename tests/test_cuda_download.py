@@ -5,9 +5,11 @@ from unittest.mock import patch
 
 import numpy as np
 
+from machine import needs
 from synbit.cuda import Gpu, _is_pinned
 
 
+@needs("gpu")
 class Downloads(unittest.TestCase):
     def setUp(self):
         with patch.dict("os.environ", SYNBIT_PINNED_MB="1"):

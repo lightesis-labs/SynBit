@@ -5,6 +5,8 @@
 
 Everything runs on this machine, so the load generator competes with the servers
 for CPU. Every answer is checked against NumPy."""
+from __future__ import annotations  # `index` and `i32s` in the kernel are not Python names
+
 import argparse
 import contextlib
 import dataclasses

@@ -7,14 +7,16 @@ reference for rust/src/progfile.rs.
 import struct
 import zlib
 
-from .isa import CODE, MAX_SHARED, Program, VerifyError, verify
+from .isa import CODE, LEGACY_REGS, MAX_SHARED, Program, VerifyError, verify
 
 MAGIC = 0x54494253  # "SBIT"
 VERSION = 2
 ATOMIC_VERSION = 3
 SQRT_VERSION = 4   # adds SQRT (opcode 45)
 SHARED_VERSION = 5  # adds SLOAD/SSTORE/BARRIER (46-48); the header gains the shared array sizes
-VERSIONS = (VERSION, ATOMIC_VERSION, SQRT_VERSION, SHARED_VERSION)
+REGS_VERSION = 6    # a program may use more than LEGACY_REGS (64) registers; same header as v5
+BITS_VERSION = 7    # adds POPC/DP4A (49-50); same header as v5
+VERSIONS = (VERSION, ATOMIC_VERSION, SQRT_VERSION, SHARED_VERSION, REGS_VERSION, BITS_VERSION)
 TYPES = ["none", "i32", "u32", "f32"]
 
 
@@ -30,8 +32,12 @@ def _types(bits, n):
     return [TYPES[(bits >> (2 * i)) & 3] for i in range(n)]
 
 
-def _version(code, shared=()):
+def _version(code, shared=(), n_regs=0):
     top = max((word & 255) for word in code) if code else 0
+    if top > CODE["BARRIER"]:
+        return BITS_VERSION
+    if n_regs > LEGACY_REGS:
+        return REGS_VERSION
     if shared or top > CODE["SQRT"]:
         return SHARED_VERSION
     if top > CODE["ATOMIC_MAX"]:
@@ -40,7 +46,7 @@ def _version(code, shared=()):
 
 
 def to_words(p: Program):
-    version = _version(p.code, p.shared)
+    version = _version(p.code, p.shared, p.n_regs)
     head = [MAGIC, version, len(p.code), len(p.consts), p.n_regs, p.budget,
             len(p.scalars), len(p.arrays), _type_bits(p.scalars), _type_bits(p.arrays),
             TYPES.index(p.returns)]
@@ -70,8 +76,9 @@ def from_words(words):
     if ret >= len(TYPES) or n_sc > 16 or n_ar > 8:
         raise CorruptError("bad header")
     code = words[head + n_const:end]
-    if version < _version(code, shared):
-        raise CorruptError(f"opcode requires program format v{_version(code, shared)}")
+    needed = _version(code, shared, n_regs)
+    if version < needed:
+        raise CorruptError(f"program requires format v{needed}")
     return Program(code, words[head:head + n_const], n_regs,
                    _types(sc, n_sc), _types(ar, n_ar), TYPES[ret], budget, shared=shared)
 

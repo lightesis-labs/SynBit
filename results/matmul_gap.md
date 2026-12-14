@@ -63,4 +63,18 @@ Cùng card (RTX 4070, driver 610.88), cùng dữ liệu (hạt giống 2026), ch
 
 - Lõi mặc định đã có từ trước (`_tiled_source`, dùng khi kết quả ≥ 2^20 ô, `verify=False`, chạy trên card). Nó **ngang hoặc nhanh hơn** bản CUDA viết tay chia ô 16×16 và vẫn **giống từng bit** với lõi mỗi luồng một ô. Câu "SynBit còn thua 3 lần" ở trên chỉ đúng với lõi mỗi luồng một ô (cột `synbit` của bảng đầu), không đúng với đường mặc định của `ndarray` hiện nay.
 - Lõi vùng nhớ dùng chung 32×32 (mỗi luồng 2×2 ô, thêm kẹp chỉ số cho kích thước lẻ) **không nhanh hơn** lõi 4×4 trên thanh ghi (1024: 0,83 so 0,85; 2048: 5,68 so 4,95 ms, chậm hơn 15%), và đo cả đường `@` (gồm tải kết quả) cho CUDA và Vulkan thì cũng ngang hoặc chậm hơn. Vì vậy **không đưa vào đường mặc định**; giữ ở dạng thí nghiệm. Lý do: mỗi lần đọc/ghi vùng chung vẫn kèm kiểm tra chỉ số, còn lõi 4×4 dùng lại dữ liệu ngay trong thanh ghi nên không cần.
-- Còn xa giới hạn card (~29 TFLOP/s, đạt khoảng 12%); cuBLAS vẫn chưa đo (không có trên máy). Đã thử mỗi luồng khối lớn hơn: 6×6 và 8×8 không dịch được vì lõi 4×4 đã dùng 63/64 thanh ghi; 5×5 dịch được nhưng không nhanh hơn ổn định qua đường `@` (xem `docs/PAPER_NOTES.md`, `experiments/matmul_shared/tile_size_ab.py`). Hướng chưa thử: tăng giới hạn thanh ghi của định dạng chương trình, đọc trước (double buffering), bỏ kiểm tra chỉ số khi chứng minh được an toàn.
+- Còn xa giới hạn card (~29 TFLOP/s, đạt khoảng 12%); cuBLAS vẫn chưa đo (không có trên máy). Hướng chưa thử: đọc trước (double buffering), bỏ kiểm tra chỉ số khi chứng minh được an toàn.
+
+### Cập nhật 2026-12-14 (2): giới hạn thanh ghi 256, mỗi luồng khối 7×7
+
+Định dạng chương trình phiên bản 6 cho tới 256 thanh ghi nên lõi chia ô lớn hơn dịch được. Kernel trần, CUDA, RTX 4070, giống từng bit với 4×4 (`experiments/matmul_shared/bigger_tiles.py [cạnh]`):
+
+| Cạnh | 4×4 (63 thanh ghi) | 5×5 (62) | 6×6 (78) | 7×7 (97) | 8×8 (118) |
+|---|---:|---:|---:|---:|---:|
+| 1024 | 0,865 ms | 0,821 | 0,854 | **0,545** | 0,655 |
+| 2048 | 5,352 | 4,439 | 3,802 | **3,480** | 3,503 |
+| 4096 | 44,09 | 41,19 | 38,44 | 31,99 | **30,25** |
+
+- Lõi mặc định đổi sang 7×7 (`synbit/ndarray.py`, `TILE`): nhanh hơn 4×4 khoảng 37% ở 1024², 35% ở 2048², 27% ở 4096² (4,3 TFLOP/s ở 4096²). 8×8 nhỉnh hơn ở cạnh rất lớn, nhưng kém ở 1024 nên chọn 7.
+- Qua đường `@` có tải kết quả (`tile_size_ab.py`): CUDA 1024: 2,29 → 1,99 ms; 1500: 5,11 → 4,61; 2048: 10,33 → 8,40; 3000: 28,2 → 25,1. Vulkan ngang hoặc hơi nhanh hơn (3000: 61,0 → 53,7), 2048 lệch dưới 3%.
+- Bây giờ nhanh hơn CUDA viết tay chia ô 16×16 (1024: 0,83–0,93; 2048: 6,5 ms) mà vẫn có kiểm tra biên, ngân sách vòng lặp và kết quả giống từng bit.

@@ -1,4 +1,6 @@
 """Tests for synbit.checker: static checks, line numbers, hints, and equivalence verification."""
+from __future__ import annotations  # kernel annotations (index, f32s) are names Python < 3.14 cannot resolve
+
 import json
 from pathlib import Path
 import tempfile
@@ -6,6 +8,7 @@ import unittest
 
 import numpy as np
 
+from machine import BACKENDS
 from synbit import checker
 
 
@@ -156,7 +159,7 @@ class EquivalenceCheckTests(unittest.TestCase):
         words = np.array([-3, 4], dtype=np.int32).view(np.uint32)
         original = words.copy()
         case = (len(words), [], [words])
-        res = checker.check_equivalence(ref, src, [case, case], backends=("cpu", "gpu", "vulkan"))
+        res = checker.check_equivalence(ref, src, [case, case], backends=BACKENDS)
         self.assertTrue(res.ok, res.as_dict())
         self.assertEqual(res.cases_run, 2)
         np.testing.assert_array_equal(words, original)

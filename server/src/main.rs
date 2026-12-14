@@ -9,9 +9,9 @@
 //!   Xác thực bằng Authorization Bearer và SYNBIT_TOKEN.
 //!
 //! synbit-server --program kernel.json --table table.bin [--listen 127.0.0.1:8080]
-//!     [--backend gpu|cpu] [--device 0] [--max-batch 65536] [--max-wait-us 200]
+//!     [--backend gpu|vulkan|cpu] [--device 0] [--max-batch 65536] [--max-wait-us 200]
 //!     [--reduce reduce.json] [--split-threads 0]
-//!     [--fields N] [--pipeline-depth 1|2]
+//!     [--fields N] [--pipeline-depth 1|2] [--then next.json]...
 //!     [--request-timeout-ms 30000] [--max-queue 0] [--max-body-bytes 16777216]
 //!     [--shutdown-timeout-ms 5000]
 mod batcher;
@@ -47,6 +47,8 @@ struct Service {
     admin: Option<String>,
     table_gate: tokio::sync::RwLock<()>,
     depth: usize,
+    /// Chained programs after the first.
+    stages: usize,
     returns: String,
     max_batch: usize,
     request_timeout: Option<Duration>,
@@ -581,6 +583,7 @@ fn handle_info(service: &Service) -> Response<Full<Bytes>> {
         "max_batch": service.max_batch,
         "max_body_bytes": service.max_body_bytes,
         "pipeline_depth": service.depth,
+        "stages": service.stages,
         "auth": service.token.is_some(),
         "table_replace": service.admin.is_some(),
     });
@@ -606,7 +609,9 @@ async fn handle(service: Arc<Service>, request: Request<Incoming>) -> Response<F
     }
 }
 
-fn options() -> Result<HashMap<String, String>> {
+/// Named options, and the `--then` programs in the order given.
+fn options() -> Result<(HashMap<String, String>, Vec<String>)> {
+    let mut then = Vec::new();
     let mut options: HashMap<String, String> = [
         ("--listen", "127.0.0.1:8080"),
         ("--backend", "gpu"),
@@ -625,14 +630,18 @@ fn options() -> Result<HashMap<String, String>> {
     let mut args = std::env::args().skip(1);
     while let Some(name) = args.next() {
         if !options.contains_key(&name)
-            && !["--program", "--table", "--reduce", "--fields"].contains(&name.as_str())
+            && !["--program", "--table", "--reduce", "--fields", "--then"].contains(&name.as_str())
         {
             return Err(format!("unknown option {name}"));
         }
         let value = args.next().ok_or(format!("{name} needs a value"))?;
-        options.insert(name, value);
+        if name == "--then" {
+            then.push(value);
+        } else {
+            options.insert(name, value);
+        }
     }
-    Ok(options)
+    Ok((options, then))
 }
 
 /// Parse an option straight into the type that holds it, so an out of range
@@ -646,17 +655,20 @@ where
     text.parse().map_err(|e| format!("{name}: {e}"))
 }
 
-fn config(options: &HashMap<String, String>) -> Result<(batcher::Config, String)> {
+fn load_program(name: &str, path: &str) -> Result<Program> {
+    let bytes = std::fs::read(path).map_err(|e| format!("{name} {path}: {e}"))?;
+    serde_json::from_slice(&bytes).map_err(|e| format!("{name} {path}: {e}"))
+}
+
+fn config(options: &HashMap<String, String>, then: &[String]) -> Result<(batcher::Config, String)> {
     let get = |name: &str| options.get(name).ok_or(format!("missing {name}"));
-    let read = |name: &str| std::fs::read(get(name)?).map_err(|e| format!("{name}: {e}"));
-    let program = |name: &str| -> Result<Program> {
-        serde_json::from_slice(&read(name)?).map_err(|e| format!("{name}: {e}"))
-    };
+    let program = |name: &str| load_program(name, get(name)?);
     let reduce = match options.contains_key("--reduce") {
         true => Some(program("--reduce")?),
         false => None,
     };
-    let bytes = read("--table")?;
+    let then = then.iter().map(|path| load_program("--then", path)).collect::<Result<_>>()?;
+    let bytes = std::fs::read(get("--table")?).map_err(|e| format!("--table: {e}"))?;
     if bytes.len() % 4 != 0 {
         return Err("--table: size is not a multiple of 4 bytes".into());
     }
@@ -669,6 +681,10 @@ fn config(options: &HashMap<String, String>) -> Result<(batcher::Config, String)
         "gpu" => {
             let dev: i32 = number(options, "--device")?;
             (batcher::Backend::Gpu(dev), format!("gpu:{dev}"))
+        }
+        "vulkan" => {
+            let dev: i32 = number(options, "--device")?;
+            (batcher::Backend::Vulkan(dev), format!("vulkan:{dev}"))
         }
         other => return Err(format!("unknown backend {other}")),
     };
@@ -690,6 +706,7 @@ fn config(options: &HashMap<String, String>) -> Result<(batcher::Config, String)
             depth: number(options, "--pipeline-depth")?,
             program,
             reduce,
+            then,
             table,
             backend,
             max_batch,
@@ -724,13 +741,13 @@ async fn shutdown_signal() {
 
 #[tokio::main]
 async fn main() -> Result<()> {
-    let options = options()?;
+    let (options, then) = options()?;
     let request_timeout_ms = number::<u64>(&options, "--request-timeout-ms")?;
     let max_queue = number::<usize>(&options, "--max-queue")?;
     let max_body_bytes = number::<usize>(&options, "--max-body-bytes")?;
     let shutdown_timeout_ms = number::<u64>(&options, "--shutdown-timeout-ms")?;
 
-    let (config, backend_label) = config(&options)?;
+    let (config, backend_label) = config(&options, &then)?;
     let arguments: Vec<String> = config.program.arrays.iter().skip(1).take(config.fields).cloned().collect();
     if arguments.len() != config.fields || config.fields == 0 {
         return Err("--fields does not match the program's arrays".into());
@@ -752,11 +769,13 @@ async fn main() -> Result<()> {
         }
     }
     let returns = config
-        .reduce
-        .as_ref()
+        .then
+        .last()
+        .or(config.reduce.as_ref())
         .unwrap_or(&config.program)
         .returns
         .clone();
+    let stages = config.then.len();
     let max_batch = config.max_batch;
     let metrics = Arc::new(Metrics::default());
     let (queue, worker) = batcher::start(config, metrics.clone())?;
@@ -774,6 +793,7 @@ async fn main() -> Result<()> {
         admin,
         table_gate: tokio::sync::RwLock::new(()),
         depth,
+        stages,
         returns,
         max_batch,
         request_timeout: (request_timeout_ms > 0).then(|| Duration::from_millis(request_timeout_ms)),

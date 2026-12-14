@@ -10,6 +10,7 @@ import unittest
 
 import numpy as np
 
+from machine import needs
 from synbit import cpu_ref, rust_core
 from synbit.compiler import compile_source
 from synbit.isa import Program, pack
@@ -69,6 +70,7 @@ def irreducible():
     ], [1], 4, ["u32"], [], "u32")
 
 
+@needs("vulkan")
 class VulkanLongLoops(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

@@ -13,6 +13,7 @@ from synbit.backends import Runner  # noqa: E402
 from synbit.compiler import compile_kernel, compile_source  # noqa: E402
 from synbit.cuda import Gpu  # noqa: E402
 from synbit.isa import Program, VerifyError, pack, verify  # noqa: E402
+from machine import CARDS  # noqa: E402
 
 INT_OPS = """
 def f(i: index, a: i32s, b: i32s, out: i32s) -> None:
@@ -62,10 +63,11 @@ def as_u32(a):
 
 
 class Programs(unittest.TestCase):
-    MODES = ("interp", "native")
+    # Both are CUDA; without it only the CPU sides of these programs are checked.
+    MODES = ("interp", "native") if "gpu" in CARDS else ()
     @classmethod
     def setUpClass(cls):
-        cls.gpu = Gpu()
+        cls.gpu = Gpu() if "gpu" in CARDS else None
 
     def all_backends(self, program, n, scalars, arrays):
         """Run on CPU reference, GPU interpreter, GPU native; return the CPU result."""

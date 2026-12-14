@@ -1,8 +1,11 @@
+from __future__ import annotations  # `index` and `i32s` in the kernel are not Python names
+
 import os
 import sys
 import unittest
 
 import numpy as np
+from machine import needs
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from synbit.serve import BatchServer  # noqa: E402
@@ -21,6 +24,7 @@ def lookup(q: index, data: i32s, queries: i32s) -> i32:  # noqa: F821
     return lo
 
 
+@needs("gpu")
 class BatchServerTest(unittest.TestCase):
     def setUp(self):
         rng = np.random.default_rng(7)

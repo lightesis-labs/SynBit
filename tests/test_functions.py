@@ -4,10 +4,9 @@ import unittest
 
 import numpy as np
 
+from machine import BACKENDS
 from synbit import compiler, rust_core
 from synbit.compiler import CompileError
-
-BACKENDS = ("cpu", "gpu", "vulkan")
 
 
 def bits(values):
@@ -35,6 +34,14 @@ def run_f32(program, arrays, backend="cpu"):
     return rust_core.run(program, len(arrays[0]), arrays=[bits(a) for a in arrays], backend=backend).view(np.float32)
 
 
+def run_everywhere(program, n, arrays=()):
+    """The output on every backend of this machine, which must be the same words."""
+    first, *others = [rust_core.run(program, n, arrays=[a.copy() for a in arrays], backend=b) for b in BACKENDS]
+    for backend, got in zip(BACKENDS[1:], others):
+        np.testing.assert_array_equal(got, first, err_msg=backend)
+    return first
+
+
 def same_up_to_nan(a, b):
     return bool(np.all((a.view(np.uint32) == b.view(np.uint32)) | (np.isnan(a) & np.isnan(b))))
 
@@ -57,7 +64,7 @@ def k(t: index, a: i32s, x: f32s) -> f32:
         program = compile_both(source)
         a = np.array([3, 5, 9], np.int32)
         x = np.arange(12, dtype=np.float32)
-        got = rust_core.run(program, 12, arrays=[bits(a), bits(x)]).view(np.float32)
+        got = run_everywhere(program, 12, [bits(a), bits(x)]).view(np.float32)
         want = x * x + np.array([next((j for j, v in enumerate(a) if v > t), -1) for t in range(12)], np.float32)
         np.testing.assert_array_equal(got, want)
 
@@ -74,7 +81,7 @@ def k(t: index) -> i32:
     w = 100
     return twice(t) + bump(w) + w
 """
-        got = rust_core.run(compile_both(source), 6).view(np.int32)
+        got = run_everywhere(compile_both(source), 6).view(np.int32)
         np.testing.assert_array_equal(got, [((t + 1) * 2 + 1) * 2 + 202 + 100 for t in range(6)])
 
     def test_helper_in_loop_condition_is_reevaluated(self):
@@ -88,7 +95,7 @@ def k(t: index) -> i32:
         n += 2
     return n
 """
-        got = rust_core.run(compile_both(source), 8).view(np.int32)
+        got = run_everywhere(compile_both(source), 8).view(np.int32)
         np.testing.assert_array_equal(got, [5 if t % 2 else 6 for t in range(5)] + [5, 6, 7])
 
     def test_helper_without_result_writes_arrays(self):
@@ -115,7 +122,7 @@ def find(n: i32) -> i32:
 def k(t: index) -> i32:
     return find(t)
 """
-        got = rust_core.run(compile_both(source), 60).view(np.int32)
+        got = run_everywhere(compile_both(source), 60).view(np.int32)
         for t in range(60):
             want = next((i * 100 + j for i in range(1, 20) for j in range(1, 20) if i * j == t and i <= j), 0)
             self.assertEqual(got[t], want)
@@ -195,10 +202,7 @@ class MathLibrary(unittest.TestCase):
         py = np.array(cpu_ref.run(program, len(small), arrays=[bits(small)]), np.uint32)
         self.assertTrue(np.array_equal(py, want[:4000]), "python reference")
         for backend in BACKENDS:
-            try:
-                got = run_f32(program, [x], backend).view(np.uint32)
-            except rust_core.RustError as error:
-                self.skipTest(f"{backend} unavailable: {error}")
+            got = run_f32(program, [x], backend).view(np.uint32)
             bad = np.flatnonzero(got != want)
             self.assertEqual(len(bad), 0, f"{backend}: {[hex(v) for v in x.view(np.uint32)[bad[:5]]]}")
 
@@ -236,7 +240,7 @@ class MathLibrary(unittest.TestCase):
         self.assertTrue(same_up_to_nan(run_f32(unary("abs"), [x]), np.abs(x)))
         ints = np.array([-5, 0, 7, -2**31], np.int32)
         program = compile_both("def k(t: index, a: i32s) -> i32:\n    return abs(a[t])\n")
-        np.testing.assert_array_equal(rust_core.run(program, 4, arrays=[bits(ints)]).view(np.int32), np.abs(ints))
+        np.testing.assert_array_equal(run_everywhere(program, 4, [bits(ints)]).view(np.int32), np.abs(ints))
 
     def test_ceil_is_exact_including_signed_zero(self):
         x = np.array([-2.5, -0.0, 0.0, 0.3, 7.0, 1e9, -1e9, np.nan, np.inf, -np.inf, -0.5, 8388608.5, -8388607.5], np.float32)
@@ -266,10 +270,7 @@ class MathLibrary(unittest.TestCase):
             program = unary(name)
             reference = run_f32(program, [np.abs(x) if name in ("sqrt", "log") else np.clip(x, -80, 80) if name == "exp" else x])
             for backend in BACKENDS[1:]:
-                try:
-                    got = run_f32(program, [np.abs(x) if name in ("sqrt", "log") else np.clip(x, -80, 80) if name == "exp" else x], backend)
-                except rust_core.RustError as error:
-                    self.skipTest(f"{backend} unavailable: {error}")
+                got = run_f32(program, [np.abs(x) if name in ("sqrt", "log") else np.clip(x, -80, 80) if name == "exp" else x], backend)
                 self.assertTrue(same_up_to_nan(got, reference), f"{name} on {backend}")
 
 

@@ -6,7 +6,11 @@ independently so the two can be checked against each other.
 """
 from dataclasses import dataclass, field
 
-MAX_REGS = 64
+# Registers: a program with up to LEGACY_REGS registers is written in the older formats;
+# one that needs more is written as format v6, up to MAX_REGS (an instruction names a
+# register with 8 bits).
+LEGACY_REGS = 64
+MAX_REGS = 256
 MAX_ARRAYS = 8
 MAX_SCALARS = 16
 # Shared memory (bitmap v5): up to 8 arrays of 32-bit words per group, 16 KiB in total
@@ -69,6 +73,8 @@ _OPS = [
     ("SLOAD",  "rhr", ""),  # bitmap v5: d = shared[a][R(b)]
     ("SSTORE", "rhr", ""),  # bitmap v5: shared[a][R(b)] = d
     ("BARRIER", "---", ""),  # bitmap v5: wait for the threads of the group that have not ended
+    ("POPC", "rr-", "R(d) = (u32)__popc(R(a));"),  # bitmap v7: number of set bits
+    ("DP4A", "rrr", "R(d) = dp4a_c(R(a), R(b));"),  # bitmap v7: dot product of 4 signed bytes
 ]
 
 NAMES = [o[0] for o in _OPS]
@@ -108,6 +114,17 @@ __device__ __forceinline__ u32 fsqrt_c(u32 v) {
 }
 __device__ __forceinline__ u32 f2u(float f) {
   return (f >= 0.0f && f < 4294967296.0f) ? (u32)f : 0u;
+}
+__device__ __forceinline__ u32 dp4a_c(u32 a, u32 b) {
+#if __CUDA_ARCH__ >= 610
+  int sum;
+  asm("dp4a.s32.s32 %0, %1, %2, %3;" : "=r"(sum) : "r"(a), "r"(b), "r"(0));
+  return (u32)sum;
+#else
+  int sum = 0;
+  for (int k = 0; k < 32; k += 8) sum += (int)(signed char)(a >> k) * (int)(signed char)(b >> k);
+  return (u32)sum;
+#endif
 }
 """
 

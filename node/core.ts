@@ -38,6 +38,7 @@ export interface NativeBridge {
   runDirect(json: string, buffers: TypedArray32[], out: TypedArray32): string;
   vulkanSteps(json: string, buffers: TypedArray32[]): string;
   vulkanResident(json: string, data?: TypedArray32 | null): string;
+  cudaResident(json: string, data?: TypedArray32 | null): string;
 }
 
 export class SynBitError extends Error {

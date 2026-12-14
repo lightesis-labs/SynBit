@@ -127,6 +127,10 @@ func (s *Session) Download(b *Buffer, into []uint32) error {
 	if len(into) != b.words {
 		return fmt.Errorf("synbit core: download into %d words, buffer has %d", len(into), b.words)
 	}
+	if b.words == 0 {
+		// Nothing to copy; faults of queued launches are still reported.
+		return s.call(map[string]any{"op": "flush"}, nil)
+	}
 	return s.call(map[string]any{"op": "download", "id": b.id}, into)
 }
 
@@ -197,11 +201,13 @@ func (s *Session) launch(p *Program, n int, scalars []uint32, arrays []*Buffer, 
 		out.words = 0
 		return err
 	}
-	// With no threads nothing was launched, so the core has not built the kernel.
-	if n > 0 {
-		key.built = true
-	}
 	out.words = n
+	// With no threads nothing was launched: the core has not built the kernel and
+	// keeps no output, so the empty array is stored here.
+	if n == 0 {
+		return s.write(out, nil)
+	}
+	key.built = true
 	return nil
 }
 

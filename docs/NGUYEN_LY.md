@@ -85,7 +85,7 @@ Cách xử lý: SynBit có ba lệnh `atomic_add`, `atomic_min`, `atomic_max`, b
 
 ## 4. Bộ lệnh và các lớp bảo vệ
 
-Chương trình SynBit là một dãy lệnh, mỗi lệnh dài 32 bit. Mỗi chương trình có tối đa 64 thanh ghi (ô nhớ tạm), 8 mảng và 16 số vô hướng (nguồn: `synbit/isa.py`).
+Chương trình SynBit là một dãy lệnh, mỗi lệnh dài 32 bit. Mỗi chương trình có tối đa 256 thanh ghi (ô nhớ tạm; một lệnh gọi thanh ghi bằng 8 bit), 8 mảng và 16 số vô hướng (nguồn: `synbit/isa.py`).
 
 Trước khi chạy, chương trình qua nhiều lớp bảo vệ:
 
@@ -94,7 +94,8 @@ Trước khi chạy, chương trình qua nhiều lớp bảo vệ:
 | **Trình kiểm tra** | Soát kiểu dữ liệu, chỉ số thanh ghi, đích nhảy có hợp lệ không. Chương trình sai bị từ chối trước khi chạy. |
 | **Kiểm tra biên mảng** | Đọc hay ghi ngoài mảng không làm hỏng bộ nhớ mà dừng với mã lỗi rõ ràng. |
 | **Ngân sách vòng lặp** | Vòng lặp chạy quá lâu bị dừng, tránh treo card. Phần kiểm tra này tốn khoảng 9% thời gian ở bài 15 quân hậu và được giữ lại vì là bắt buộc. |
-| **Dùng lại thanh ghi** | Khi chương trình dùng quá 64 biến, bộ phân tích tự dùng lại các thanh ghi không còn cần nữa (`registers.rs`). Chương trình cũ không đổi một byte. |
+| **Dùng lại thanh ghi** | Khi chương trình dùng quá 64 biến, bộ phân tích tự dùng lại các thanh ghi không còn cần nữa (`registers.rs`). Chương trình vừa trong 64 thanh ghi không đổi một byte; chỉ chương trình thật sự cần hơn 64 (tới 256) mới được lưu ở **phiên bản 6** của định dạng, ảnh mang nhãn phiên bản thấp hơn mà khai báo hơn 64 thanh ghi bị từ chối như ảnh hỏng. |
+| **Đếm bit và nhân 8 bit** | `popcount(x)` đếm số bit 1 (lệnh 49); `dot4(a, b)` nhân từng cặp trong 4 số 8 bit có dấu của hai từ rồi cộng lại (lệnh 50), dùng cho vector nén. Chương trình có một trong hai lệnh được lưu ở **phiên bản 7**. Card NVIDIA đời từ 6.1 dùng lệnh `dp4a` của phần cứng, đời cũ hơn cộng từng byte; kết quả giống nhau (`tests/test_popc_dp4a.py`). |
 
 **Quy tắc giữ tương thích:** định dạng phiên bản 2 và số thứ tự các lệnh (0 đến 41) không bao giờ đổi. Chỉ khi chương trình dùng lệnh nguyên tử (số 42 đến 44) thì mới được lưu thành phiên bản 3. Mọi thay đổi định dạng phải đi qua một bước chuyển phiên bản rõ ràng (đây là quy tắc trong `AGENTS.md`).
 
@@ -169,6 +170,6 @@ Việc so từng bit giữa CPU, CUDA, Vulkan và Python là phần khó nhất 
 - Mới đo trên Windows 11 với card NVIDIA RTX 4070 (driver 610.88), Linux chỉ qua WSL2. Chưa thử card AMD, Intel, macOS và máy Linux thật.
 - PTX mới dùng bộ lệnh nền (PTX 7.0, sm_50). Chưa dùng tensor core hay lệnh riêng của từng đời card. Vùng nhớ dùng chung của nhóm luồng đã có ([SHARED.md](SHARED.md)).
 - Hệ điều hành vẫn có bộ giám sát giờ, cắt kernel chạy quá lâu.
-- Mỗi chương trình tối đa 64 thanh ghi (sau khi dùng lại), 8 mảng và 16 số vô hướng.
+- Mỗi chương trình tối đa 256 thanh ghi (sau khi dùng lại; quá 64 thì lưu ở định dạng phiên bản 6, thanh ghi nhiều làm card chạy ít luồng cùng lúc hơn), 8 mảng và 16 số vô hướng.
 - Việc đơn giản trên mảng nhỏ: NumPy nhanh hơn.
 - Chế độ `cpu` mặc định là bộ thông dịch để đối chiếu, không nhanh. Máy có ISPC thì gọi từ Python sẽ chạy nhanh hơn nhiều với phần lớn chương trình các luồng độc lập ([chi tiết](TONG_QUAN_KY_THUAT.md#chạy-nhanh-trên-cpu-bằng-ispc)).

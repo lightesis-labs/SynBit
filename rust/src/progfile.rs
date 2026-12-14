@@ -1,6 +1,6 @@
 //! A program as compact bytes: little-endian words ending in a CRC32.
 //! synbit/progfile.py is the independent reference.
-use crate::{verify, Program, Result};
+use crate::{verify, Program, Result, LEGACY_REGS};
 const MAGIC: u32 = 0x54494253;
 const TYPES: [&str; 4] = ["none", "i32", "u32", "f32"];
 
@@ -19,14 +19,22 @@ fn type_bits(types: &[String]) -> u32 {
         bits | ((TYPES.iter().position(|s| s == t).unwrap() as u32) << (2 * i))
     })
 }
-fn version(code: &[u32], shared: &[u32]) -> u32 {
+fn version(code: &[u32], shared: &[u32], n_regs: usize) -> u32 {
     // v3 adds the atomics (42-44), v4 adds SQRT (45), v5 shared memory (46-48)
     // with the shared array sizes in the header. A program is written with the
-    // lowest version that holds all its opcodes.
+    // lowest version that holds all its opcodes. v6 has the v5 header and lets a program
+    // use more than LEGACY_REGS registers. v7 (same header) adds POPC/DP4A (49-50).
+    let top = code.iter().map(|word| word & 255).max().unwrap_or(0);
+    if top >= 49 {
+        return 7;
+    }
+    if n_regs > LEGACY_REGS {
+        return 6;
+    }
     if !shared.is_empty() {
         return 5;
     }
-    match code.iter().map(|word| word & 255).max().unwrap_or(0) {
+    match top {
         46.. => 5,
         45 => 4,
         42.. => 3,
@@ -35,7 +43,7 @@ fn version(code: &[u32], shared: &[u32]) -> u32 {
 }
 pub fn to_words(p: &Program) -> Result<Vec<u32>> {
     verify(p)?;
-    let v = version(&p.code, &p.shared);
+    let v = version(&p.code, &p.shared, p.n_regs);
     let mut words = vec![
         MAGIC,
         v,
@@ -59,7 +67,7 @@ pub fn to_words(p: &Program) -> Result<Vec<u32>> {
     Ok(words)
 }
 pub fn from_words(w: &[u32]) -> Result<Program> {
-    if w.len() < 12 || w[0] != MAGIC || !matches!(w[1], 2..=5) {
+    if w.len() < 12 || w[0] != MAGIC || !matches!(w[1], 2..=7) {
         return Err("not a SynBit program".into());
     }
     let head = if w[1] >= 5 {
@@ -98,9 +106,9 @@ pub fn from_words(w: &[u32]) -> Result<Program> {
         array_names: vec![],
         shared: w[12.min(head)..head].to_vec(),
     };
-    let needed = version(&p.code, &p.shared);
+    let needed = version(&p.code, &p.shared, p.n_regs);
     if w[1] < needed {
-        return Err(format!("opcode requires program format v{needed}"));
+        return Err(format!("program requires format v{needed}"));
     }
     verify(&p)?;
     Ok(p)

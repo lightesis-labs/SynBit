@@ -19,7 +19,7 @@ import struct
 import textwrap
 
 from .desugar import DesugarError, is_shared_declaration, locals_of, prepare
-from .isa import ATOMICS, MAX_REGS, MAX_SHARED, MAX_SHARED_WORDS, Program, pack, verify
+from .isa import ATOMICS, LEGACY_REGS, MAX_REGS, MAX_SHARED, MAX_SHARED_WORDS, Program, pack, verify
 from .registers import compact
 
 SCALARS = ("i32", "u32", "f32")
@@ -197,6 +197,8 @@ class _Compiler:
                 r = self._reg()
                 self.emit("LEN", r, slot)
                 return r, "i32"
+            if name == "popcount":  # number of set bits (opcode 49, bitmap v7)
+                return self.unary("POPC", self.bits(node.args[0], name)), "i32"
             if name == "sqrt":  # correctly rounded square root (opcode 45, bitmap v4)
                 v, t = self.expr(node.args[0], "f32")
                 if t != "f32":
@@ -212,7 +214,20 @@ class _Compiler:
                 if t == "f32":
                     return self.unary("F2I" if name == "i32" else "F2U", v), name
                 return v, name  # i32 <-> u32 keeps the bits
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "dot4" \
+                and len(node.args) == 2 and not node.keywords:  # opcode 50, bitmap v7
+            a, b = (self.bits(arg, "dot4") for arg in node.args)
+            r = self._reg()
+            self.emit("DP4A", r, a, b)
+            return r, "i32"
         raise CompileError(f"unsupported expression: {ast.dump(node)[:80]}")
+
+    def bits(self, node, function):
+        """The register of an i32 or u32 argument that `function` reads as a bit pattern."""
+        v, t = self.expr(node, "i32")
+        if t == "f32":
+            raise CompileError(f"{function}() takes integers")
+        return v
 
     def unary(self, op, v):
         r = self._reg()
@@ -507,14 +522,17 @@ class _Compiler:
                 a, b = target & 255, target >> 8
             code.append((op, reg(d), reg(a), reg(b)))
         n_regs = base + n
-        if n_regs > MAX_REGS:
+        if n_regs > LEGACY_REGS:
             code, n_regs = compact(code, 1 + len(self.scalars))
+        if n_regs > LEGACY_REGS:
+            # Still more than the older formats hold: load each constant just before the
+            # instruction that uses it, into a short-lived register, instead of holding
+            # them all. Keep that version only if it needs fewer registers.
+            again, count = compact(self.constants_at_use(base), 1 + len(self.scalars))
+            if count < n_regs:
+                code, n_regs = again, count
         if n_regs > MAX_REGS:
-            # Still too many: load each constant just before the instruction that
-            # uses it, into a short-lived register, instead of holding them all.
-            code, n_regs = compact(self.constants_at_use(base), 1 + len(self.scalars))
-            if n_regs > MAX_REGS:
-                raise CompileError("kernel needs too many registers")
+            raise CompileError("kernel needs too many registers")
         words = [pack(*instruction) for instruction in code]
         return verify(Program(words, self.consts, n_regs, self.scalars,
                               [t for _, t in self.arrays.values()], self.returns, budget,

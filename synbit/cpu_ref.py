@@ -51,7 +51,14 @@ def _sqrt(a):
     return _b(np.float32(math.sqrt(x)))
 
 
+def _dp4a(a, b):
+    """Dot product of the four signed bytes of two words."""
+    pairs = zip(a.to_bytes(4, "little"), b.to_bytes(4, "little"))
+    return sum((x - 256 * (x > 127)) * (y - 256 * (y > 127)) for x, y in pairs)
+
+
 _BIN = {
+    "DP4A": lambda a, b: _dp4a(int(a), int(b)),
     "ADD": lambda a, b: a + b, "SUB": lambda a, b: a - b, "MUL": lambda a, b: a * b,
     "IDIV": lambda a, b: _s(a) // _s(b) if b else 0,
     "IMOD": lambda a, b: _s(a) % _s(b) if b else 0,
@@ -73,6 +80,7 @@ _UN = {
     "F2I": lambda a: int(_f(a)) if -2.0**31 <= float(_f(a)) < 2.0**31 else 0,
     "F2U": lambda a: int(_f(a)) if 0 <= float(_f(a)) < 2.0**32 else 0,
     "SQRT": _sqrt,
+    "POPC": lambda a: bin(int(a)).count("1"),
 }
 
 

@@ -19,7 +19,14 @@ export {
 } from "./core.ts";
 export { CompileSyntaxError, parseJsModule } from "./parser.ts";
 export { DesugarError, prepareJsTree } from "./desugar.ts";
-export { VulkanSession, type DeviceBuffer } from "./resident.ts";
+export {
+  CudaSession,
+  VulkanSession,
+  type DeviceBuffer,
+  type Fold,
+  type Groups,
+  type ResidentSession,
+} from "./resident.ts";
 export {
   SynbitServerClient,
   SynbitServerError,

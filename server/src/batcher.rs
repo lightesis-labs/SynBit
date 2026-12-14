@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
-use synbit_core::{cpu, gpu, Program, Result};
+use synbit_core::{cpu, gpu, vulkan, Program, Result};
 use tokio::sync::{mpsc, oneshot};
 
 #[derive(Clone, Debug)]
@@ -100,7 +100,9 @@ impl Metrics {
 #[derive(Clone, Copy)]
 pub enum Backend {
     Gpu(i32),
-    /// The reference interpreter on one core: for correctness, not for speed.
+    /// Any adapter with a Vulkan driver (AMD, Intel, NVIDIA, integrated).
+    Vulkan(i32),
+    /// The Rust interpreter, on all cores when the program allows it.
     Cpu,
 }
 
@@ -110,6 +112,9 @@ pub struct Config {
     pub program: Program,
     /// Optional second pass; see [`Split`].
     pub reduce: Option<Program>,
+    /// Programs run in order on each batch's answers, which never leave the
+    /// card between them; see [`gpu::check_chain`].
+    pub then: Vec<Program>,
     pub table: Vec<u32>,
     pub backend: Backend,
     pub max_batch: usize,
@@ -157,6 +162,68 @@ fn zeros(len: usize) -> Result<Vec<u32>> {
 enum Engine {
     Gpu(Box<gpu::BatchPipeline>, Option<Split>),
     Cpu(Program, Vec<Vec<u32>>, Option<Split>),
+    Vulkan(Box<Kept>, Option<Split>),
+}
+
+/// The table stays on the adapter; each batch sends its request columns.
+/// Array ids: 0 holds the answers, 1.. the program's arrays in order.
+struct Kept {
+    session: vulkan::Resident,
+    program: Program,
+    ids: Vec<u64>,
+    /// Zeros sent to the scratch arrays before each split batch.
+    scratch: Vec<u32>,
+}
+
+impl Kept {
+    fn batch(&mut self, values: &[u32], fields: usize, split: Option<&Split>, then: &[Program]) -> Result<Vec<u32>> {
+        let rows = values.len() / fields;
+        for j in 0..fields {
+            let column: Vec<u32> = values[j..].iter().step_by(fields).copied().collect();
+            self.session.upload(self.ids[j + 1], &column)?;
+        }
+        let mut output = vec![0; rows];
+        match split {
+            None => self.session.run(0, Some(&self.program), rows as u32, &[], &self.ids, 0, false)?,
+            Some(split) => {
+                for &id in &self.ids[fields + 1..] {
+                    self.session.upload(id, &self.scratch)?;
+                }
+                let parts = split.parts(rows);
+                let scalars = [parts as u32];
+                // Its returns are discarded; the answers come from the reduce pass.
+                self.session.run(0, Some(&self.program), (rows * parts) as u32, &scalars, &self.ids, 0, false)?;
+                self.session.run(1, Some(&split.reduce), rows as u32, &scalars, &self.ids, 0, false)?;
+            }
+        }
+        // Array ids after the program's arrays hold the answers of each stage.
+        let mut answers = 0;
+        for (index, stage) in then.iter().enumerate() {
+            let next = (self.ids.len() + 1 + index) as u64;
+            let inputs = if stage.arrays.len() == 2 { vec![self.ids[0], answers] } else { vec![answers] };
+            self.session.run(2 + index as u64, Some(stage), rows as u32, &[], &inputs, next, false)?;
+            answers = next;
+        }
+        self.session.download(answers, &mut output)?;
+        Ok(output)
+    }
+}
+
+/// The chained programs on the interpreter: each reads the answers before it.
+fn chain_on_cpu(then: &[Program], table: &mut Vec<u32>, mut answers: Vec<u32>) -> Result<Vec<u32>> {
+    for stage in then {
+        let rows = answers.len() as u32;
+        answers = if stage.arrays.len() == 2 {
+            // The table is lent to this run and taken back even when it fails.
+            let mut inputs = [std::mem::take(table), answers];
+            let next = cpu::run(stage, rows, &[], &mut inputs);
+            *table = std::mem::take(&mut inputs[0]);
+            next?
+        } else {
+            cpu::run(stage, rows, &[], &mut [answers])?
+        };
+    }
+    Ok(answers)
 }
 
 impl Engine {
@@ -169,13 +236,12 @@ impl Engine {
         }
         for p in std::iter::once(program).chain(&config.reduce) {
             synbit_core::verify(p)?;
-            for &word in &p.code {
-                let (op, _, array, _) = synbit_core::unpack(word);
-                if matches!(op, 38 | 42..=44) && array == 0 {
-                    return Err("batch table must be read-only".into());
-                }
+            if gpu::writes_first_array(p) {
+                return Err("batch table must be read-only".into());
             }
         }
+        let answers = config.reduce.as_ref().unwrap_or(program);
+        gpu::check_chain(&program.arrays[0], &answers.returns, &config.then)?;
         let split = if let Some(reduce) = &config.reduce {
             if count < fields + 2 || program.scalars.len() != 1 {
                 return Err("split kernel needs (table, requests, scratch...) and one scalar: parts".into());
@@ -185,6 +251,8 @@ impl Engine {
             }
             let target = match (config.backend, config.split_threads) {
                 (Backend::Gpu(device), 0) => gpu::in_flight_threads(device)?,
+                // Vulkan has no query for this: fill at least one batch.
+                (Backend::Vulkan(_), 0) => max_batch,
                 (_, n) => n.max(1),
             };
             Some(Split { reduce: reduce.clone(), target, table_len })
@@ -204,18 +272,27 @@ impl Engine {
                 }
                 Ok(Self::Cpu(program.clone(), arrays, split))
             }
+            Backend::Vulkan(device) => {
+                let mut session = vulkan::Resident::open(device)?;
+                session.upload(1, &table)?;
+                let ids = (1..=count as u64).collect();
+                let scratch = if split.is_some() { zeros(width)? } else { Vec::new() };
+                let kept = Kept { session, program: program.clone(), ids, scratch };
+                Ok(Self::Vulkan(Box::new(kept), split))
+            }
             Backend::Gpu(device) => {
-                let pipe = gpu::BatchPipeline::open(program, config.reduce.as_ref(), &table,
-                    fields, max_batch, width, device, config.depth)?;
+                let pipe = gpu::BatchPipeline::open(program, config.reduce.as_ref(), &config.then,
+                    &table, fields, max_batch, width, device, config.depth)?;
                 Ok(Self::Gpu(Box::new(pipe), split))
             }
         }
     }
 
     /// None nghĩa là lô đang chạy trên card, cần gọi finish trước khi dùng lại chỗ.
-    fn submit(&mut self, slot: usize, values: &[u32], fields: usize) -> Result<Option<Vec<u32>>> {
+    fn submit(&mut self, slot: usize, values: &[u32], fields: usize, then: &[Program]) -> Result<Option<Vec<u32>>> {
         let rows = values.len() / fields;
         match self {
+            Engine::Vulkan(kept, split) => kept.batch(values, fields, split.as_ref(), then).map(Some),
             Engine::Gpu(pipe, split) => {
                 let parts = split.as_ref().map_or(1, |s| s.parts(rows));
                 pipe.submit(slot, values, parts)?;
@@ -237,7 +314,7 @@ impl Engine {
                         cpu::run(&split.reduce, rows as u32, &[parts as u32], arrays)?
                     }
                 };
-                Ok(Some(output))
+                chain_on_cpu(then, &mut arrays[0], output).map(Some)
             }
         }
     }
@@ -392,7 +469,7 @@ pub fn start(
                 }
             }
             let job = Pending { slot, started: Instant::now(), requests: active, rows: values.len() / fields };
-            match engine.submit(slot, &values, fields) {
+            match engine.submit(slot, &values, fields, &config.then) {
                 Ok(Some(out)) => job.reply(Ok(out), &metrics, fields),
                 Err(error) => job.reply(Err(error), &metrics, fields),
                 Ok(None) if config.depth == 1 => job.finish(&mut engine, &metrics, fields),

@@ -20,7 +20,7 @@ import threading
 
 import numpy as np
 
-from . import tables
+from . import card_order, tables
 from .agent import REDUCE_LEVELS, Failure, Session, pairwise_fold
 from .multi import _default_devices, listed_devices
 
@@ -1523,8 +1523,9 @@ def argsort(a, descending=False):
     return asarray(a).argsort(descending)
 
 
-def _tabled(array, function, kind, **options):
-    """Sort and friends live in synbit.tables: values go over as NumPy, the result comes back."""
+def _tabled(array, function, kind, descending=False):
+    """sort / argsort through synbit.tables. A large array of one card stays there; otherwise the
+    values go over as NumPy and the result comes back."""
     ctx = array._ctx
     primary = ctx._cards[0] if ctx._cards is not None else ctx
     if array._n == 0:
@@ -1532,9 +1533,14 @@ def _tabled(array, function, kind, **options):
             return array
         leaf = primary._put(np.empty(0, NUMPY[kind]), kind)
         return Array._on_primary(ctx, leaf) if ctx._cards is not None else leaf
-    values = array.astype("i32" if array._kind == "bool" else array._kind).to_numpy()
-    backend = ctx.backend if ctx.backend in ("gpu", "vulkan") else "cpu"   # tables picks the host for small inputs
-    result = np.asarray(function(values, backend=backend, **options))
+    stored = array.astype(STORED[array._kind])
+    backend = ctx.backend if ctx.backend in ("gpu", "vulkan") else "cpu"
+    if backend != "cpu" and ctx._cards is None and array._n > tables.HOST_ROWS.get(backend, 0):
+        with ctx._lock:
+            held = ctx._produce(lambda reply: reply["h"], card_order.order, ctx.session,
+                                stored._flat()._eval(), backend, descending, function is tables.argsort)[0]
+        return Array._leaf(ctx, kind, held, array._n)
+    result = np.asarray(function(stored.to_numpy(), backend=backend, descending=descending))   # tables picks the host for small inputs
     leaf = primary._put(result.astype(NUMPY[kind]), kind)
     return Array._on_primary(ctx, leaf) if ctx._cards is not None else leaf
 

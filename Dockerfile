@@ -2,6 +2,7 @@
 # Debian, not Alpine: the NVIDIA driver needs glibc (docs/DOCKER.md).
 #   docker build -t synbit .
 #   docker run --rm --gpus all -p 127.0.0.1:8080:8080 -e SYNBIT_TOKEN=<secret> synbit
+# AMD/Intel cards use Vulkan; --build-arg VULKAN=0 leaves those drivers out.
 ARG DEBIAN=bookworm
 
 FROM rust:1-${DEBIAN} AS build
@@ -12,8 +13,10 @@ RUN cargo build --release --locked --lib --manifest-path rust/Cargo.toml \
     && cargo build --release --locked --manifest-path server/Cargo.toml
 
 FROM debian:${DEBIAN}-slim
+ARG VULKAN=1
 RUN apt-get update \
     && apt-get install -y --no-install-recommends python3 python3-numpy \
+    && { [ "$VULKAN" = 0 ] || apt-get install -y --no-install-recommends libvulkan1 mesa-vulkan-drivers; } \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=build /src/rust/target/release/libsynbit_core.so /opt/synbit/lib/
 COPY --from=build /src/server/target/release/synbit-server /usr/local/bin/

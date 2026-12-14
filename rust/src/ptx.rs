@@ -24,7 +24,15 @@ pub fn translate_with(p: &Program, arch: u32, fast: bool) -> Result<String> {
     let offsets = shared_offsets(p);
     // Từ sm_70, barrier.sync cho phép các luồng tới cùng điểm chờ từ các nhánh khác nhau.
     let barriers = p.code.iter().any(|w| w & 255 == 48);
-    let target = if barriers && arch >= 70 { 70 } else { 50 };
+    // dp4a.s32 cần sm_61; card cũ hơn cộng từng byte.
+    let dp4a = arch >= 61 && p.code.iter().any(|w| w & 255 == 50);
+    let target = if barriers && arch >= 70 {
+        70
+    } else if dp4a {
+        61
+    } else {
+        50
+    };
     let mut s = format!(".version 7.0\n.target sm_{target}\n.address_size 64\n");
     if words > 0 {
         writeln!(s, ".shared .align 4 .b32 sh[{words}];").unwrap();
@@ -136,7 +144,17 @@ pub fn translate_with(p: &Program, arch: u32, fast: bool) -> Result<String> {
                 };
                 format!("setp.ge.u32 %p0, {rb}, {size};\n@%p0 bra oob;\nmov.u32 %t6, sh;\nmad.lo.u32 %t6, {rb}, 4, %t6;\n{mem}")
             }
-            48 if target >= 70 => "barrier.sync 0;".to_string(),
+            49 => format!("popc.b32 {rd}, {ra};"),
+            50 if dp4a => format!("dp4a.s32.s32 {rd}, {ra}, {rb}, 0;"),
+            50 => {
+                // Tổng được giữ ở %t3 vì rd có thể trùng ra hoặc rb.
+                let mut line = String::from("mov.u32 %t3, 0;\n");
+                for bit in [0, 8, 16, 24] {
+                    line += &format!("bfe.s32 %t1, {ra}, {bit}, 8;\nbfe.s32 %t2, {rb}, {bit}, 8;\nmad.lo.s32 %t3, %t1, %t2, %t3;\n");
+                }
+                line + &format!("mov.b32 {rd}, %t3;")
+            }
+            48 if target >= 70 =>"barrier.sync 0;".to_string(),
             48 => format!("mov.u32 %t14, {};\nbra wait_group;", pc + 1),
             41 => format!("mul.wide.u32 %v6, %t0, 4;\nadd.u64 %v6, %v0, %v6;\nst.global.u32 [%v6], {rd};\nret;"),
             _ => unreachable!("verified opcode"),

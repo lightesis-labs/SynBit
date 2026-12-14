@@ -9,7 +9,7 @@
   },
   "scripts": {
     "build:native": "node ./native/build.mjs",
-    "test": "node --test ./tests/test_node.ts ./tests/test_server_client.ts",
+    "test": "node --test ./tests/test_node.ts ./tests/test_server_client.ts ./tests/test_resident.ts",
     "example": "node ./examples/basic.ts"
   }
 }

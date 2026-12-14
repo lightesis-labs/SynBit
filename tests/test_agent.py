@@ -3,6 +3,7 @@ import json
 import unittest
 
 import numpy as np
+from machine import BACKENDS, CARDS, needs, needs_a_card
 
 from synbit import agent
 
@@ -123,27 +124,29 @@ class AgentLayer(unittest.TestCase):
             floats[rng.random(n) < 0.05] = -0.0
             handle = self.put(floats, "f32")
             for fn, combine in combines.items():
-                for backend in agent.BACKENDS:
+                for backend in BACKENDS:
                     got = self.s.reduce(handle, fn, "f32", backend=backend)["value"]
                     self.assertEqual(bits(float(got)), bits(tree(floats, combine)), (n, fn, backend))
 
     def test_gpu_backends_match_cpu_and_reduce_is_bit_equal(self):
         h = self.put(np.arange(5000, dtype=np.int32))
-        for backend in ("gpu", "vulkan"):
+        for backend in CARDS:
             r = self.s.run(DOUBLE, 5000, [h], backend=backend)
             self.assertTrue(r["ok"], r)
         hf = self.put((np.arange(900, dtype=np.float32) * 0.1), "f32")
-        values = {self.s.reduce(hf, "add", "f32", backend=b)["value"] for b in ("cpu", "gpu", "vulkan")}
+        values = {self.s.reduce(hf, "add", "f32", backend=b)["value"] for b in BACKENDS}
         self.assertEqual(len(values), 1)
 
+    @needs_a_card
     def test_batch_on_gpu_in_parallel(self):
         h = self.put(list(range(256)))
         cands = [{"src": f"def k(t: index, a: i32s) -> i32:\n    return a[t] + {m}\n"} for m in range(8)]
-        for backend in ("gpu", "vulkan"):
+        for backend in CARDS:
             results = self.s.batch(cands, 256, [h], backend=backend)
             self.assertTrue(all(r["ok"] for r in results), results)
             self.assertEqual([r["stats"]["sum"] for r in results], [32640 + 256 * m for m in range(8)])
 
+    @needs("gpu")
     def test_resident_inputs_survive_writes_faults_and_eviction(self):
         h = self.put(list(range(1000)))
         bump = "def k(t: index, a: i32s) -> None:\n    a[t] = a[t] + 1\n"
@@ -167,10 +170,8 @@ class AgentLayer(unittest.TestCase):
     def test_verify_accepts_nan_whatever_payload_the_backend_writes(self):
         inf = self.put([float("inf"), 1.0, float("nan")], "f32")
         src = "def k(t: index, a: f32s) -> f32:\n    return a[t] - a[0]\n"      # inf - inf is NaN
-        for backend in ("cpu", "gpu", "vulkan"):
+        for backend in BACKENDS:
             r = self.s.run(src, 3, [inf], backend=backend)
-            if backend != "cpu" and not r["ok"] and r["stage"] == "run":
-                continue                                    # no such card here
             self.assertTrue(r["ok"], (backend, r))
             self.assertEqual(r["head"], ["nan", "-inf", "nan"])
 
@@ -181,6 +182,7 @@ class AgentLayer(unittest.TestCase):
         self.assertTrue(agent._same_bits(nan_a, nan_b, "f32"))
         self.assertFalse(agent._same_bits(nan_a, nan_b, "u32"))      # as integers they differ
 
+    @needs("vulkan")
     def test_vulkan_resident_matches_cpu_survives_writes_faults_and_eviction(self):
         h = self.put(list(range(1000)))
         bump = "def k(t: index, a: i32s) -> None:\n    a[t] = a[t] + 1\n"
@@ -204,6 +206,7 @@ class AgentLayer(unittest.TestCase):
         cpu = self.s.run(DOUBLE, 1000, [h], backend="cpu")
         self.assertEqual(self.s.run(DOUBLE, 1000, [h], backend="vulkan")["out"], cpu["out"])
 
+    @needs("gpu")
     def test_sampled_verification_is_cheap_cached_and_honest(self):
         s = agent.Session(verify_threads=16)
         h = s.put(list(range(100)))["h"]
@@ -251,7 +254,7 @@ class AgentLayer(unittest.TestCase):
             np.testing.assert_array_equal(got, ufunc.accumulate(ints))
         floats = self.put((rng.random(333, dtype=np.float32) - 0.5) * 100, "f32")
         results = {self.s._array(self.s.scan(floats, "add", "f32", backend=b)["h"])[0].tobytes()
-                   for b in ("cpu", "gpu", "vulkan")}
+                   for b in BACKENDS}
         self.assertEqual(len(results), 1)
         self.assertEqual(self.s.scan(self.put([7]))["head"], [7])
         self.assertEqual(self.s.scan(self.put([7]), inclusive=False)["head"], [0])
@@ -320,7 +323,7 @@ class AgentLayer(unittest.TestCase):
 
     def test_scan_keeps_input_and_result_drops_steps_and_repeats_without_runs(self):
         x = np.ones(1 << 10, np.int32)
-        for backend in agent.BACKENDS:
+        for backend in BACKENDS:
             s = agent.Session()
             h = s.put(x)["h"]
             held = s.put([1] + [2] * (x.size - 1))["h"]  # equals the first step's result
@@ -337,8 +340,9 @@ class AgentLayer(unittest.TestCase):
             self.assertEqual(set(s._values), {h, held, out}, backend)
             s.close()
 
+    @needs_a_card
     def test_free_forgets_arrays_device_copies_and_cached_results(self):
-        for backend in ("gpu", "vulkan"):
+        for backend in CARDS:
             s = agent.Session()
             h = s.put(list(range(1000)))["h"]
             first = s.run(DOUBLE, 1000, [h], backend=backend)
@@ -358,6 +362,7 @@ class AgentLayer(unittest.TestCase):
             self.assertEqual(s.get(out, 999, 1)["values"], [499500])
             s.close()
 
+    @needs("gpu", "vulkan")
     def test_close_returns_device_memory_and_is_idempotent(self):
         import ctypes as C
         s = agent.Session()
@@ -387,15 +392,16 @@ class AgentLayer(unittest.TestCase):
         folder = s._spill
         for a, h in zip(arrays, handles):
             np.testing.assert_array_equal(s._array(h)[0].view(np.int32), a)
-        self.assertEqual(s.run(DOUBLE, 1024, [handles[0]], backend="vulkan")["stats"]["sum"], 2 * int(arrays[0].sum()))
+        self.assertEqual(s.run(DOUBLE, 1024, [handles[0]], backend=BACKENDS[-1])["stats"]["sum"], 2 * int(arrays[0].sum()))
         s.free(handles[:1])
         self.assertEqual(s.usage()["files"], len(os.listdir(folder)))
         s.close()
         self.assertFalse(os.path.exists(folder))
 
+    @needs_a_card
     def test_scratch_buffers_are_reused_and_a_failed_call_does_not_return_one(self):
         bump = "def k(t: index, a: i32s) -> None:\n    a[t] = a[t] + 1\n"
-        for backend in ("gpu", "vulkan"):
+        for backend in CARDS:
             s = agent.Session()
             for i in range(4):
                 h = s.put(list(range(i, i + 500)))["h"]
@@ -409,8 +415,9 @@ class AgentLayer(unittest.TestCase):
             self.assertLess(len(pool._spare), spare)
             s.close()
 
+    @needs_a_card
     def test_device_cache_gives_way_when_the_driver_reports_little_free_memory(self):
-        for backend in ("gpu", "vulkan"):
+        for backend in CARDS:
             s = agent.Session()
             handles = [s.put(list(range(i, i + 1000)))["h"] for i in range(3)]
             for h in handles[:2]:

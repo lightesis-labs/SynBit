@@ -9,6 +9,7 @@ import tempfile
 import unittest
 
 import numpy as np
+from machine import BACKENDS
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [ROOT, os.path.join(ROOT, "bench")]
@@ -33,7 +34,7 @@ class ClientTest(unittest.TestCase):
         return net_bench.server(net_bench.rust_command(self.paths, backend, *extra))
 
     def test_sync_batch_matches_numpy_on_both_backends(self):
-        for backend in ("gpu", "cpu"):
+        for backend in BACKENDS:
             with self.start(backend) as address, ServerClient(f"http://{address}") as client:
                 np.testing.assert_array_equal(client.batch(self.queries[:1000]), self.expected[:1000], backend)
                 self.assertEqual(client.query(self.queries[0]), str(self.expected[0]))

@@ -7,11 +7,11 @@ from unittest import mock
 
 import numpy as np
 
+from machine import BACKENDS, CARDS, needs
 from synbit import rust_core
-from synbit.blocks import BACKENDS, BlockError, Flow, _device, collect_plan, put, reduce_plan, scan_plan
+from synbit.blocks import BlockError, Flow, _device, collect_plan, put, reduce_plan, scan_plan
 
 F32 = np.float32
-CARDS = ("gpu", "vulkan")
 
 
 def start(op, kind):
@@ -213,6 +213,7 @@ class BlocksTest(unittest.TestCase):
                 self.assertIsNone(Flow("i32").reduce(none, "min"))
                 self.assertEqual(len(Flow("i32").scan(none)), 0)
 
+    @needs("gpu", "vulkan")
     def test_misuse_of_held_arrays_is_refused(self):
         for backend, other in (CARDS, CARDS[::-1]):
             held = put([1, 2, 3], backend, "i32")
@@ -237,6 +238,7 @@ class BlocksTest(unittest.TestCase):
                 got = list(pool.map(lambda k: Flow("i32").map(f"x + {k}").reduce(held), range(8)))
             self.assertEqual(got, [int(data.sum()) + k * data.size for k in range(8)], backend)
 
+    @needs("vulkan")
     def test_vulkan_refuses_an_output_that_is_also_an_argument(self):
         program = rust_core.compile_source("def copy(t: index, a: u32s) -> u32:\n    return a[t]\n")
         ctx = rust_core.vulkan_resident("open")["ctx"]

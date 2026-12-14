@@ -8,7 +8,7 @@ Máy dùng ảnh không cần cài Rust hay Python.
 - Docker. Muốn dùng card NVIDIA thì máy cần driver NVIDIA; trên Linux cài thêm
   [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html)
   (Docker Desktop trên Windows đã có sẵn phần này).
-- Dựng ảnh một lần, ở thư mục gốc dự án (khoảng 256 MB):
+- Dựng ảnh một lần, ở thư mục gốc dự án (khoảng 553 MB; 256 MB nếu thêm `--build-arg VULKAN=0`):
 
 ```sh
 docker build -t synbit .
@@ -21,6 +21,17 @@ docker run --rm --gpus all -p 127.0.0.1:8080:8080 -e SYNBIT_TOKEN=khoa-cua-ban s
 ```
 
 Máy không có card: bỏ `--gpus all`, thêm `-e SYNBIT_BACKEND=cpu`.
+
+Card AMD hoặc Intel (Linux thật, chưa thử trên phần cứng): dùng đường Vulkan.
+
+```sh
+docker run --rm --device /dev/dri --group-add "$(stat -c %g /dev/dri/renderD128)" \
+    -e SYNBIT_BACKEND=vulkan -e SYNBIT_TOKEN=khoa-cua-ban -p 127.0.0.1:8080:8080 synbit
+```
+
+`synbit doctor` báo `vulkan: ok` chưa chắc là có card thật: không thấy card thì
+Vulkan vẫn chạy bằng bản giả lập trên chip thường (chậm). Ảnh có trình điều khiển
+Vulkan nặng khoảng 553 MB; bỏ đi bằng `docker build --build-arg VULKAN=0`.
 
 Ảnh kèm một ví dụ (tra bảng bình phương của 0..1023):
 
@@ -86,8 +97,14 @@ Docker 29.8.0, Docker Desktop (WSL2), Windows 11, RTX 4070 driver 610.88.
 SYNBIT_DOCKER_IMAGE=synbit python -m unittest tests.test_docker
 ```
 
-**Chưa kiểm chứng:** máy Linux thật (không qua WSL2), máy tại biên ARM, card
-AMD/Intel. Ảnh không cài Vulkan nên `doctor` báo Vulkan không có. Ảnh chưa được
+**Chip ARM (2026-12-14):** lõi và máy chủ biên dịch được cho
+`aarch64-unknown-linux-gnu` (biên dịch chéo trong ảnh `rust:1-bookworm` với
+`gcc-aarch64-linux-gnu`), nhưng **chưa chạy thử lần nào**. Đường CPU nhanh (ISPC)
+chỉ dành cho x86-64 có AVX2, nên trên ARM chạy bằng đường thường.
+
+**Chưa kiểm chứng:** máy Linux thật (không qua WSL2), chạy trên máy tại biên ARM
+(kể cả Jetson), card AMD/Intel. Đường Vulkan trong ảnh mới
+thử bằng bản giả lập của Mesa. Ảnh chưa được
 đưa lên kho ảnh công khai nào.
 
 ## Kế hoạch (ghi trước khi viết mã, 2026-12-13)

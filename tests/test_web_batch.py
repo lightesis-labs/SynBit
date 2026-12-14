@@ -13,6 +13,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import numpy as np
+from machine import BACKENDS
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "bench"))
@@ -22,6 +23,7 @@ from synbit import compiler, cpu_ref
 net = web_batch.net_bench
 JSON = "application/json"
 BIN = "application/octet-stream"
+FIRST_CARD = BACKENDS[:2][-1]  # "cpu" on a machine without a card
 
 
 def call(address, method, path, token=None, body=None, kind=JSON):
@@ -87,7 +89,7 @@ class WebBatch(unittest.TestCase):
         program = compiler.compile_kernel(web_batch.score)
         reference = np.asarray(cpu_ref.run(program, len(rows), [], arrays), np.uint32)
         body = np.column_stack(arrays[1:]).astype("<u4").tobytes()
-        for backend in ("cpu", "gpu"):
+        for backend in BACKENDS:
             with self.server(backend) as address:
                 def post(data, kind=JSON):
                     return call(address, "POST", "/batch", self.token, data, kind)
@@ -106,7 +108,7 @@ class WebBatch(unittest.TestCase):
                     self.assertGreater(stats["overlap_submissions"], 0)
 
     def test_token_and_atomic_table(self):
-        for backend in ("cpu", "gpu"):
+        for backend in BACKENDS:
             with self.server(backend) as address:
                 self.assertEqual(call(address, "GET", "/healthz")[0], 401)
                 self.assertEqual(call(address, "GET", "/metrics", self.admin)[0], 401)
@@ -158,6 +160,6 @@ assert.deepEqual(await batch([{delta: 2, weight: 0.5, key: 'X'}, [0, -1, 1]]), [
 await assert.rejects(batch([['Y', 1, 1]]), RangeError);
 await assert.rejects(batch([[0, 1.5, 1]]), RangeError);
 """
-        with self.server("gpu") as address:
+        with self.server(FIRST_CARD) as address:
             subprocess.run(["node", "--input-type=module", "-e", script, "http://" + address],
                            cwd=ROOT, timeout=30, check=True)

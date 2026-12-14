@@ -9,8 +9,9 @@ from unittest import mock
 
 import numpy as np
 
+from machine import CARDS, needs
 from synbit import multi
-from synbit.blocks import CARDS, BlockError, Flow, _Vulkan, execute, put, reduce_plan
+from synbit.blocks import BlockError, Flow, _Vulkan, execute, put, reduce_plan
 from synbit.multi import Cards
 
 PART = 100
@@ -118,6 +119,7 @@ class Sharing(unittest.TestCase):
                 with self.subTest(backend=backend, call=call):
                     self.assertTrue(all(cards.parts_run), cards.parts_run)
 
+    @needs("gpu")
     def test_position_and_small_inputs_stay_on_one_card(self):
         data = values("i32", 5000)
         flow = Flow("i32").filter("i < 4000").map("x + i32(i)")
@@ -140,6 +142,7 @@ class Sharing(unittest.TestCase):
                 self.assertEqual(bits(total), bits(flow.reduce(data, "add", backend)))
                 self.assertEqual(bits(running), bits(np.asarray(flow.scan(data, backend=backend))))
 
+    @needs("vulkan")
     def test_two_vulkan_contexts_at_once(self):
         flow = Flow("i32").map("x * 7")
         data = values("i32", 100_000)
@@ -155,6 +158,7 @@ class Sharing(unittest.TestCase):
         with ThreadPoolExecutor(2) as pool:
             list(pool.map(work, (first, second)))
 
+    @needs("gpu")
     def test_one_failing_card_fails_the_call(self):
         data = values("i32", 5000)
         cards = Cards("gpu", devices=[0, 0], min_part=PART)
@@ -188,6 +192,7 @@ class Choosing(unittest.TestCase):
             cards = Cards(backend)
             self.assertEqual(cards.names, [found[i]["name"] for i in cards.devices])
 
+    @needs("gpu")
     def test_refuses_bad_choices_and_inputs(self):
         with self.assertRaises(BlockError):
             Cards("cpu")

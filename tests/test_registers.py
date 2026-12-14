@@ -5,7 +5,7 @@ import numpy as np
 
 import synbit
 from synbit import compiler, cpu_ref, rust_core
-from synbit.isa import MAX_REGS
+from synbit.isa import LEGACY_REGS, MAX_REGS
 
 OFFSETS = 8
 
@@ -38,7 +38,7 @@ class Registers(unittest.TestCase):
     def test_both_compilers_share_registers_identically(self):
         source = chain(80)
         python, rust = compiler.compile_source(source), rust_core.compile_source(source)
-        self.assertLessEqual(python.n_regs, MAX_REGS)
+        self.assertLessEqual(python.n_regs, LEGACY_REGS)
         self.assertEqual((python.code, python.consts, python.n_regs), (rust.code, rust.consts, rust.n_regs))
 
     def test_results_match_plain_python(self):
@@ -73,7 +73,8 @@ class Registers(unittest.TestCase):
         names = [f"v{k}" for k in range(MAX_REGS)]
         source = ("def wide(i: index) -> i32:\n"
                   + "".join(f"    {name} = i + {k}\n" for k, name in enumerate(names))
-                  + f"    return {' + '.join(names)}\n")
+                  + "    total = i\n" + "".join(f"    total = total + {name}\n" for name in names)
+                  + "    return total\n")
         for compile_source in (compiler.compile_source, rust_core.compile_source):
             with self.assertRaisesRegex(ValueError, "too many registers"):
                 compile_source(source)

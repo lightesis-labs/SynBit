@@ -8,6 +8,7 @@ import zlib
 import numpy as np
 
 import kernels
+from machine import BACKENDS, CARDS, CUDA_MODES, MODES, needs
 from synbit import agent, compiler, cpu_ref, progfile, races, rust_core
 from synbit.backends import Runner
 from synbit.cuda import Gpu
@@ -40,7 +41,7 @@ def bytes_from_words(words):
 class AtomicPrograms(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.gpu = Gpu()
+        cls.gpu = Gpu() if "gpu" in CARDS else None
         cls.validator = shutil.which("spirv-val")
 
     def compile(self, src, budget=1 << 24):
@@ -60,7 +61,7 @@ class AtomicPrograms(unittest.TestCase):
             words = rust_core.request("spirv", program=asdict(p))
             subprocess.run([self.validator, "--target-env", "vulkan1.2", "-"],
                            input=np.asarray(words, dtype="<u4").tobytes(), check=True)
-        for mode in ("python", "cpu", "gpu", "vulkan", "rust", "native", "interp"):
+        for mode in MODES:
             data = [a.copy() for a in arrays]
             if error:
                 with self.assertRaisesRegex((cpu_ref.Fault, rust_core.RustError), error, msg=mode):
@@ -88,7 +89,7 @@ class AtomicPrograms(unittest.TestCase):
         self.execute("cpu", plain, n, [c])
         self.assertEqual(c[0], n)
         # A race may occasionally produce the right count. Never require it to fail.
-        for mode in ("gpu", "vulkan", "rust", "native", "interp"):
+        for mode in CARDS + CUDA_MODES:
             c.fill(0)
             out = self.execute(mode, plain, n, [c])
             np.testing.assert_array_equal(out, np.arange(n, dtype=np.uint32))
@@ -132,10 +133,11 @@ class AtomicPrograms(unittest.TestCase):
         self.assertEqual(self.compare(p, 8, [np.zeros(1, np.uint32)])[1][0], 36)
         self.compare(replace(p, budget=2), 8, [np.zeros(1, np.uint32)], "budget")
 
+    @needs("vulkan")
     def test_resident_and_steps(self):
         session = agent.Session(verify_threads=4)
         handle = session.put([7], "u32")["h"]
-        for mode in ("gpu", "vulkan"):
+        for mode in CARDS:
             for n in (1000, 999):
                 result = session.run(SAFE, n, [handle], backend=mode)
                 self.assertTrue(result["ok"], result)

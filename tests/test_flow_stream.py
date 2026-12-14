@@ -8,8 +8,9 @@ from unittest.mock import patch
 
 import numpy as np
 
+from machine import BACKENDS, needs
 from synbit import streaming
-from synbit.blocks import BACKENDS, BlockError, Flow
+from synbit.blocks import BlockError, Flow
 from synbit.fileio import FileReader
 
 
@@ -35,6 +36,7 @@ class FlowStreamTest(unittest.TestCase):
                                      int(expected.sum(dtype=np.int32)))
                     self.assertEqual(streaming.reduce(flow, self.path, "min", **opts), 1)
 
+    @needs("gpu")
     def test_cuda_file_avoids_standard_upload_and_honors_output_type(self):
         flow = Flow("i32").map("f32(x)", "f32")
         out = np.empty(len(self.data), np.float32)
@@ -61,6 +63,7 @@ class FlowStreamTest(unittest.TestCase):
         with closing(streaming._chunks(self.data, 2052, 1)) as chunks:
             self.assertTrue(np.shares_memory(next(chunks), self.data))
 
+    @needs("gpu")
     def test_reader_failure_and_early_consumer_failure_release_buffers(self):
         opts = dict(rows=1024, backend="gpu")
         flow = Flow("i32")

@@ -1,0 +1,35 @@
+# Kiểm thử CPU của SynBit trên máy x86-64 và ARM 64 bit thật (runner của GitHub, không có card đồ hoạ).
+# Kiểm thử cần card (CUDA, Vulkan) phải tự bỏ qua ở đây. Xem docs/HO_TRO_PHAN_CUNG.md.
+name: cpu-arm
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x86-64
+            informational: false
+          # ARM: chưa kiểm chứng. Khi bộ kiểm thử xanh trên ARM, đặt informational: false và nâng mức trong docs/HO_TRO_PHAN_CUNG.md.
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+            informational: true
+    name: ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    continue-on-error: ${{ matrix.informational }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install numpy
+      - name: Dựng lõi Rust
+        run: python -m synbit.rust_core build
+      - name: Chạy kiểm thử
+        run: python -m unittest discover -s tests -v

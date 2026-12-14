@@ -28,6 +28,7 @@ synbit-server --program kernel.json --table table.bin --listen 127.0.0.1:8080
 - Giới hạn an toàn: `--request-timeout-ms` (30000), `--max-queue` (0 = không
   giới hạn), `--max-body-bytes` (16 MiB), `--shutdown-timeout-ms` (5000).
 - `--reduce reduce.json`: chia việc quét cho nhiều luồng card (xem `results/net.md`).
+- `--then buoc_sau.json` (lặp được): nối nhiều chương trình ngay trên card, xem [WEB.md](WEB.md).
 
 Xem [tài liệu API](WEB.md) để gọi thử, cấu hình số cột (`--fields`), chạy lô xen kẽ
 (`--pipeline-depth`), đặt khoá truy cập và gửi hàng nhiều cột.

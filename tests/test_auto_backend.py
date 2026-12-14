@@ -3,6 +3,7 @@ import unittest
 
 import numpy as np
 
+from machine import BACKENDS
 from synbit import rust_core
 from synbit.compiler import compile_source
 from synbit.cpu_ref import run as reference
@@ -18,7 +19,7 @@ class Auto(unittest.TestCase):
         for n in (1, 17, 4096, 300_000):
             a, b = (rng.integers(0, 2**32, n, dtype=np.uint32) for _ in range(2))
             want = reference(program, n, arrays=[a, b]) if n <= 4096 else np.asarray(
-                rust_core.run(program, n, arrays=[a, b], backend="gpu"))
+                rust_core.run(program, n, arrays=[a, b], backend="cpu"))
             for _ in range(6):  # enough calls to try both sides
                 got = np.asarray(rust_core.run(program, n, arrays=[a, b], backend="auto"))
                 np.testing.assert_array_equal(got.view(np.uint32), want.view(np.uint32))
@@ -45,14 +46,9 @@ class Nan(unittest.TestCase):
         for op in "+-*/":
             program = compile_source(f"def k(i: index, a: f32s, b: f32s) -> f32:\n    return a[i] {op} b[i]\n")
             want = reference(program, len(a), arrays=[a.copy(), b.copy()])
-            for backend in ("cpu", "gpu", "vulkan"):
+            for backend in BACKENDS:
                 with self.subTest(op=op, backend=backend):
-                    try:
-                        got = rust_core.run(program, len(a), arrays=[a, b], backend=backend)
-                    except rust_core.RustCoreError as error:
-                        if backend == "cpu":
-                            raise
-                        self.skipTest(str(error))
+                    got = rust_core.run(program, len(a), arrays=[a, b], backend=backend)
                     np.testing.assert_array_equal(np.asarray(got).view(np.uint32), want)
 
 

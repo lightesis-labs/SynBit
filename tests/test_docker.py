@@ -21,7 +21,14 @@ def docker(*args):
 @unittest.skipUnless(IMAGE, "SYNBIT_DOCKER_IMAGE is not set")
 class DockerImageTest(unittest.TestCase):
     def test_cpu_server_answers_the_example_without_a_card(self):
-        started = docker("run", "-d", "-e", "SYNBIT_TOKEN=t", "-e", "SYNBIT_BACKEND=cpu",
+        self.serves_the_example("cpu")
+
+    def test_vulkan_server_answers_the_example_without_a_card(self):
+        # Mesa's software adapter stands in for an AMD or Intel card.
+        self.serves_the_example("vulkan")
+
+    def serves_the_example(self, backend):
+        started = docker("run", "-d", "-e", "SYNBIT_TOKEN=t", "-e", f"SYNBIT_BACKEND={backend}",
                          "-p", "127.0.0.1::8080", IMAGE)
         self.assertEqual(started.returncode, 0, started.stderr)
         container = started.stdout.strip()
