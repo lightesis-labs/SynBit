@@ -5,8 +5,14 @@
 <h1 align="center">SynBit</h1>
 
 <p align="center">
-  <b>Viết phép tính bằng Python, chạy song song trên hàng nghìn nhân của card đồ họa (GPU).</b><br>
-  Dùng được với card NVIDIA lẫn mọi card có Vulkan. Chương trình được lưu thành một dãy byte nhỏ gọn, hỏng là bị phát hiện.
+  <b>Unlock the Full Power of Edge Computing.</b><br>
+  <b>Khai phóng toàn bộ sức mạnh tính toán tại biên.</b><br>
+  A high-performance computing runtime designed to maximize edge hardware capabilities and enable the development of efficient, secure, and reliable computational algorithms.<br>
+  Hiện nhận đầu vào Python, chạy song song trên hàng nghìn nhân card đồ họa (NVIDIA hoặc mọi card có Vulkan). Kế hoạch mở rộng sang các ngôn ngữ thông dụng khác.
+</p>
+
+<p align="center">
+  <b>Bốn trụ cột:</b> Hardware Utilization (tối đa hóa năng lực phần cứng) · Computational Efficiency (tối ưu tốc độ, bộ nhớ, năng lượng) · Security by Design (an toàn từ kiến trúc) · Execution Reliability (thực thi ổn định, đáng tin cậy)
 </p>
 
 <p align="center">
