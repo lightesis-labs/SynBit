@@ -184,6 +184,7 @@ Xem [cách hoạt động và giới hạn](docs/TONG_QUAN_KY_THUAT.md#chạy-nh
 | Phép cộng nguyên tử và phát hiện ghi đè | [docs/ATOMIC.md](docs/ATOMIC.md) |
 | Vùng nhớ dùng chung và đợi nhau trong nhóm luồng | [docs/SHARED.md](docs/SHARED.md) |
 | Giao diện cho mô hình AI | [docs/AGENT_SPEC.md](docs/AGENT_SPEC.md) |
+| Hướng dẫn cho AI viết mã dùng SynBit trong dự án | [docs/CHO_AI_CODING.md](docs/CHO_AI_CODING.md) |
 | Quản lý bộ nhớ card | [docs/TAI_NGUYEN.md](docs/TAI_NGUYEN.md) |
 | So với Taichi, Warp, Slang, Futhark | [docs/DOI_THU.md](docs/DOI_THU.md) |
 | Nâng cấp lõi: truyền mảng bằng con trỏ, giữ ngữ cảnh card, căn bậc hai, chạy trên Linux | [results/core_upgrade.md](results/core_upgrade.md) |
