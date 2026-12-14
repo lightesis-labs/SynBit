@@ -945,9 +945,16 @@ def _same_bits(want, got, dtype):
     return bool(np.all((want == got) | (np.isnan(want.view(np.float32)) & np.isnan(got.view(np.float32)))))
 
 
+@functools.lru_cache(maxsize=512)
+def _written_in(code):
+    return frozenset(a for op, _, a, _ in map(unpack, code) if NAMES[op] in WRITES)
+
+
 def _written_slots(program):
-    """Array slots the program stores to; the others are only read."""
-    return {a for op, _, a, _ in map(unpack, program.code) if NAMES[op] in WRITES}
+    """Array slots the program stores to; the others are only read. Remembered per code, since
+    every call on the card asks again for the same few kernels (decoding was ~1/5 of the Python
+    side of a call). A pure function of the code words, so a changed program cannot be stale."""
+    return _written_in(tuple(program.code))
 
 
 def _scalar_words(program, scalars):

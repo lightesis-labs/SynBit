@@ -1359,6 +1359,20 @@ def _compute(node, run_ctx=None):
     return _launch(run_ctx or node._ctx, kernel, SCALAR[STORED[node._kind]], body, root, node._n)
 
 
+@functools.lru_cache(maxsize=256)
+def _fold_body(fn, levels, template, index_name, result_name, length):
+    """The kernel lines of the fold for one graph shape. Scalars are kernel arguments, so the
+    same expression on arrays of any content gives the same text; building the 2**levels copies
+    of the template cost about a third of the Python side of a small reduction."""
+    def leaf(offset):
+        own = f"_{offset}"
+        lines = [f"{index_name} = j + {offset}", *template]
+        return [line.replace("§", own) for line in lines], result_name.replace("§", own)
+
+    lines, result = pairwise_fold(fn, leaf, lambda offset: f"j + {offset} < {length}", levels=levels)
+    return (f"    j = t * {1 << levels}", *lines), result
+
+
 def _fold_graph(node, fn, run_ctx=None):
     """A reduction's first tree levels computed straight from the graph, so the full-length
     array is never stored: thread t computes up to 32 elements and folds them."""
@@ -1371,15 +1385,8 @@ def _fold_graph(node, fn, run_ctx=None):
     kernel.mark = "§"
     kernel.index = kernel.fresh("i")
     result_name = kernel.value(node)
-    template, index_name = kernel.lines, kernel.index
-
-    def leaf(offset):
-        own = f"_{offset}"
-        lines = [f"{index_name} = j + {offset}", *template]
-        return [line.replace("§", own) for line in lines], result_name.replace("§", own)
-
-    lines, result = pairwise_fold(fn, leaf, lambda offset: f"j + {offset} < {length}", levels=levels)
-    body = [f"    j = t * {1 << levels}", *lines]
+    body, result = _fold_body(fn, levels, tuple(kernel.lines), kernel.index, result_name, length)
+    body = list(body)
     threads = -(-node._n >> levels)
     held = _launch(run_ctx or node._ctx, kernel, SCALAR[node._kind], body, result, threads)
     return Array._leaf(node._ctx, node._kind, held, threads)

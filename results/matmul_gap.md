@@ -51,3 +51,16 @@ nhân ma trận nhanh lên bao nhiêu, và kết quả có còn **giống hệt 
 ```
 
 Số đầy đủ: `results/matmul_gap.json`.
+
+## Cập nhật 2026-12-14: khoảng cách này đã được thu hẹp bởi lõi mặc định, và thử thêm lõi vùng nhớ dùng chung không lợi
+
+Cùng card (RTX 4070, driver 610.88), cùng dữ liệu (hạt giống 2026), chỉ đo kernel, dữ liệu sẵn trên card, trung vị 15 lần, máy dùng chung. Mã: `experiments/matmul_shared/try2x2.py` (chạy bằng `.venv-duel\Scripts\python`).
+
+| Cạnh | Lõi mặc định của `synbit.ndarray` (mỗi luồng khối 4×4, thanh ghi) | Lõi chia ô 32×32 + vùng nhớ dùng chung, mỗi luồng 2×2 (thử) | CUDA viết tay chia ô 16×16 (bảng trên) | Ô khác nhau |
+|---|---:|---:|---:|---:|
+| 1024 | 0,85 ms (2,5 TFLOP/s) | 0,83 ms | 0,83–0,93 ms | 0 |
+| 2048 | 4,95 ms (3,5 TFLOP/s) | 5,68 ms | 6,52–6,58 ms | 0 |
+
+- Lõi mặc định đã có từ trước (`_tiled_source`, dùng khi kết quả ≥ 2^20 ô, `verify=False`, chạy trên card). Nó **ngang hoặc nhanh hơn** bản CUDA viết tay chia ô 16×16 và vẫn **giống từng bit** với lõi mỗi luồng một ô. Câu "SynBit còn thua 3 lần" ở trên chỉ đúng với lõi mỗi luồng một ô (cột `synbit` của bảng đầu), không đúng với đường mặc định của `ndarray` hiện nay.
+- Lõi vùng nhớ dùng chung 32×32 (mỗi luồng 2×2 ô, thêm kẹp chỉ số cho kích thước lẻ) **không nhanh hơn** lõi 4×4 trên thanh ghi (1024: 0,83 so 0,85; 2048: 5,68 so 4,95 ms, chậm hơn 15%), và đo cả đường `@` (gồm tải kết quả) cho CUDA và Vulkan thì cũng ngang hoặc chậm hơn. Vì vậy **không đưa vào đường mặc định**; giữ ở dạng thí nghiệm. Lý do: mỗi lần đọc/ghi vùng chung vẫn kèm kiểm tra chỉ số, còn lõi 4×4 dùng lại dữ liệu ngay trong thanh ghi nên không cần.
+- Còn xa giới hạn card (~29 TFLOP/s, đạt khoảng 12%); cuBLAS vẫn chưa đo (không có trên máy). Đã thử mỗi luồng khối lớn hơn: 6×6 và 8×8 không dịch được vì lõi 4×4 đã dùng 63/64 thanh ghi; 5×5 dịch được nhưng không nhanh hơn ổn định qua đường `@` (xem `docs/PAPER_NOTES.md`, `experiments/matmul_shared/tile_size_ab.py`). Hướng chưa thử: tăng giới hạn thanh ghi của định dạng chương trình, đọc trước (double buffering), bỏ kiểm tra chỉ số khi chứng minh được an toàn.

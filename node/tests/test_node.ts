@@ -358,3 +358,177 @@ test("SynbitServerClient queries concurrently in order", async () => {
     await new Promise<void>((resolve) => srv.close(() => resolve()));
   }
 });
+
+test("shared memory and barrier(): reverse in a group and a tiled matmul match across backends and Python", (t) => {
+  const backendsToTry = ["cpu", ...(CUDA_AVAILABLE ? ["gpu"] : []), ...(VULKAN_AVAILABLE ? ["vulkan"] : [])];
+
+  const reverse = compileSource(`
+    function reverse(t: index, a: u32s): u32 {
+      const tile: u32s = shared(256);
+      tile[t % 256] = a[t];
+      barrier();
+      return tile[255 - (t % 256)];
+    }
+  `);
+  assert.deepEqual(reverse.shared, [256]);
+  const a = Uint32Array.from({ length: 600 }, (_, i) => i * 7 + 1);   // 600 threads: the last group has 88
+  for (const backend of backendsToTry) {
+    const got = run(reverse, a.length, { arrays: [a], backend });
+    const want = Array.from(a, (_, t) => {
+      const group = Math.floor(t / 256), lane = t % 256;
+      const mirror = group * 256 + 255 - lane;
+      return mirror < a.length ? a[mirror] : 0;       // a lane past the end of the last group reads zeros
+    });
+    assert.deepEqual(Array.from(got.rawOut as ArrayLike<number>), want, backend);
+  }
+
+  const n = 32;
+  const matmul = compileSource(`
+    function matmul(t: index, a: f32s, b: f32s, c: f32s, n: i32): void {
+      const left: f32s = shared(256);
+      const right: f32s = shared(256);
+      const tiles = idiv(n, 16);
+      const group = idiv(t, 256);
+      const lane = t % 256;
+      const tx = lane % 16;
+      const ty = idiv(lane, 16);
+      const row = idiv(group, tiles) * 16 + ty;
+      const col = group % tiles * 16 + tx;
+      let acc = 0.0;
+      let k0 = 0;
+      while (k0 < n) {
+        left[lane] = a[row * n + k0 + tx];
+        right[lane] = b[(k0 + ty) * n + col];
+        barrier();
+        for (let k = 0; k < 16; k += 1) {
+          acc = acc + left[ty * 16 + k] * right[k * 16 + tx];
+        }
+        barrier();
+        k0 += 16;
+      }
+      c[row * n + col] = acc;
+    }
+  `);
+  const x = Float32Array.from({ length: n * n }, (_, i) => ((i * 37) % 101) / 17 - 2);
+  const y = Float32Array.from({ length: n * n }, (_, i) => ((i * 53) % 89) / 13 - 3);
+  const reference = new Float32Array(n * n);
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    let acc = 0;      // like the kernel: start from 0.0, add the products in index order
+    for (let k = 0; k < n; k++) acc = Math.fround(acc + Math.fround(x[i * n + k] * y[k * n + j]));
+    reference[i * n + j] = acc;
+  }
+  for (const backend of backendsToTry) {
+    const c = new Float32Array(n * n);
+    run(matmul, n * n, { scalars: [n], arrays: [x, y, c], backend });
+    assert.deepEqual(Array.from(c), Array.from(reference), backend);
+  }
+
+  const pyExe = path.join(repoRoot, ".venv", "Scripts", "python.exe");
+  if (fs.existsSync(pyExe)) {
+    const pyScript = `
+import json
+from dataclasses import asdict
+import synbit
+p = synbit.compile_source("""
+def reverse(t: index, a: u32s) -> u32:
+    tile: u32s = shared(256)
+    tile[t % 256] = a[t]
+    barrier()
+    return tile[255 - t % 256]
+""")
+print(json.dumps(asdict(p)))
+`;
+    const pyProg = JSON.parse(execFileSync(pyExe, ["-c", pyScript], { cwd: repoRoot, encoding: "utf8" }));
+    assert.deepEqual(reverse.code, pyProg.code);
+    assert.deepEqual(reverse.shared, pyProg.shared);
+  } else {
+    t.diagnostic(".venv python not present: Python comparison skipped");
+  }
+
+  // Misuse is reported, not guessed at.
+  assert.throws(() => compileSource(`function k(t: index): u32 { const tile: u32s = shared(n); return 0; }`), CompileSyntaxError);
+  assert.throws(
+    () => compileSource(`
+      function helper(a: u32s): void { const tile: u32s = shared(4); }
+      function k(t: index, a: u32s): void { helper(a); }
+    `),
+    DesugarError
+  );
+});
+
+test("do...while, switch and ** lower to the same kernels as the equivalent loops, on every backend", () => {
+  const backendsToTry = ["cpu", ...(CUDA_AVAILABLE ? ["gpu"] : []), ...(VULKAN_AVAILABLE ? ["vulkan"] : [])];
+  const doWhile = compileSource(`
+    function k(t: index, out: i32s): void {
+      let n = 0;
+      let i = 0;
+      do {
+        i += 1;
+        if (i % 2 === 0) { continue; }
+        n += i;
+      } while (i < t);
+      out[t] = n;
+    }
+  `);
+  const sw = compileSource(`
+    function k(t: index, out: i32s): void {
+      let r = 0;
+      switch (t % 6) {
+        case 0:
+        case 1:
+          r = 10;
+          break;
+        default:
+          r = -1;
+          break;
+        case 3:
+          if (t > 5) { r = 33; } else { r = 3; }
+          break;
+        case 4:
+          r = 4;
+          return;
+      }
+      out[t] = r;
+    }
+  `);
+  const power = compileSource(`
+    function k(t: index, out: f32s): void {
+      out[t] = 2.0 ** f32(t) + f32(t) ** 2.0 ** 1.0;
+    }
+  `);
+  for (const backend of backendsToTry) {
+    const a = new Int32Array(12);
+    run(doWhile, 12, { arrays: [a], backend });
+    // t = 0 runs the body once (i = 1); afterwards the odd numbers up to the first i >= t
+    const wantDo = Array.from({ length: 12 }, (_, t) => {
+      let n = 0, i = 0;
+      do { i += 1; if (i % 2 === 0) continue; n += i; } while (i < t);
+      return n;
+    });
+    assert.deepEqual(Array.from(a), wantDo, `do-while ${backend}`);
+
+    const b = new Int32Array(12);
+    run(sw, 12, { arrays: [b], backend });
+    const wantSw = Array.from({ length: 12 }, (_, t) => {
+      switch (t % 6) {
+        case 0: case 1: return 10;
+        case 3: return t > 5 ? 33 : 3;
+        case 4: return 0;       // returned before the store
+        default: return -1;
+      }
+    });
+    assert.deepEqual(Array.from(b), wantSw, `switch ${backend}`);
+
+    const c = new Float32Array(6);
+    run(power, 6, { arrays: [c], backend });
+    c.forEach((v, t) => assert.ok(Math.abs(v - (2 ** t + t ** 2)) <= 1e-5 * (2 ** t + t ** 2) + 1e-6, `${backend} ${t}: ${v}`));
+  }
+  assert.throws(
+    () => compileSource(`function k(t: index, o: i32s): void { let r = 0; switch (t) { case 1: r = 1; case 2: r = 2; break; } o[t] = r; }`),
+    CompileSyntaxError
+  );
+  assert.throws(
+    () => compileSource(`function k(t: index, o: i32s): void { switch (t) { case 1: if (t > 0) { break; } o[t] = 1; break; } }`),
+    CompileSyntaxError
+  );
+});

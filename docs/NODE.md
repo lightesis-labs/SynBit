@@ -53,7 +53,8 @@ try {
 - **Phép toán**: `+`, `-`, `*`, `/` cho số thực, `idiv(a, b)` và `udiv(a, b)` hoặc `Math.trunc(a / b)` cho chia nguyên, `%`, `Math.imul`, dịch bit `<<`, `>>`, `>>>`, `~`, `&`, `|`, `^`, so sánh `===`, `!==`, `<`, `<=`, `>`, `>=`, logic `&&`, `||`, `!`, toán tử ba ngôi `? :`, ép kiểu `i32(x)`, `u32(x)`, `f32(x)` hoặc `x as f32`.
 - **Mảng và nguyên tử**: `arr[idx]`, `arr.length`, `atomicAdd`, `atomicMin`, `atomicMax`.
 - **Toán học**: `abs`, `floor`, `ceil`, `sqrt`, `exp`, `log`, `sin`, `cos`, `tan`, `pow`, `min`, `max` (gọi trực tiếp hoặc qua `Math.*`).
-- **Luồng điều khiển**: `if` / `else`, `while`, `for` với bước hằng số nguyên khác không, `break`, `continue`, `return`.
+- **Vùng nhớ dùng chung và rào chắn** (ngang với bản Python, xem [SHARED.md](SHARED.md)): khai báo trong hàm chính bằng `const tile: f32s = shared(256)` (kích thước là số viết thẳng; kiểu `i32s`, `u32s`, `f32s`), đọc ghi `tile[i]`, `tile.length`, và `barrier()` để cả nhóm 256 luồng đợi nhau. Không khai báo trong hàm phụ (báo lỗi). Số nguyên chia dùng `idiv(a, b)`. Kiểm thử `node/tests/test_node.ts` (đảo trong nhóm, nhân ma trận chia ô 32×32) cho kết quả giống hệt trên CPU, CUDA, Vulkan và mã lệnh sinh ra trùng với bản Python.
+- **Luồng điều khiển**: `if` / `else`, `while`, `do { … } while (…)`, `for` với bước hằng số nguyên khác không, `switch` (mỗi nhóm `case` phải kết thúc bằng `break`, `return` hoặc `continue`; không rơi xuyên nhóm, không `break` lồng trong `if`), `break`, `continue`, `return`. Toán tử `**` gọi `pow` (số thực f32).
 
 ## Dựng lại cầu nối và chạy kiểm thử
 

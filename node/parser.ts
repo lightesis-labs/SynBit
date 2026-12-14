@@ -38,6 +38,7 @@ const TWO_CHAR_OPS = new Set([
   "++",
   "--",
   "=>",
+  "**",
 ]);
 const ONE_CHAR_OPS = new Set([
   "+",
@@ -222,6 +223,7 @@ export type JsStmt =
   | { kind: "break"; line: number }
   | { kind: "continue"; line: number }
   | { kind: "noop"; line: number }
+  | { kind: "shared"; name: string; elemType: string; words: number; line: number }
   | { kind: "expr"; value: JsExpr; line: number };
 
 export type JsExpr =
@@ -279,8 +281,14 @@ const AUG_OPS = new Map<string, string>([
   [">>>=", "RShift"],
 ]);
 
+/** True when a `break` in these statements would leave the enclosing switch (loops own their breaks). */
+function hasOwnBreak(stmts: JsStmt[]): boolean {
+  return stmts.some((s) => s.kind === "break" || (s.kind === "if" && (hasOwnBreak(s.body) || hasOwnBreak(s.orelse))));
+}
+
 class Parser {
   private pos = 0;
+  private tmp = 0;
   private readonly tokens: Token[];
   constructor(tokens: Token[]) {
     this.tokens = tokens;
@@ -424,10 +432,105 @@ class Parser {
   private parseStmtOrBlock(): JsStmt[] {
     if (this.at("{")) return this.parseBlock();
     if (this.eat(";")) return [];
-    return [this.parseStmt()];
+    const stmt = this.parseStmt();
+    return Array.isArray(stmt) ? stmt : [stmt];
   }
 
-  private parseStmt(): JsStmt {
+  private fresh(prefix: string): string {
+    return `__${prefix}${++this.tmp}`;
+  }
+
+  /** do { body } while (test): a flag makes the first pass skip the test, so `continue` still reaches it. */
+  private parseDoWhile(line: number): JsStmt[] {
+    const flag = this.fresh("do");
+    const body = this.parseStmtOrBlock();
+    this.expect("while");
+    this.expect("(");
+    const test = this.parseExpr();
+    this.expect(")");
+    this.eat(";");
+    const first: JsExpr = { kind: "name", id: flag };
+    return [
+      { kind: "assign", target: first, value: { kind: "int", value: "1" }, line },
+      {
+        kind: "while",
+        test: { kind: "boolop", op: "Or", values: [first, test] },
+        body: [{ kind: "assign", target: first, value: { kind: "int", value: "0" }, line }, ...body],
+        line,
+      },
+    ];
+  }
+
+  /**
+   * switch (v) { case a: case b: ...; break; default: ... } as an if / else chain. Falling from one
+   * group into the next, and a `break` anywhere but the end of a group, are errors rather than guesses.
+   */
+  private parseSwitch(line: number): JsStmt[] {
+    this.expect("(");
+    const subject = this.parseExpr();
+    this.expect(")");
+    this.expect("{");
+    const name = this.fresh("sw");
+    const groups: { tests: JsExpr[]; isDefault: boolean; body: JsStmt[] }[] = [];
+    while (!this.at("}")) {
+      if (this.peek().kind === "eof") {
+        throw new CompileSyntaxError(`line ${this.peek().line}: unexpected end of file inside switch`);
+      }
+      const group = { tests: [] as JsExpr[], isDefault: false, body: [] as JsStmt[] };
+      while (this.at("case") || this.at("default")) {
+        if (this.eat("default")) group.isDefault = true;
+        else {
+          this.next();
+          group.tests.push({
+            kind: "compare",
+            op: "Eq",
+            left: { kind: "name", id: name },
+            right: this.parseExpr(),
+          });
+        }
+        this.expect(":");
+      }
+      if (!group.tests.length && !group.isDefault) {
+        throw new CompileSyntaxError(`line ${this.peek().line}: expected 'case' or 'default' inside switch`);
+      }
+      while (!this.at("case") && !this.at("default") && !this.at("}")) {
+        if (this.peek().kind === "eof") {
+          throw new CompileSyntaxError(`line ${this.peek().line}: unexpected end of file inside switch`);
+        }
+        group.body.push(...this.parseStmtOrBlock());
+      }
+      groups.push(group);
+    }
+    this.expect("}");
+    // No fall-through, so the order of the groups does not matter: `default` is the last else.
+    let chain: JsStmt[] = [];
+    for (const g of groups.filter((x) => x.isDefault)) chain = this.switchBody(g.body, line);
+    for (let i = groups.length - 1; i >= 0; i--) {
+      const g = groups[i];
+      const last = g.body[g.body.length - 1];
+      const ends = last && (last.kind === "break" || last.kind === "return" || last.kind === "continue");
+      if (!ends && i < groups.length - 1 && g.body.length) {
+        throw new CompileSyntaxError(
+          `line ${line}: a switch group must end with break, return or continue (falling through is not supported)`
+        );
+      }
+      if (g.isDefault && !g.tests.length) continue;
+      const test: JsExpr = g.tests.length === 1 ? g.tests[0] : { kind: "boolop", op: "Or", values: g.tests };
+      chain = [{ kind: "if", test, body: this.switchBody(g.body, line), orelse: chain, line }];
+    }
+    return [{ kind: "assign", target: { kind: "name", id: name }, value: subject, line }, ...chain];
+  }
+
+  private switchBody(body: JsStmt[], line: number): JsStmt[] {
+    const last = body[body.length - 1];
+    const trimmed = last && last.kind === "break" ? body.slice(0, -1) : body;
+    if (hasOwnBreak(trimmed)) {
+      throw new CompileSyntaxError(`line ${line}: 'break' inside a switch is only supported as the last statement of a group`);
+    }
+    return trimmed;
+  }
+
+  private parseStmt(): JsStmt | JsStmt[] {
     const t = this.peek();
     if (this.eat("if")) {
       this.expect("(");
@@ -446,6 +549,12 @@ class Parser {
     }
     if (this.eat("for")) {
       return this.parseForStmt(t.line);
+    }
+    if (this.eat("do")) {
+      return this.parseDoWhile(t.line);
+    }
+    if (this.eat("switch")) {
+      return this.parseSwitch(t.line);
     }
     if (this.eat("return")) {
       if (this.at(";") || this.at("}")) {
@@ -470,6 +579,18 @@ class Parser {
       let declaredType: string | null = null;
       if (this.eat(":")) {
         declaredType = this.parseTypeName();
+        if (declaredType.endsWith("s") && declaredType !== "index" && this.at("=") ) {
+          // `const tile: f32s = shared(256)`: an array shared by the threads of a group.
+          this.next();
+          const init = this.parseExpr();
+          if (init.kind !== "call" || init.name !== "shared" || init.args.length !== 1 || init.args[0].kind !== "int") {
+            throw new CompileSyntaxError(
+              `line ${t.line}: an array local is declared as \`const ${name}: f32s = shared(256)\` with a literal size`
+            );
+          }
+          this.eat(";");
+          return { kind: "shared", name, elemType: declaredType, words: Number(init.args[0].value), line: t.line };
+        }
         if (declaredType === "index" || declaredType === "none" || declaredType.endsWith("s")) {
           throw new CompileSyntaxError(`line ${t.line}: local variable cannot have type '${declaredType}'`);
         }
@@ -718,6 +839,10 @@ class Parser {
       return this.parseUnary();
     }
     let expr = this.parsePostfix();
+    if (this.eat("**")) {
+      // right-associative, binds tighter than * and /; computed by the pow() library function (f32)
+      expr = { kind: "call", name: "pow", args: [expr, this.parseUnary()] };
+    }
     while (this.eat("as")) {
       const target = this.parseTypeName();
       if (target !== "i32" && target !== "u32" && target !== "f32") {

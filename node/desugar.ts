@@ -22,6 +22,7 @@ import {
   pyInt,
   pyName,
   pyReturn,
+  pySharedDecl,
   pySubscript,
   pyUnaryOp,
   pyWhile,
@@ -339,6 +340,8 @@ function renameJsStmts(
           ...s,
           value: renameJsExpr(owner, s.value, privateMap, arrayArgs),
         };
+      case "shared":
+        throw new DesugarError(`${owner}: a shared array is declared in the main function, not in a helper`);
       case "break":
       case "continue":
       case "noop":
@@ -534,6 +537,9 @@ class Rewriter {
         break;
       case "noop":
         rewritten = [];
+        break;
+      case "shared":
+        rewritten = [pySharedDecl(s.name, s.elemType, s.words)];
         break;
       case "assign": {
         const target = this.target(s.target);
@@ -775,6 +781,10 @@ export function prepareJsTree(source: string): { function: PyAstNode; locals: st
 
   const locals: string[] = [];
   const seen = new Set<string>();
+  // A shared array is not a register (the Python compiler leaves it out too).
+  walkAst(fnAst, (n) => {
+    if (n._type === "AnnAssign" && (n.value as PyAstNode).func) seen.add(String((n.target as PyAstNode).id));
+  });
   walkAst(fnAst, (n) => {
     if (n._type === "Name" && (n.ctx as PyAstNode | undefined)?._type === "Store") {
       const id = String(n.id);

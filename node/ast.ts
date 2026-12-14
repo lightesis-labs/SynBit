@@ -56,6 +56,17 @@ export function pyCall(name: string, args: PyAstNode[]): PyAstNode {
   return { _type: "Call", func: pyName(name, "Load"), args, keywords: [] };
 }
 
+/** `name: annotation = shared(words)`: an array shared by the threads of a group. */
+export function pySharedDecl(name: string, annotation: string, words: number): PyAstNode {
+  return {
+    _type: "AnnAssign",
+    target: pyName(name, "Store"),
+    annotation: pyName(annotation, "Load"),
+    value: pyCall("shared", [pyInt(words)]),
+    simple: 1,
+  };
+}
+
 export function pyIf(test: PyAstNode, body: PyAstNode[], orelse: PyAstNode[] = []): PyAstNode {
   return { _type: "If", test, body, orelse };
 }
