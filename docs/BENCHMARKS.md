@@ -20,10 +20,14 @@ Tài liệu này gom các số đo chính, cách đo, cách đo lại, và quan 
 13. [Những gì chưa đo](#13-những-gì-chưa-đo)
 14. [So đối đầu với Taichi, Warp, Numba](#14-so-đối-đầu-với-taichi-warp-numba)
 15. [Benchmarks Game: so với Rust và Go](#15-benchmarks-game-so-với-rust-và-go)
+16. [Chạy nhanh trên CPU bằng ISPC](#16-chạy-nhanh-trên-cpu-bằng-ispc)
+17. [Sau khi nâng cấp lõi](#17-sau-khi-nâng-cấp-lõi)
+18. [Gom nhóm, tra cứu, lọc trùng so với DuckDB](#18-gom-nhóm-tra-cứu-lọc-trùng-so-với-duckdb)
+19. [Hàm toán, băm, và các phép đo lẻ](#19-hàm-toán-băm-và-các-phép-đo-lẻ)
 
 ## 0. Cách đọc các con số
 
-- **Máy đo:** Windows 11, CPU Intel i5-13600K (20 luồng), card NVIDIA GeForce RTX 4070 12 GB, driver 610.88, Python 3.14, NumPy 2.5, Rust 1.100. **Chưa đo** card AMD hay Intel, chưa đo Linux hay macOS.
+- **Máy đo:** Windows 11, CPU Intel i5-13600K (20 luồng), card NVIDIA GeForce RTX 4070 12 GB, driver 610.88, Python 3.14, NumPy 2.5, Rust 1.100. **Chưa đo** card AMD hay Intel, chưa đo macOS; Linux mới đo qua WSL2 (mục 17).
 - **Máy dùng chung:** lúc đo, nhiều phiên khác cùng chạy việc nên số có dao động. Cùng một chương trình C++ có lúc chậm hơn 1,5 đến 3 lần giữa hai phiên; nhiều ô dao động hơn 2 lần. **Chỉ nên tin các chênh lệch lớn và chiều hướng của kết quả, đừng tin con số tới hàng đơn vị.** Cách giảm nhiễu: đo xen kẽ bản cũ với bản mới trong cùng phiên, lấy trung vị, xem `nvidia-smi` trước khi đo.
 - **"Dữ liệu đã nằm trên card":** thời gian không gồm việc chép qua lại giữa RAM và card, tạo ngữ cảnh, biên dịch. Khi tính cả những việc đó và gọi từ Python thì kết quả khác nhiều (xem mục 2).
 - **Đúng sai:** mọi phép đo đều phải ra kết quả trùng bản đối chiếu, nếu không bộ đo dừng lại.
@@ -83,6 +87,8 @@ Mã: `bench/python_vs_synbit.py`, kết quả: `results/python_vs_synbit.md`. C�
 | Tra bảng hoặc phép `a*x+y`, dữ liệu đã trên card | Khoảng 100 đến 2000 lần so với CPython |
 | **Gọi từ Python với mảng mới mỗi lần** | Lợi ích gần như mất hết. 1 triệu lượt tra bảng mất 1,1 giây (CUDA/Vulkan), trong khi `searchsorted` của NumPy chỉ 54 ms. Phép `a*x+y` 1 triệu phần tử: 1,0 giây so với 3 ms của NumPy |
 | Bộ thông dịch CPU của Rust | Chỉ nhanh hơn CPython 1 đến 3 lần. Nó dùng để đối chiếu, không phải để chạy nhanh |
+
+> **Lưu ý:** bảng và đoạn dưới đo **trước** khi nâng cấp lõi ngày 13/12/2026 (truyền mảng bằng con trỏ, giữ ngữ cảnh card). Hai chỗ nghẽn JSON và tạo ngữ cảnh nay đã được gỡ, xem [mục 17](#17-sau-khi-nâng-cấp-lõi). Bảng này chưa được đo lại.
 
 **Chỗ nghẽn thật:** khi gọi từ Python, thời gian chủ yếu mất ở chép dữ liệu qua JSON và tạo ngữ cảnh card mỗi lần, không phải ở card. Cách khắc phục là **phiên giữ dữ liệu trên card**: bài tìm nhị phân 1 triệu lượt trong bảng 1 triệu số, gọi lẻ mất 721 ms, qua phiên CUDA giữ sẵn dữ liệu chỉ 25 ms (nhanh khoảng 28 lần). Vulkan từ 950 xuống 47 ms.
 
@@ -345,3 +351,58 @@ Số Vulkan của bản cũ dao động mạnh theo tình huống (a·x+y từ 9
 - Đây là **card so với CPU**. Trên cùng CPU, bộ chạy CPU của SynBit (chạy từng lệnh, để đối chiếu) chậm hơn Rust 5–290 lần.
 - Bốn bài trùng khớp từng byte: fannkuch-redux, fasta, k-nucleotide, reverse-complement. SynBit chỉ có số thực 32 bit còn đề bài dùng 64 bit: mandelbrot lệch 0,002% điểm ảnh, spectral-norm đúng 7 số sau dấu phẩy.
 - SynBit không làm n-body (50 triệu bước nối tiếp), binary-trees (cấp phát, đệ quy), regex-redux (biểu thức chính quy), pidigits (số nguyên rất lớn).
+- Cột "SynBit trên CPU" đo **trước khi có ISPC** (mục 16). Chưa đo lại bảng này với ISPC.
+
+## 16. Chạy nhanh trên CPU bằng ISPC
+
+Nếu máy có ISPC, lời gọi `backend="cpu"` từ Python tự dịch chương trình đủ điều kiện ra mã máy; kết quả giống từng bit với bộ chạy cũ. Điều kiện và giới hạn: [TONG_QUAN_KY_THUAT.md](TONG_QUAN_KY_THUAT.md#chạy-nhanh-trên-cpu-bằng-ispc). Phương pháp đầy đủ: [PAPER_NOTES.md](PAPER_NOTES.md), các mục ISPC.
+
+Đo ngày 14/12/2026: ISPC 1.32.0, i5-13600K, Windows 11; cả tiến trình (gồm mở Python), giây, trung vị các lượt sau lượt đầu; máy đang có việc khác chiếm khoảng 3–4 trên 20 luồng.
+
+| Bài (cỡ) | Bộ chạy cũ | Có ISPC | Nhanh hơn | Lượt đầu (gồm lúc dịch) |
+|---|---:|---:|---:|---:|
+| mandelbrot (4000) | 2,02 | 0,30 | khoảng 7 lần | 0,69 |
+| spectral-norm (5500) | 10,31 | 0,71 | khoảng 15 lần | 1,36 |
+| fannkuch-redux (11) | 62 | 1,8 | khoảng 34 lần | 3,9 |
+
+- Số bộ chạy cũ ở fannkuch dao động 40–62 giây: chỉ đọc theo cỡ lớn nhỏ.
+- **Không so được** với bảng ở mục 15 (đo trên Linux, cỡ khác). Ở bản thử nghiệm trước khi gắn vào SynBit, kiểu tốt nhất cho mỗi bài vẫn chậm hơn Rust 4–5 lần (cả tiến trình).
+- ISPC không phải lúc nào cũng lợi: ở bản thử, fannkuch rẽ nhánh nhiều chạy bằng 8 làn chậm hơn chạy từng luồng.
+
+## 17. Sau khi nâng cấp lõi
+
+Bốn thay đổi: truyền mảng bằng con trỏ thay vì chữ (JSON), giữ ngữ cảnh CUDA, phiên Vulkan giữ sẵn, nới giới hạn thanh ghi. Nguồn: [results/core_upgrade.md](../results/core_upgrade.md). Trung vị ms cả lời gọi từ Python, gồm chép dữ liệu (Windows 11, RTX 4070).
+
+| Đường chạy | Số phần tử | Cũ | Mới |
+|---|---:|---:|---:|
+| CPU | 4.194.304 | 12.145 | 101 |
+| CUDA | 1.024 | 284 | 0,22 |
+| CUDA | 4.194.304 | 7.896 | 36 |
+| Vulkan | 4.194.304 | 6.690 | 68 |
+
+Trên Linux (WSL2), đường mới ở 4 triệu phần tử: CPU 78,9 ms, CUDA 12,8 ms, Vulkan 18,1 ms (Vulkan ở đó chỉ là bản giả lập trên CPU, không phải card).
+
+**Tóm tắt kết quả ngay trên card** ([results/card_summary.md](../results/card_summary.md)): `Session.run` tính tổng, min, max trên card thay vì tải cả mảng về. Ở 16,8 triệu số: `i32` 70,3 → 14,8 ms, `f32` 101,5 → 16,3 ms. Ở 16 nghìn phần tử trở xuống cách cũ nhanh hơn, nên chỉ bật từ 131.072.
+
+## 18. Gom nhóm, tra cứu, lọc trùng so với DuckDB
+
+Nguồn: [results/hashmap.md](../results/hashmap.md). 16,8 triệu dòng, DuckDB 2.0.1 dùng 20 luồng, CUDA tính cả chép lên và đọc về, trung vị 5 vòng (ms).
+
+| Việc | DuckDB | SynBit CUDA |
+|---|---:|---:|
+| Gom nhóm và cộng | 482 | 201 |
+| Tra cứu (DuckDB trả thứ tự bất kỳ) | 408 | 101 |
+| Lọc trùng, ít giá trị | 439 | 123 |
+| Lọc trùng, gần như mọi giá trị khác nhau | 1.224 | 240 |
+
+**Chỗ thua:** ở 4,2 triệu dòng, DuckDB thắng khi lọc trùng ít giá trị (68 so với 81 ms). Ở 16–65 nghìn dòng, NumPy nhanh hơn CUDA. Khi khóa tra là chỉ số liền nhau, NumPy đọc thẳng (66–68 ms) nhanh hơn tra trên CUDA (101 ms).
+
+## 19. Hàm toán, băm, và các phép đo lẻ
+
+- **Hàm toán** ([results/math_speed.md](../results/math_speed.md)), 4,2 triệu số, dữ liệu đã trên card, lần nhanh nhất trong 5: `exp` 0,20 ms (NumPy một luồng 33 ms), `sin` 0,05 ms (25 ms), `pow` 0,17 ms (129 ms). Chưa gồm chép dữ liệu. Sai số lớn nhất so với NumPy: `pow` 15 đơn vị chữ số cuối, các hàm còn lại tối đa 6.
+- **Băm** ([results/hash.md](../results/hash.md)): SHA-256 1 triệu khối 32 byte, dữ liệu trên card: 3,32 → 0,25–0,28 ms sau tối ưu.
+- **Chế độ `fast=True`** ([results/fast_mode.md](../results/fast_mode.md)): chỉ nhanh thêm 0 đến 14%, đổi lại kết quả không còn giống từng bit. Mặc định tắt.
+- **Cách xếp dữ liệu** ([results/vec_score.md](../results/vec_score.md)): chấm 200.000 vector 768 chiều, xếp theo cột mất 1,49 ms, theo hàng 5,34 ms, cùng phép tính.
+- **Nhân ma trận** ([results/matmul_gap.md](../results/matmul_gap.md)): bản CUDA viết tay chia ô, dùng vùng nhớ chung, nhanh hơn kernel SynBit "mỗi luồng một ô" 2,9–3,2 lần mà vẫn giống từng bit. Đây là khoảng cách SynBit còn thua, chưa phải số đo của SynBit.
+- **Mảng nhỏ** ([results/dispatch.md](../results/dispatch.md)): CPU và card hòa nhau quanh 1.000–4.000 phần tử; tự chuyển mảng nhỏ sang CPU không đáng.
+- **Máy chủ HTTP** ([results/transport_split.md](../results/transport_split.md)): việc nặng có 70–95% thời gian là tính, nên đổi giao thức gần như không giúp; chưa làm giao thức mới.
