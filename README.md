@@ -174,6 +174,7 @@ Xem [cách hoạt động và giới hạn](docs/TONG_QUAN_KY_THUAT.md#chạy-nh
 |---|---|
 | Cài đặt và cách dùng | [docs/SU_DUNG.md](docs/SU_DUNG.md) |
 | Dùng từ Node.js và TypeScript | [docs/NODE.md](docs/NODE.md) |
+| Chuyển thuật toán tuần tự sang chạy song song, có ví dụ | [docs/THIET_KE_THUAT_TOAN.md](docs/THIET_KE_THUAT_TOAN.md) |
 | Ý tưởng và lý do thiết kế, giải thích dễ hiểu | [docs/NGUYEN_LY.md](docs/NGUYEN_LY.md) |
 | Số đo, cách đo, cả kết quả không tốt | [docs/BENCHMARKS.md](docs/BENCHMARKS.md) |
 | Chi tiết kỹ thuật (bộ lệnh, Vulkan, lỗi driver, cách dùng từng phần) | [docs/TONG_QUAN_KY_THUAT.md](docs/TONG_QUAN_KY_THUAT.md) |
