@@ -25,3 +25,5 @@ server/target*/
 *.hdf5
 *.dll
 *.so
+*.node
+node/native/target/

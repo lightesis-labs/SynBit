@@ -8,7 +8,7 @@
   <b>Unlock the Full Power of Edge Computing.</b><br>
   <b>Khai phóng toàn bộ sức mạnh tính toán tại biên.</b><br>
   A high-performance computing runtime designed to maximize edge hardware capabilities and enable the development of efficient, secure, and reliable computational algorithms.<br>
-  Hiện nhận đầu vào Python, chạy song song trên hàng nghìn nhân card đồ họa (NVIDIA hoặc mọi card có Vulkan). Kế hoạch mở rộng sang các ngôn ngữ thông dụng khác.
+  Hiện nhận đầu vào Python và TypeScript/JavaScript, chạy song song trên hàng nghìn nhân card đồ họa (NVIDIA hoặc mọi card có Vulkan). Kế hoạch mở rộng sang các ngôn ngữ thông dụng khác.
 </p>
 
 <p align="center">
@@ -38,7 +38,7 @@ Hãy hình dung bạn có một việc rất lặp lại, ví dụ tính màu ch
 
 Vấn đề là để sai khiến GPU thường phải học CUDA C++ hay ngôn ngữ đổ bóng, cài bộ công cụ nặng, và mỗi hãng card một kiểu. **SynBit làm việc đó đơn giản hơn:**
 
-1. Bạn chỉ viết **một hàm Python nhỏ cho một phần tử** (ví dụ tính một điểm ảnh).
+1. Bạn chỉ viết **một hàm nhỏ cho một phần tử** bằng Python hoặc TypeScript/JavaScript (ví dụ tính một điểm ảnh).
 2. SynBit chạy hàm đó cho hàng triệu phần tử cùng lúc trên GPU.
 3. Không cần cài CUDA Toolkit hay Vulkan SDK để chạy. SynBit tự sinh mã cho card.
 
@@ -84,6 +84,17 @@ import synbit.array as sb       # mảng một chiều
 import synbit.ndarray as nd     # mảng nhiều chiều, nhân ma trận
 ```
 
+## Ngôn ngữ được hỗ trợ
+
+| Ngôn ngữ | Viết hàm tính | Gọi chạy chương trình | Hướng dẫn |
+|---|---|---|---|
+| Python | Có (đầu vào đầu tiên, đầy đủ nhất) | Có | [docs/SU_DUNG.md](docs/SU_DUNG.md) |
+| TypeScript / JavaScript (Node.js 24 trở lên) | Có | Có | [docs/NODE.md](docs/NODE.md) |
+| Go | Chưa | Có: chạy tệp chương trình đã biên dịch sẵn | [docs/GO.md](docs/GO.md) |
+| Ngôn ngữ thông dụng khác | Dự kiến, chưa làm | | |
+
+Cả Python và TypeScript/JavaScript đều chỉ nhận **một tập con** của ngôn ngữ (số, mảng số, `if`, vòng lặp, hàm toán), không chuyển được chương trình bất kỳ.
+
 ## Có nhanh không?
 
 Một vài kết quả tiêu biểu (card RTX 4070; so với C++ tốt nhất chạy trên CPU 20 luồng; dữ liệu đã nằm sẵn trên card):
@@ -113,6 +124,8 @@ Phân tích đầy đủ, gồm cả những chỗ SynBit thua: [docs/BENCHMARKS
 Dùng thử nhanh (chi tiết ở [docs/SU_DUNG.md](docs/SU_DUNG.md)):
 
 ```powershell
+git clone https://github.com/lightesis-labs/SynBit.git
+cd SynBit
 pip install .                                     # từ thư mục dự án; cần Rust để dựng lõi
 synbit doctor                                     # máy này chạy được bằng gì
 synbit run examples/squares.py -n 8               # chạy một tệp kernel
@@ -159,6 +172,8 @@ Xem [cách hoạt động và giới hạn](docs/TONG_QUAN_KY_THUAT.md#chạy-nh
 
 | Bạn muốn biết | Đọc |
 |---|---|
+| Cài đặt và cách dùng | [docs/SU_DUNG.md](docs/SU_DUNG.md) |
+| Dùng từ Node.js và TypeScript | [docs/NODE.md](docs/NODE.md) |
 | Ý tưởng và lý do thiết kế, giải thích dễ hiểu | [docs/NGUYEN_LY.md](docs/NGUYEN_LY.md) |
 | Số đo, cách đo, cả kết quả không tốt | [docs/BENCHMARKS.md](docs/BENCHMARKS.md) |
 | Chi tiết kỹ thuật (bộ lệnh, Vulkan, lỗi driver, cách dùng từng phần) | [docs/TONG_QUAN_KY_THUAT.md](docs/TONG_QUAN_KY_THUAT.md) |
