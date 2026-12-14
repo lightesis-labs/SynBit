@@ -195,7 +195,7 @@ Mục tiêu dài hạn: để **mô hình AI tự sinh ra chương trình**, r�
 
 ## Trạng thái dự án
 
-Đây là dự án nghiên cứu, đang phát triển. Những điều **chưa làm**: thử card AMD/Intel, thử Linux thật (đã chạy được trên Linux trong WSL2) và macOS, so đối đầu trực tiếp với các công cụ tương tự. Mọi góp ý và báo lỗi đều được hoan nghênh, xem [CONTRIBUTING.md](CONTRIBUTING.md).
+Đây là dự án nghiên cứu, đang phát triển. Những điều **chưa làm**: thử card AMD/Intel, thử Linux thật (đã chạy được trên Linux trong WSL2) và macOS, đo đối đầu với Slang và Futhark (đã đo với Taichi, Warp, Numba). Mọi góp ý và báo lỗi đều được hoan nghênh, xem [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Giấy phép
 

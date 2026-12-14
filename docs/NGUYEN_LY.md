@@ -159,16 +159,16 @@ Việc so từng bit giữa CPU, CUDA, Vulkan và Python là phần khó nhất 
 
 ## 9. Thiết kế cho AI viết mã
 
-- Cú pháp là tập con của Python, vì các mô hình AI đã biết Python sẵn, không phải học cú pháp mới.
+- Cú pháp là tập con của Python, vì các mô hình AI đã biết Python sẵn, không phải học cú pháp mới. TypeScript/JavaScript cũng dùng được, cho ra cùng dạng lệnh ([NODE.md](NODE.md)).
 - Có phiên JSON: một lời gọi làm cả biên dịch, chạy và đối chiếu với CPU. Khi lỗi, kết quả trả về có cấu trúc (giai đoạn nào, thông báo, dòng) để AI tự sửa ([AGENT_SPEC.md](AGENT_SPEC.md)).
 - Dữ liệu lớn không đi qua ngữ cảnh của AI: chỉ chuyền "tay cầm" (mã theo nội dung) và bản tóm tắt.
 - Có thư viện toán sẵn (`synbit/mathlib.py`). Khi tài liệu có thư viện này, mô hình viết ít hơn 5 đến 8 lần số token đầu ra mà vẫn đúng 8/8 bài.
 
 ## 10. Giới hạn đã biết
 
-- Mới đo trên Windows 11 với card NVIDIA RTX 4070 (driver 610.88). Chưa thử AMD, Intel, Linux, macOS.
-- PTX mới dùng bộ lệnh nền (PTX 7.0, sm_50). Chưa dùng tensor core, bộ nhớ chia sẻ hay lệnh riêng của từng đời card.
+- Mới đo trên Windows 11 với card NVIDIA RTX 4070 (driver 610.88), Linux chỉ qua WSL2. Chưa thử card AMD, Intel, macOS và máy Linux thật.
+- PTX mới dùng bộ lệnh nền (PTX 7.0, sm_50). Chưa dùng tensor core hay lệnh riêng của từng đời card. Vùng nhớ dùng chung của nhóm luồng đã có ([SHARED.md](SHARED.md)).
 - Hệ điều hành vẫn có bộ giám sát giờ, cắt kernel chạy quá lâu.
 - Mỗi chương trình tối đa 64 thanh ghi (sau khi dùng lại), 8 mảng và 16 số vô hướng.
 - Việc đơn giản trên mảng nhỏ: NumPy nhanh hơn.
-- Chế độ `cpu` của lớp mảng là bộ thông dịch để đối chiếu, không dùng để chạy nhanh.
+- Chế độ `cpu` mặc định là bộ thông dịch để đối chiếu, không nhanh. Máy có ISPC thì gọi từ Python sẽ chạy nhanh hơn nhiều với phần lớn chương trình các luồng độc lập ([chi tiết](TONG_QUAN_KY_THUAT.md#chạy-nhanh-trên-cpu-bằng-ispc)).

@@ -4,7 +4,7 @@
 
 **SynBit là trình biên dịch và hệ thực thi giúp đưa các phần tính toán có thể làm song song lên GPU.**
 
-Hiện SynBit nhận các hàm viết bằng một tập con của Python. Đây là đầu vào đầu tiên. Về lâu dài, các ngôn ngữ khác có thể có bộ chuyển đổi riêng để đưa phần tính toán phù hợp về cùng dạng lệnh SynBit. Một hướng khác là để AI sinh trực tiếp mã lệnh để hệ thực thi SynBit chạy trên GPU.
+Hiện SynBit nhận các hàm viết bằng một tập con của Python (đầu vào đầu tiên) hoặc của TypeScript/JavaScript ([NODE.md](NODE.md)). Về lâu dài, các ngôn ngữ khác có thể có bộ chuyển đổi riêng để đưa phần tính toán phù hợp về cùng dạng lệnh SynBit. Một hướng khác là để AI sinh trực tiếp mã lệnh để hệ thực thi SynBit chạy trên GPU.
 
 ## Vấn đề đang giải
 
@@ -40,9 +40,10 @@ Các số này đo trên một máy, phần lớn chưa tính thời gian chép 
 
 ### Tiềm năng, chưa làm hoặc đang làm
 
-- **AI tự viết và chạy công cụ tính toán cho chính nó.** Người dùng hỏi "lọc và cộng doanh thu 10 triệu dòng", AI viết một hàm nhỏ, chạy trên card, trả lời. Đã có phiên làm việc cho AI; cổng cắm trực tiếp vào các trợ lý AI đang được làm.
+- **AI tự viết và chạy công cụ tính toán cho chính nó.** Người dùng hỏi "lọc và cộng doanh thu 10 triệu dòng", AI viết một hàm nhỏ, chạy trên card, trả lời. Đã có phiên làm việc cho AI và cổng cắm vào trợ lý AI (`synbit mcp`, xem [SU_DUNG.md](SU_DUNG.md)); phần còn lại là thử với nhiều trợ lý và nhiều việc thật.
 - **AI sinh thẳng mã lệnh.** Đích xa: mô hình AI sinh ra trực tiếp chuỗi lệnh SynBit và GPU chạy ngay. Hiện AI mới viết code dạng chữ.
-- **Chia việc cho nhiều card**, chạy trên card AMD, Intel và máy Mac. Đang làm hoặc chưa được kiểm chứng.
+- **Chia việc cho nhiều card.** Đã có cho một số phép, chưa phải tất cả ([MULTI_GPU.md](MULTI_GPU.md)).
+- **Card AMD, Intel và máy Mac.** Chưa được kiểm chứng.
 
 ## Khi nào KHÔNG nên dùng
 
@@ -53,4 +54,4 @@ Các số này đo trên một máy, phần lớn chưa tính thời gian chép 
 
 ## Khác gì công cụ có sẵn
 
-Taichi và NVIDIA Warp cũng cho viết Python chạy trên card, và chín hơn SynBit nhiều. Điểm riêng của SynBit là bộ lệnh nhỏ được kiểm tra chặt trước khi chạy, kết quả giống nhau từng bit và hướng tới việc AI viết chương trình. SynBit **chưa đo đối đầu** với các công cụ đó ([khảo sát](DOI_THU.md)).
+Taichi và NVIDIA Warp cũng cho viết Python chạy trên card, và chín hơn SynBit nhiều. Điểm riêng của SynBit là bộ lệnh nhỏ được kiểm tra chặt trước khi chạy, kết quả giống nhau từng bit và hướng tới việc AI viết chương trình. Đã đo đối đầu với Taichi, Warp và Numba, có cả bài SynBit thua ([số đo](BENCHMARKS.md#14-so-đối-đầu-với-taichi-warp-numba), [khảo sát](DOI_THU.md)).

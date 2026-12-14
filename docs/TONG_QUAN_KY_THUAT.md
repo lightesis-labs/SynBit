@@ -2,7 +2,7 @@
 
 Đây là tài liệu tra cứu cho người muốn dựng, dùng và hiểu sâu từng phần của SynBit. Nếu bạn mới làm quen, hãy đọc [SynBit là gì, dùng vào đâu](GIOI_THIEU.md) trước, rồi đến [NGUYEN_LY.md](NGUYEN_LY.md).
 
-SynBit biên dịch một tập con của Python (có khai báo kiểu) thành các lệnh 32 bit đã được kiểm tra, lưu chúng thành một dãy byte có mã kiểm tra, rồi sinh mã cho card đồ họa trực tiếp bằng Rust: **PTX** cho CUDA (card NVIDIA) và **SPIR-V** cho Vulkan (card của mọi hãng). Driver của card tự dịch tiếp thành mã máy cho đúng loại card đang cắm.
+SynBit biên dịch một tập con của Python (có khai báo kiểu), hoặc của TypeScript/JavaScript ([NODE.md](NODE.md)), thành các lệnh 32 bit đã được kiểm tra, lưu chúng thành một dãy byte có mã kiểm tra, rồi sinh mã cho card đồ họa trực tiếp bằng Rust: **PTX** cho CUDA (card NVIDIA) và **SPIR-V** cho Vulkan (card của mọi hãng). Driver của card tự dịch tiếp thành mã máy cho đúng loại card đang cắm.
 
 ## Mục lục
 

@@ -1,5 +1,7 @@
 # So với Redis (tìm vector) — đi nhiều bước trên quan hệ mờ (2026-12-13)
 
+> **Tài liệu lịch sử.** Phần này đã tách thành dự án riêng ([SynGraph](https://github.com/lightesis-labs/SynGraph)); mã đo nêu bên dưới không còn trong kho này.
+
 Mã đo: `bench/redis_bench.py` → `results/redis.json`.
 Lệnh: `OPENBLAS_NUM_THREADS=6 python bench/redis_bench.py 20000` (cần Docker và `pip install redis`).
 Dữ liệu: 20.000 bản ghi × 3 vector 1024 chiều (nhân tạo, seed 7), 100 câu hỏi, mỗi câu 3 điểm xuất phát, đi 2 bước, 4 quan hệ, ngưỡng 0,7, mỗi đỉnh lấy tối đa 4 láng giềng.

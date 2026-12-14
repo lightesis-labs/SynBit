@@ -1,5 +1,7 @@
 # Tư vấn: Synbit và tính toán lượng tử (2026-12-12)
 
+> **Bản tư vấn ngày 12/12, giữ làm lịch sử.** Phần mô phỏng lượng tử đã có trong `synbit/quantum.py`; số đo ở [results/quantum_sim.md](../results/quantum_sim.md).
+
 ## Kết luận ngắn
 
 Nên làm, nhưng đặt đúng khung: **một ngôn ngữ, hai tầng**. Không biến bộ lệnh GPU hiện tại thành lệnh lượng tử.

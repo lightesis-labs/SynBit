@@ -1,5 +1,7 @@
 # SynBit còn thiếu gì, và làm sao để thật nhanh
 
+> **Bản tư vấn cũ, giữ làm lịch sử.** Nhiều mục ghi "chưa có" nay đã làm (sắp xếp, lọc, gom nhóm, ghép bảng). Hiện trạng xem [BLOCKS.md](BLOCKS.md) và [TONG_QUAN_KY_THUAT.md](TONG_QUAN_KY_THUAT.md).
+
 Ngày 12/12/2026. Máy: card RTX 4070 (12 GB bộ nhớ, khe PCIe 4.0 x16), hai ổ SSD NVMe
 và một ổ cứng quay.
 

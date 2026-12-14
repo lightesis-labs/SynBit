@@ -1,5 +1,7 @@
 # `for`, `while` và cách nghĩ hợp với card đồ họa (12/12)
 
+> **Bản tư vấn ngày 12/12.** Bộ mảnh ghép đề xuất ở đây đã được làm: xem [BLOCKS.md](BLOCKS.md). Hướng dẫn hiện hành: [THIET_KE_THUAT_TOAN.md](THIET_KE_THUAT_TOAN.md).
+
 ## 1. `for`/`while` có phải cách nghĩ tuần tự?
 
 Một phần. Trong SynBit, vòng lớn "làm với từng phần tử" đã biến mất: mỗi phần tử là

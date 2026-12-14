@@ -1,5 +1,7 @@
 # Synbit cho đồ hoạ, mô phỏng vật lý và 3D (2026-12-12)
 
+> **Bản tư vấn ngày 12/12, giữ làm lịch sử.** Một số điều nêu là vướng mắc có thể đã được giải quyết sau đó; hiện trạng xem [TONG_QUAN_KY_THUAT.md](TONG_QUAN_KY_THUAT.md).
+
 ## Trả lời ngắn
 
 Làm được, nhưng chưa cạnh tranh được nếu coi Synbit là ngôn ngữ đồ hoạ hay bộ
