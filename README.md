@@ -148,7 +148,7 @@ Xem [cách hoạt động và giới hạn](docs/TONG_QUAN_KY_THUAT.md#chạy-nh
 
 | Nhóm | Nội dung |
 |---|---|
-| Lõi | Trình biên dịch, định dạng lưu chương trình, chạy trên CPU, CUDA, Vulkan, bản Python đối chiếu |
+| Lõi | Trình biên dịch, định dạng lưu chương trình, chạy trên CPU (có tùy chọn ISPC để nhanh hơn), CUDA, Vulkan, bản Python đối chiếu |
 | Khối dựng sẵn | Biến đổi (map), lọc (filter), gộp (reduce), cộng dồn (scan), sắp xếp, gom nhóm, ghép bảng, chọn k giá trị lớn nhất |
 | Lớp mảng kiểu NumPy | Mảng một và nhiều chiều, nhân ma trận |
 | Dữ liệu lớn | Đọc tệp lớn thẳng lên card, xử lý từng khúc khi dữ liệu lớn hơn bộ nhớ |
