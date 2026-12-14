@@ -9,9 +9,8 @@ import numpy as np
 
 from synbit import compiler, cpu_ref, rust_core
 from synbit.isa import LEGACY_REGS
+from machine import BACKENDS, needs
 from test_atomic import bytes_from_words
-
-BACKENDS = ("cpu", "gpu", "vulkan")
 
 SCALE = """
 def f(i: index, k: u32, a: u32s, b: f32s) -> u32:
@@ -109,6 +108,7 @@ class SquareRoot(unittest.TestCase):
                     decode(bytes_from_words(forged))
 
 
+@needs("gpu")
 class KeptCudaContext(unittest.TestCase):
     def test_repeated_calls_reuse_context_and_kernel(self):
         p = rust_core.compile_source(SCALE)
