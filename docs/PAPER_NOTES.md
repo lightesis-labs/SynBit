@@ -867,3 +867,12 @@ Máy: RTX 4070 driver 610.88, i5-13600K (20 luồng), Windows 11; Docker 29.8.0 
 
 - **Cách đọc.** Phần lợi gồm cả hai lượt HTTP và hai lần chờ gom lô bớt được, không riêng việc chép dữ liệu; qua mạng thật khoảng cách sẽ khác.
 - **Kiểm thử:** `tests/test_server_chain.py` (thứ tự bước, sau `--reduce`, lỗi ở bước sau rồi chạy tiếp, từ chối chuỗi sai kiểu hoặc ghi vào bảng).
+
+### Kiểm chứng ISA D1 · 15/12/2026
+
+**O ·** Mốc `3976074`, Windows x64, Rust 1.92.0 release MSVC, Python 3.12.10, NumPy 2.5.5. Đối chiếu Python, CPU Rust, CUDA và Vulkan trên RTX 3050 Laptop (610.78), thêm Vulkan trên Intel UHD Graphics (101.6078). Chương trình cố định, không dùng số ngẫu nhiên. Mã, điều kiện và lệnh chạy tại [đặc tả ISA](ISA_SPEC.md#observations) và [báo cáo](VERIFY_REPORT.md).
+
+- **O · F-NAN.** Giới hạn lại nhận định ngày 14/12 về NaN. Hai hằng `7fc12345` và `3f800000` qua FADD, FSUB, FMUL trả `7fc12345` trên Vulkan Intel, `7fffffff` ở các đường còn lại đã thử. FDIV trả `7fffffff` trên cả năm đường. Xem `tests/d1_device_findings.py:69-96`, `rust/src/spirv.rs:323-329,583-585,815-818`, `rust/src/vulkan.rs:665-683,700-702`. **I ·** Không dùng việc bộ thử thiết bị chấp nhận hai NaN để kết luận các bit bằng nhau.
+- **O · M1, M2.** Hai luồng có hai lỗi khác loại cho lỗi chỉ số trên hai đường CPU và lỗi ngân sách trên ba đường GPU. Khi một luồng ghi 1 trước khi đọc vượt biên, cùng lỗi chỉ số nhưng mảng bên gọi lần lượt là `[1]` và `[0]`. Xem `tests/d1_device_findings.py:15-66`, `rust/src/ptx.rs:170`, `rust/src/spirv.rs:708-714`, `rust/src/gpu.rs:333-339`, `rust/src/lib.rs:319-336`. **I ·** Cần quy định thứ tự ưu tiên lỗi và trạng thái dữ liệu sau lỗi.
+- **O · M6.** Dịch ngoại tuyến 32766 lệnh BARRIER và một RET. Trường độ dài OpSwitch bằng 1, đối chứng bớt một rào cho 65535. Không gửi module cho driver. Xem `tests/test_isa_switch_width.py:9-36`, `rust/src/spirv.rs:163-165,1024-1054`, [SPIR-V §§2.17, 3.3.17](https://registry.khronos.org/SPIR-V/specs/unified1/SPIRV.html#OpSwitch). **I ·** Trường 16 bit không chứa được độ dài cần thiết 65537.
+- **O ·** 12 lượt kiểm thử D1, gồm 2 đạt và 10 `expectedFailure`, không bỏ qua. **I ·** Đó là số lượt theo cấu hình. Bốn nhóm kết quả trên vẫn mở. Các rủi ro I-REM, F-CHECK, F-DEN, M3–M5 trong đặc tả dựa vào phân tích mã, chưa có kết luận thực nghiệm riêng.
