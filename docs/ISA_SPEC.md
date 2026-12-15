@@ -1,12 +1,23 @@
 # SynBit · Đặc tả kiểm chứng ISA
 
-**SYNBIT-VERIFY-001 · D1 · Bản chờ phản biện**
+**SYNBIT-VERIFY-001 · D1 · Đã duyệt sau phản biện 9454d93**
 
 Mốc mã nguồn [3976074f45b6c528d1c7706dbf6eedcb6dd60478](https://github.com/lightesis-labs/SynBit/tree/3976074f45b6c528d1c7706dbf6eedcb6dd60478). Các dòng dẫn tới mã và ghi chú cũ đều tính ở mốc này.
 
-**O ·** Với cùng hai từ đầu vào `7fc12345` và `3f800000`, ba phép cộng, trừ, nhân f32 trả về **hai mẫu NaN khác nhau** trên các thiết bị đã thử. Cũng có khác biệt về loại lỗi và dữ liệu còn lại sau lỗi. **I ·** Chỉ riêng trường hợp NaN đã bác bỏ mệnh đề “mọi backend luôn trả kết quả giống từng bit” khi tính cả thiết bị đã thử. Chưa chọn kết quả chuẩn thay cho dự án.
+**O ·** Với cùng hai từ đầu vào `7fc12345` và `3f800000`, ba phép cộng, trừ, nhân f32 trả về **hai mẫu NaN khác nhau** trên các thiết bị đã thử. Cũng có khác biệt về loại lỗi và dữ liệu còn lại sau lỗi. **I ·** Chỉ riêng trường hợp NaN đã bác bỏ mệnh đề “mọi backend luôn trả kết quả giống từng bit” khi tính cả thiết bị đã thử. F-NAN là lỗi sinh mã SPIR-V.
 
 [Phản ví dụ đã đo](#observations) · [Định dạng](#format) · [Số nguyên](#integers) · [Số thực](#floats) · [Bộ nhớ và điều khiển](#memory) · [Các đường khác](#extra)
+
+## Hợp đồng sau phản biện
+
+**O ·** Quyết định của người duyệt áp dụng cho mọi bảng dưới đây. Khi mã hoặc chú thích nêu rõ ý định, đó là hợp đồng. Sai khác với hợp đồng là lỗi. Các cột giả thuyết và kết quả đo D1 giữ vai trò bằng chứng.
+
+| Quy tắc | O · Yêu cầu đã duyệt | I · Phân loại |
+|---|---|---|
+| F-NAN | Mọi kết quả NaN của FADD, FSUB, FMUL, FDIV phải là 0x7FFFFFFF. SQRT trả NaN phải là 0x7FC00000. Xem cpu.rs:250-255,410-414, cpu_ref.py:38-51, spirv.rs:465-467,583-585. | Lỗi sinh mã. float_op tại spirv.rs:323-329 trả bit trực tiếp, thiếu bước chọn hằng NaN như FDIV. |
+| M1 | Với lưới dưới 2³⁰ luồng, chọn lỗi của luồng có chỉ số nhỏ nhất trong số các luồng gặp lỗi. Kiểm tra đủ loại, pc và chỉ số luồng. Không ngoại suy cho lưới lớn hơn. | Chọn theo mã lớn nhất hoặc thiếu thông tin vị trí đều sai. Ca M1 cần E1, pc=3, tid=0. |
+| M2 | Mọi lỗi thực thi phải giữ nguyên từng bit của **tất cả** mảng phía máy chủ so với trước lần chạy. | Giữ lại dù chỉ một lần ghi thành công trước lỗi là vi phạm. |
+| M6 | Nếu bất kỳ lệnh SPIR-V nào cần trên 65535 từ, bộ sinh mã phải trả lỗi và không phát mô-đun. | inst() tại spirv.rs:163-165 đóng gói độ dài vào 16 bit mà không kiểm tra tràn. |
 
 ## Cách dùng khi phản biện
 
@@ -33,7 +44,7 @@ Mốc mã nguồn [3976074f45b6c528d1c7706dbf6eedcb6dd60478](https://github.com/
 
 **O · M6** · Chỉ gọi `rust_core.request("verify", ...)` và `rust_core.request("spirv", ...)`. Với 32765 và 32766 rào liên tiếp trước `RET r0`, cả hai chương trình đều qua `verify`. Từ đầu `OpSwitch` ở độ dời tính theo từ lần lượt là `131414 → ffff00fb` và `131418 → 000100fb`. Trường độ dài lần lượt là 65535 và **1**. Không đưa hai module này vào driver. **I** · Trường thứ hai không đủ chứa cả mã lệnh, bộ chọn và đích mặc định. Xem M6 về giới hạn mã hóa và `tests/test_isa_switch_width.py`.
 
-**I** · Giả thuyết trước đối chiếu là cùng bit NaN, cùng loại lỗi, cùng trạng thái quan sát sau lỗi và luôn phát mã hợp lệ. F-NAN, M1, M2 và M6 lần lượt phản bác các giả thuyết đó trong phạm vi trên. Việc mảng sau lỗi có thuộc cam kết công khai hay không vẫn cần quyết định. Các bảng Discrepancies phân biệt phần đã thấy với rủi ro chỉ suy từ mã.
+**I** · Giả thuyết trước đối chiếu là cùng bit NaN, cùng loại lỗi, cùng trạng thái quan sát sau lỗi và luôn phát mã hợp lệ. F-NAN, M1, M2 và M6 lần lượt phản bác các giả thuyết đó trong phạm vi trên. Mảng sau lỗi thuộc hợp đồng M2. Các bảng Discrepancies phân biệt phần đã thấy với rủi ro chỉ suy từ mã.
 
 **O · Địa chỉ kiểm chứng trong commit D1.** M1 và M2 ở `tests/d1_device_findings.py:15-66`, F-NAN ở `tests/d1_device_findings.py:69-96`, M6 ở `tests/test_isa_switch_width.py:9-36`. Ba nhóm bằng chứng về mã gốc lần lượt là `ptx.rs:128-136,170`, `spirv.rs:708-735`, `cpu.rs:355-385` cho lỗi, `cpu_ref.py:38-41`, `cpu.rs:253-254`, `ptx.rs:92-98`, `spirv.rs:323-329,583-585` cho NaN và `spirv.rs:163-165,1024-1054` cho bảng nhảy. Lệnh tái hiện và số ca xem [báo cáo D1](VERIFY_REPORT.md).
 
@@ -115,7 +126,7 @@ Mốc mã nguồn [3976074f45b6c528d1c7706dbf6eedcb6dd60478](https://github.com/
 
 **I · Miền kiểm tra.** Bắt đầu từ các từ 32 bit trong thanh ghi, môi trường số thực mặc định, không bật `fast`. Từng lệnh này ghi một từ vào `d`. Không có nhánh tạo lỗi ISA riêng cho NaN, chia thực cho 0, tràn, hụt dưới hay chuyển kiểu ngoài miền. Cờ ngoại lệ trong IEEE §7 và cơ chế báo lỗi của SynBit là hai vấn đề khác nhau. Căn cứ là từng nhánh dưới đây và `cpu_ref.py:103,144-147`. Không suy kết luận này cho lỗi khởi tạo thiết bị, mã lệnh sai hay lỗi nạp dữ liệu.
 
-**O · Ký hiệu.** Các mẫu tám chữ số đều ở hệ 16. `+0=00000000`, `−0=80000000`, `+∞=7f800000`, `−∞=ff800000`, `m=00000001` là số dương nhỏ nhất dưới chuẩn, `n=00800000` là số dương chuẩn nhỏ nhất, `M=7f7fffff` là số hữu hạn lớn nhất. Dùng cả `7fc12345` (NaN yên lặng) và `ff800001` (NaN báo hiệu theo cách mã hóa khuyến nghị) để thử thay đổi dấu và phần dữ liệu của NaN (IEEE §§3.4, 6.2.1). Hai mẫu kết quả đề xuất `A=7fffffff`, `Q=7fc00000` lấy từ `docs/PAPER_NOTES.md:779`, `cpu_ref.py:38-51` và `cpu.rs:253-254,410-414`. IEEE §§6.2.3, 6.3 không ấn định hai mẫu đó. Việc thay mọi NaN bằng một hằng có thể làm mất dữ liệu chẩn đoán mà §6.2.3 khuyến nghị giữ.
+**O · Ký hiệu.** Các mẫu tám chữ số đều ở hệ 16. `+0=00000000`, `−0=80000000`, `+∞=7f800000`, `−∞=ff800000`, `m=00000001` là số dương nhỏ nhất dưới chuẩn, `n=00800000` là số dương chuẩn nhỏ nhất, `M=7f7fffff` là số hữu hạn lớn nhất. Dùng cả `7fc12345` (NaN yên lặng) và `ff800001` (NaN báo hiệu theo cách mã hóa khuyến nghị) để thử thay đổi dấu và phần dữ liệu của NaN (IEEE §§3.4, 6.2.1). Hai mẫu kết quả bắt buộc `A=7fffffff`, `Q=7fc00000` lấy từ `docs/PAPER_NOTES.md:779`, `cpu_ref.py:38-51` và `cpu.rs:253-254,410-414`. IEEE §§6.2.3, 6.3 không ấn định hai mẫu đó. Việc thay mọi NaN bằng một hằng có thể làm mất dữ liệu chẩn đoán mà §6.2.3 khuyến nghị giữ.
 
 ### Cộng, trừ, nhân, chia
 
@@ -170,10 +181,10 @@ Mốc mã nguồn [3976074f45b6c528d1c7706dbf6eedcb6dd60478](https://github.com/
 
 ### Discrepancies về số thực khi đọc mã
 
-| Mã · backend | Hành vi | Bằng chứng O | Phương án cần quyết định I | Ảnh hưởng I |
+| Mã · backend | Hành vi | Bằng chứng O | I · Đánh giá theo hợp đồng | Ảnh hưởng I |
 |---|---|---|---|---|
-| F-NAN · CUDA PTX, Vulkan so với Python, Rust CPU | Python và Rust bắt buộc `A`. PTX để phần cứng quyết định ở cả bốn phép. SPIR-V chỉ ép `A` cho FDIV | `cpu_ref.py:38-41`, `cpu.rs:253-254`, `ptx.rs:92-98`, `spirv.rs:323-329,583-585,815-818`. PTX §9.7.3 không ấn định mẫu NaN, SPV §3.2.5 không bảo đảm các bit. `docs/PAPER_NOTES.md:779` nêu kết luận mạnh hơn | Chốt một mẫu bắt buộc cho ISA hoặc giới hạn tập thiết bị được công bố sau khi đối chiếu nguyên bit. Không đổi phép so sánh | **Cao.** Đã đo lệch dữ liệu NaN ở FADD, FSUB và FMUL trên Vulkan 1. FDIV khớp trong ca đối chứng. Lệnh đọc từ như số nguyên có thể nhìn thấy khác biệt |
-| F-CHECK · Vulkan, lớp kiểm tra Python | Bộ thử của Vulkan chấp nhận mọi NaN cho cộng, trừ, nhân nếu kết quả mong đợi là NaN. Bộ kiểm tra Python cũng có chỗ coi hai NaN bất kỳ bằng nhau | `vulkan.rs:560-561,665-683,700-702`, `synbit/agent.py:559-573,938-945`, `tests/test_agent.py:170-183`. Đối chứng chặt hơn tại `tests/test_auto_backend.py:41-52` so từng từ nhưng lấy kỳ vọng từ Python | Phân định rõ chức năng của phép thử chọn thiết bị và phép kiểm tra ISA, hoặc yêu cầu cả hai cùng chứng minh từng bit. Chưa chọn thay đổi nào | **Cao.** Có thể bỏ lọt sai khác NaN dù kiểm tra hiện có báo đạt |
+| F-NAN · CUDA PTX, Vulkan so với Python, Rust CPU | Python và Rust bắt buộc `A`. PTX để phần cứng quyết định ở cả bốn phép. SPIR-V chỉ ép `A` cho FDIV | `cpu_ref.py:38-41`, `cpu.rs:253-254`, `ptx.rs:92-98`, `spirv.rs:323-329,583-585,815-818`. PTX §9.7.3 không ấn định mẫu NaN, SPV §3.2.5 không bảo đảm các bit. `docs/PAPER_NOTES.md:779` nêu kết luận mạnh hơn | Lỗi sinh mã ở float_op, thiếu bước chọn A. So nguyên bit trên mọi thiết bị. | **Cao.** Đã đo lệch dữ liệu NaN ở FADD, FSUB và FMUL trên Vulkan 1. FDIV khớp trong ca đối chứng. Lệnh đọc từ như số nguyên có thể nhìn thấy khác biệt |
+| F-CHECK · Vulkan, lớp kiểm tra Python | Bộ thử của Vulkan chấp nhận mọi NaN cho cộng, trừ, nhân nếu kết quả mong đợi là NaN. Bộ kiểm tra Python cũng có chỗ coi hai NaN bất kỳ bằng nhau | `vulkan.rs:560-561,665-683,700-702`, `synbit/agent.py:559-573,938-945`, `tests/test_agent.py:170-183`. Đối chứng chặt hơn tại `tests/test_auto_backend.py:41-52` so từng từ nhưng lấy kỳ vọng từ Python | Hai NaN khác bit không đạt hợp đồng. Không dùng phép thử chọn thiết bị làm bằng chứng đồng nhất. | **Cao.** Có thể bỏ lọt sai khác NaN dù kiểm tra hiện có báo đạt |
 | F-DEN · Rust CPU, Vulkan | Chế độ giữ số dưới chuẩn phụ thuộc môi trường. CPU kiểm tra chế độ để chọn số luồng. Vulkan kiểm tra mẫu nếu không có cam kết giữ số dưới chuẩn | `cpu.rs:29,68-78`, `vulkan.rs:227-234,560-561,618-626,691-715`, `spirv.rs:1156-1166`, VK mục `DenormPreserve`. Ghi chú cũ tại `docs/PAPER_NOTES.md:37` | Nêu điều kiện môi trường bắt buộc hoặc yêu cầu chứng cứ riêng trên từng cấu hình thiếu bảo đảm | **Trung bình.** Mẫu hữu hạn không bao phủ mọi đầu vào. Có thể đổi kết quả số học hoặc nhánh dựa trên so sánh. Chưa đủ căn cứ kết luận lỗi thiết bị cụ thể từ mã |
 
 <a id="memory"></a>
@@ -221,16 +232,16 @@ Mốc mã nguồn [3976074f45b6c528d1c7706dbf6eedcb6dd60478](https://github.com/
 
 ### Discrepancies · Bộ nhớ và điều khiển
 
-M1, M2 và M6 có kết quả đo ở đầu tài liệu. M3–M5 là suy luận từ mã. Mỗi dòng nêu những cách định nghĩa có thể đưa ra để phản biện. Chưa chọn cách xử lý.
+M1, M2 và M6 có kết quả đo ở đầu tài liệu. M3–M5 là suy luận từ mã. M1, M2, M6 áp dụng hợp đồng đã duyệt.
 
-| Mã và backend | I · Hành vi đem thử | O · Bằng chứng trong mã và chuẩn áp dụng | I · Các lựa chọn | I · Tác động |
+| Mã và backend | I · Hành vi đem thử | O · Bằng chứng trong mã và chuẩn áp dụng | I · Đánh giá | I · Tác động |
 |---|---|---|---|---|
-| M1 · Python, CPU Rust so với CUDA, Vulkan | Giả thuyết cùng loại lỗi khi có cả E1 lẫn E2 bị bác bỏ. CPU dừng ở lỗi đầu theo thứ tự chạy. GPU lấy mã lớn nhất trong cùng từ trạng thái. | cpu_ref.py:112–115,154–155,187–190. cpu.rs:36–46,155–162,355–359,377–381. ptx.rs:170, gpu.rs:221–245,400–405. spirv.rs:708–714, vulkan.rs:1373–1381,1427–1428. M-A. | Lỗi đầu theo thứ tự quy ước, ưu tiên theo mã hoặc báo tập lỗi. | **Cao.** Đã đo được hai loại lỗi khác nhau. CUDA đồng bộ đặt lại trạng thái mỗi đợt nên không mặc định lấy lớn nhất của mọi đợt. |
-| M2 · Python, CPU Rust so với CUDA, Vulkan qua `rust_core.run` | Giả thuyết cùng nội dung mảng sau lỗi bị bác bỏ. CPU có thể ghi trực tiếp trước lỗi. CUDA và Vulkan kiểm lỗi trước khi chép về. | cpu_ref.py:152–159. cpu.rs:25,41–46,179–188,355–375. gpu.rs:241–245,333–339. lib.rs:319–336,406–412. vulkan.rs:1322–1333,1372–1388. synbit/rust_core.py:163–185. M-RW. | Hoàn tác toàn bộ, công bố phần ghi theo một thứ tự chung hoặc tuyên bố dữ liệu sau lỗi chưa xác định. | **Trung bình.** Kết quả lần chạy lại có thể khác nếu dùng chính mảng đó. Mảng sao chép tạm có thể che khác biệt. |
+| M1 · Python, CPU Rust so với CUDA, Vulkan | Giả thuyết cùng loại lỗi khi có cả E1 lẫn E2 bị bác bỏ. CPU dừng ở lỗi đầu theo thứ tự chạy. GPU lấy mã lớn nhất trong cùng từ trạng thái. | cpu_ref.py:112–115,154–155,187–190. cpu.rs:36–46,155–162,355–359,377–381. ptx.rs:170, gpu.rs:221–245,400–405. spirv.rs:708–714, vulkan.rs:1373–1381,1427–1428. M-A. | Chọn tid nhỏ nhất, giữ loại lỗi và pc của luồng đó. | **Cao.** Đã đo được hai loại lỗi khác nhau. CUDA đồng bộ đặt lại trạng thái mỗi đợt nên không mặc định lấy lớn nhất của mọi đợt. |
+| M2 · Python, CPU Rust so với CUDA, Vulkan qua `rust_core.run` | Giả thuyết cùng nội dung mảng sau lỗi bị bác bỏ. CPU có thể ghi trực tiếp trước lỗi. CUDA và Vulkan kiểm lỗi trước khi chép về. | cpu_ref.py:152–159. cpu.rs:25,41–46,179–188,355–375. gpu.rs:241–245,333–339. lib.rs:319–336,406–412. vulkan.rs:1322–1333,1372–1388. synbit/rust_core.py:163–185. M-RW. | Phải hoàn tác toàn bộ mảng phía máy chủ. | **Trung bình.** Kết quả lần chạy lại có thể khác nếu dùng chính mảng đó. Mảng sao chép tạm có thể che khác biệt. |
 | M3 · Cả bốn đường | Với ô u32 ban đầu 5, hai luồng cùng nhóm, một luồng cộng 3 và một luồng lấy min với 6, không có rào ở giữa. Hai thứ tự cho `00000006` hoặc `00000008`. | Dòng 42–43, M-A. synbit/races.py:32–37 bỏ qua cả cặp nguyên tử khác loại. CPU tuần tự khi tranh cùng ô, GPU không ấn định thứ tự theo t. | Giới hạn tổ hợp phép cập nhật, quy định thứ tự, hoặc công bố nhiều kết quả khả dĩ. | **Cao.** Từng lượt cập nhật đều nguyên tử vẫn chưa bảo đảm một chuỗi bit duy nhất. |
 | M4 · PTX trước sm_70 | Luồng trong cùng warp tới hai điểm chờ từ hai nhánh. CPU và SPIR-V gom theo lượt. PTX cũ gom chung nhãn nhưng cần chứng minh các luồng chưa thoát cùng hội tụ. | Dòng 48, M-B. ptx.rs:25–36,157–168 dùng `bar.sync` tại `wait_group` cho đích cũ, `barrier.sync` cho đích mới. docs/SHARED.md:18–23. | Đòi nhánh hội tụ hoặc xác minh riêng đường dịch cho đích cũ. | **Chưa rõ.** Cùng nhãn là bằng chứng thuận, chưa có kết quả chạy đích cũ để kết luận lỗi. |
 | M5 · Vulkan | Khai báo đủ 4096 từ kèm rào. CPU và PTX không cấp thêm bộ đếm trong vùng đó. SPIR-V cần 4097 từ, vượt giới hạn thiết bị nếu chỉ có 16384 byte. | lib.rs:121–128, cpu_ref.py:119, cpu.rs:231–234, ptx.rs:37–39,157–158, spirv.rs:16–22,1192–1203, vulkan.rs:329–342. M-B. | Phân biệt chương trình hợp lệ với khả năng thiết bị hoặc công bố giới hạn chung có tính bộ đếm. | **Trung bình.** Từ chối trước khi chạy trên thiết bị như vậy, không phải E1/E2. |
-| M6 · SPIR-V | Giả thuyết một bảng nhảy luôn đủ bị bác bỏ. Với 32767 đầu khối, kích thước lệnh vượt trường 16 bit. | lib.rs:103–107,133–164. spirv.rs:163–165,292–294,1024–1054,1129,1333–1334. SPIR-V §§2.17, 3.3, 3.3.17. Các đường còn lại xem dòng 41, 48. | Nêu giới hạn riêng của bộ dịch hoặc chia bảng rẽ nhánh. | **Cao.** Đã đo được trường độ dài sai trước cả khi chạy. |
+| M6 · SPIR-V | Giả thuyết một bảng nhảy luôn đủ bị bác bỏ. Với 32767 đầu khối, kích thước lệnh vượt trường 16 bit. | lib.rs:103–107,133–164. spirv.rs:163–165,292–294,1024–1054,1129,1333–1334. SPIR-V §§2.17, 3.3, 3.3.17. Các đường còn lại xem dòng 41, 48. | Phải trả lỗi trước khi phát mã quá giới hạn. | **Cao.** Đã đo được trường độ dài sai trước cả khi chạy. |
 
 **M1 · I.** Dùng n=2, `A=[0]`, hai thanh ghi, B=0, lần lượt `JZ r0 → 2`, `JMP → 1`, `LEN r1,A`, `LOAD r1,A,r1`, `RET r1`. Luồng 0 tới pc=3 với chỉ số 1 bằng độ dài, gây E1. Luồng 1 tự nhảy ở pc=1, gây E2 nếu được chạy. Cả hai luồng nằm trong một đợt. Cách gom lỗi, không phải bản thân phép so sánh chỉ số, phân biệt hai dự đoán.
 
