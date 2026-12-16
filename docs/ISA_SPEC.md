@@ -285,3 +285,15 @@ Mỗi hàng thử cùng giả thuyết bit và lỗi của các bảng chính. *
 - **IS** • [Intel ISPC User’s Guide](https://ispc.github.io/ispc.html), các mục *Basic Types and Type Qualifiers*, *Signed and Unsigned Integer Types*, *Bit Operations*, *Transcendental Functions*, *Control Flow Within A Gang*, *Uniform Data* và cờ `disable-fma`. Hướng dẫn mô tả ngôn ngữ và thư viện. Bit do SynBit tự chọn vẫn cần đối chiếu với mã.
 - **CPP17** • [Bản thảo C++17 N4659 của WG21](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2017/n4659.pdf), theo tên điều khoản trong bảng. **NV** • [NVRTC, mục tùy chọn biên dịch và §4.9](https://docs.nvidia.com/cuda/nvrtc/index.html), gồm `--ftz`, `--prec-div`, `--prec-sqrt`, `--fmad` và ngôn ngữ mặc định. Đây là mốc so sánh, chưa xác định phiên bản NVRTC thực thi.
 - **FP** • [CUDA Programming Guide §5.6.1.2–3, §5.6.3–4](https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/mathematical-functions.html) và [CUDA Math API, ép kiểu theo bit](https://docs.nvidia.com/cuda/cuda-math-api/cuda_math_api/group__CUDA__MATH__INTRINSIC__CAST.html). **CG** • [CUDA C++ Programming Guide 12.6.3](https://docs.nvidia.com/cuda/archive/12.6.3/cuda-c-programming-guide/index.html).
+
+## Discrepancies · Đối chiếu độc lập D2
+
+**O ·** [Bộ sinh](../tests/gen_isa_vectors.py) ghi 70 ca trong [dữ liệu chuẩn](../tests/isa_vectors.json). Chỉ số phần tử bắt đầu từ 0. [Bộ kiểm tra](../tests/test_isa_conformance.py) so nguyên từ và từng trường lỗi, giữ trường thiếu ở giá trị null. Mẫu mong đợi giữ nguyên theo hợp đồng đã duyệt.
+
+| Mã | O · Bằng chứng | I · Phân loại theo hợp đồng |
+|---|---|---|
+| I-DIV | `idiv` trên Intel UHD Vulkan lệch ở 5, 7, 9, 11, 12, 13, 15, 18, 25, 27, 30. Ví dụ −7 chia 3 cần `fffffffd`, nhận `aaaaaaac`. `imod` khớp. Xem hàng 6–7 và `spirv.rs:775-807`. | Cao. Sai thương có dấu. Chưa xác định nguyên nhân. Tách khỏi giả thuyết I-REM của PTX. |
+| M1-BARRIER | `fault_deferred_low_tid` cần E1, pc 4, tid 0. Cả tám đường báo E2. Python và ba chế độ Runner báo pc 1, tid 1. Xem `cpu_ref.py:117-127,181-190`, `cpu.rs:232-245,377-385`, `synbit/diagnostics.py:100-115,158-185`. | Cao. Ưu tiên sai khi lỗi của luồng nhỏ nhất đến sau rào. Thông tin do Runner dựng lại bằng Python không phải đo vị trí độc lập trên GPU. |
+| M1-META | Cả 14 ca lỗi thiếu tid qua binding Rust. CPU thiếu pc khi hết ngân sách, CUDA và Vulkan thiếu pc trong cả 14 ca. Xem `cpu.rs:355-359,377-382`, `ptx.rs:170`, `spirv.rs:708-714`, `synbit/rust_core.py:26-34,67-77`. | Cao. Không đáp ứng đầy đủ hợp đồng chẩn đoán ngay cả khi loại lỗi đúng. |
+| M2 | `fault_write_bounds`, `fault_write_budget`, `fault_atomic_bounds` để lại thay đổi trên Python và Rust CPU. Ca ngân sách đổi cả hai mảng. | Cao. Vi phạm hoàn tác trong cả ghi thường và nguyên tử. |
+| F-NAN | Intel UHD Vulkan lệch 8/38 phần tử trên mỗi phép cộng, trừ, nhân và ba ca hằng. FDIV khớp. | Cao. Cùng lỗi sinh mã đã xác nhận sau D1. |
