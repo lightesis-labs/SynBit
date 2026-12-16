@@ -20,7 +20,7 @@ Luôn nhớ: mức A chỉ đúng cho **đúng máy và phiên bản đã ghi**,
 | x86-64, Windows, NVIDIA RTX 4070 | CUDA, Vulkan, CPU, CPU nhanh (ISPC, cần AVX2) | **A** | Máy phát triển, mọi số đo trong `results/` và `docs/BENCHMARKS.md` lấy ở đây |
 | x86-64, Linux trong Docker (WSL2), NVIDIA | CUDA, CPU | **B** | Kiểm thử Docker đạt; chưa thử Linux cài thẳng vào máy |
 | x86-64, không có card | CPU | **A** | Kết quả giống hệt các đường khác |
-| ARM 64 bit (aarch64), Linux, chỉ CPU | CPU thường (không có ISPC) | **C** | Chỉ mới chạy giả lập, chưa sạch lỗi; xem mục "ARM" |
+| ARM 64 bit (aarch64), Linux, chỉ CPU | CPU thường, CPU nhanh (ISPC) | **B** | CPU thường: đạt trên máy ARM thật của GitHub. CPU nhanh: mới thử bằng giả lập. Chưa đo tốc độ; xem mục "ARM" |
 | NVIDIA Jetson | CUDA | **D** | Chưa có máy |
 | Card AMD, Intel (Linux thật) | Vulkan | **D** | Vulkan mới thử bằng bản giả lập Mesa trong Docker |
 | macOS, Apple Silicon | không có đường card | **D** | Không có Metal, chưa thử Vulkan qua lớp chuyển |
@@ -30,12 +30,22 @@ Bảng này chỉ ghi điều đã làm. Chưa đo điện năng, bộ nhớ th�
 
 ## ARM
 
-**Mức hiện tại: C (biên dịch được), chưa lên B.**
+**Mức hiện tại: B (kiểm thử một phần).**
 
 - Lõi và máy chủ biên dịch được cho `aarch64-unknown-linux-gnu` ([DOCKER.md](DOCKER.md)).
-- Lượt chạy bộ kiểm thử đầu tiên trên ARM **giả lập** (qemu-user, không có card, 2026-12-14): 401 bài chạy, 36 bỏ qua, 13 lỗi kiểm tra, 164 lỗi chạy. Phần lớn là các bài đòi CUDA hoặc Vulkan mà không tự bỏ qua khi máy không có card, nên **chưa phải bằng chứng ARM chạy sai**; cũng chưa đủ để nói ARM chạy đúng. Đang sửa, số cuối sẽ cập nhật ở đây.
-- Giả lập chỉ cho biết kết quả đúng hay sai, không cho biết tốc độ. Muốn nói về tốc độ cần máy ARM thật.
-- Đường CPU nhanh (ISPC) chỉ có trên x86-64 có AVX2; trên ARM chạy bằng đường thường.
+- Máy ARM thật của GitHub (`ubuntu-24.04-arm`, Python 3.12, mã 3976074, 2026-12-14): 567 bài kiểm thử đạt, trong đó 164 bỏ qua (đòi card hoặc thành phần không dựng/cài trên máy đó). Bản x86-64 cùng lượt cho đúng các số này ([lượt chạy](https://github.com/lightesis-labs/SynBit/actions/runs/49301209896)).
+- Chưa đo tốc độ trên ARM; chưa thử máy tại biên ARM, máy chủ TCP và đường có card.
+- Đường CPU nhanh (ISPC, `neon-i32x4`, từ Cortex-A53) đã có từ 2026-12-15, mới chạy kiểm thử **bằng giả lập** QEMU trong Docker, chưa chạy trên chip ARM thật. Lượt CI kế tiếp sẽ tải ISPC, chạy kiểm thử và đo `bench/arm_cpu.py` trên máy ARM thật của GitHub.
+
+## Thử card của bạn (AMD, Intel, card tích hợp)
+
+`bench/card_check.py` chạy trên từng card Vulkan tìm thấy: phép số thực (kể cả NaN, vô cực, số rất nhỏ), hàm toán, số nguyên, `popcount`/`dot4`, vòng lặp, cộng dồn, bộ nhớ chung, hai kiểu lỗi (tràn mảng, lặp vô tận) và ba phép bảng. Mọi kết quả so **từng bit** với bản Python chuẩn (phép bảng: với bản CPU), rồi đo vài việc trên card và trên CPU.
+
+- **Máy đã có mã nguồn:** `python bench/card_check.py` (cần lõi đã dựng và NumPy).
+- **Máy mượn, chỉ Windows 64 bit, không cần Python:** trên máy của mình chạy `powershell -ExecutionPolicy Bypass -File bench\card_kit.ps1 -Out .lcagent\tmp\card_kit`, chép thư mục `dist` (~21 MB) sang máy kia, mở `run.cmd`, gửi lại `card_check.json`. Máy kia cần trình điều khiển card mới. Tệp `.exe` không ký số nên Windows có thể hỏi trước khi chạy.
+- Mã thoát: 0 mọi card đúng; 1 có chỗ sai hoặc card bị từ chối; 2 không có Vulkan/card.
+
+Đã chạy (2026-12-14): bản `.exe` và bản mã nguồn trên RTX 4070 (Windows), 12/12 mục đạt. **Chưa chạy trên card AMD hay Intel nào** nên dòng trong bảng vẫn ở mức D. Máy phát triển có card Intel UHD nằm trong chip i5-13600K nhưng Windows báo không hoạt động (thường do tắt trong BIOS); bật lên là thử được.
 
 ## Thêm một loại máy của bạn
 
@@ -81,7 +91,5 @@ Một dòng trong bảng chỉ được nâng mức khi có bản ghi đầy đ�
 
 Tệp `.github/workflows/cpu-arm.yml` dựng lõi và chạy bộ kiểm thử trên hai máy của GitHub: x86-64 và **ARM 64 bit thật** (`ubuntu-24.04-arm`; kho công khai dùng miễn phí, xem [thông báo của GitHub](https://github.blog/changelog/2025-08-07-arm64-hosted-runners-for-public-repositories-are-now-generally-available/)). Hai máy này **không có card đồ hoạ**, nên chỉ kiểm đường CPU.
 
-- Máy x86-64 bắt buộc đạt.
-- Máy ARM tạm đặt ở chế độ chỉ báo (không chặn việc gộp mã) cho đến khi bộ kiểm thử xanh; lúc đó đổi cờ trong tệp và nâng mức ARM trong bảng.
-- Tệp này mới được viết, **chưa chạy lần nào trên GitHub**: lượt chạy đầu có thể phải chỉnh.
+- Cả hai máy x86-64 và ARM bắt buộc đạt.
 - Nếu bạn thêm máy tự dựng có card (self-hosted runner), thêm một mục vào danh sách `matrix` là đủ.

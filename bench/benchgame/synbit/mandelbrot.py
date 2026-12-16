@@ -7,6 +7,11 @@ Same rules as the official programs (50 rounds, escape when |z| > 2,
 c = 2x/N - 1.5 + i(2y/N - 1)), but SynBit has only f32, the official ones
 use f64, so a few pixels on the edge of the set differ (bench/benchgame/run.py
 counts them). One thread makes 32 pixels = one little-endian u32 of 4 bytes.
+
+As in the official Rust program, the 8 pixels of a byte are iterated together
+and only every 4 rounds is it asked whether all of them have escaped (not asked
+when the previous byte had a pixel inside the set). Escaped pixels keep being
+iterated; they cannot come back, so the bits are those of a pixel at a time.
 """
 import sys
 
@@ -14,34 +19,50 @@ import numpy as np
 
 from common import main, run_kernel
 
-KERNEL = '''
-def mandel(t: index, size: i32, words: i32) -> u32:
-    y = t // words
-    w = t % words
-    ci = 2.0 * f32(y) / f32(size) - 1.0
-    word: u32 = 0
-    for k in range(4):
-        byte: u32 = 0
-        for b in range(8):
-            x = (w * 4 + k) * 8 + b
-            cr = 2.0 * f32(x) / f32(size) - 1.5
-            zr = 0.0
-            zi = 0.0
-            tr = 0.0
-            ti = 0.0
-            i = 0
-            while i < 50 and tr + ti <= 4.0:
-                zi = 2.0 * zr * zi + ci
-                zr = tr - ti + cr
-                tr = zr * zr
-                ti = zi * zi
-                i += 1
-            byte = byte << 1
-            if tr + ti <= 4.0 and x < size:
-                byte = byte | 1
-        word = word | (byte << (8 * k))
-    return word
-'''
+PIXELS = range(8)
+
+
+def kernel():
+    """The program text: one line per pixel of a byte, there being no vector type."""
+
+    def step(pad):
+        return [line for p in PIXELS for line in (
+            f"{pad}zi{p} = (zr{p} + zr{p}) * zi{p} + ci",
+            f"{pad}zr{p} = tr{p} - ti{p} + cr{p}",
+            f"{pad}tr{p} = zr{p} * zr{p}",
+            f"{pad}ti{p} = zi{p} * zi{p}")]
+
+    lines = ["def mandel(t: index, size: i32, words: i32) -> u32:",
+             "    y = t // words",
+             "    w = t % words",
+             "    ci = 2.0 * f32(y) / f32(size) - 1.0",
+             "    word: u32 = 0",
+             "    byte: u32 = 0",
+             "    for k in range(4):",
+             "        x = (w * 4 + k) * 8"]
+    for p in PIXELS:  # z after the first round is c itself
+        lines += [f"        cr{p} = 2.0 * f32(x + {p}) / f32(size) - 1.5",
+                  f"        zr{p} = cr{p}",
+                  f"        zi{p} = ci",
+                  f"        tr{p} = zr{p} * zr{p}",
+                  f"        ti{p} = zi{p} * zi{p}"]
+    lines.append("        for r in range(12):")
+    for _ in range(4):
+        lines += step("            ")
+    escaped = " and ".join(f"not (tr{p} + ti{p} <= 4.0)" for p in PIXELS)
+    lines += [f"            if byte == 0 and {escaped}:",
+              "                break"]
+    lines += step("        ")
+    lines.append("        byte = 0")
+    for p in PIXELS:
+        lines += [f"        if tr{p} + ti{p} <= 4.0 and x + {p} < size:",
+                  f"            byte = byte | {128 >> p}"]
+    lines += ["        word = word | (byte << (8 * k))",
+              "    return word"]
+    return "\n".join(lines) + "\n"
+
+
+KERNEL = kernel()
 
 
 def solve(size, backend, timer):

@@ -18,6 +18,8 @@ import numpy as np
 from .agent import DTYPES
 from .toolkit import as_dtype
 
+# Below this, the plain read is as fast or faster than filling an array.
+_DIRECT_READ_BYTES = 1 << 16
 _WIRE_DTYPES = {name: np.dtype(dtype).newbyteorder("<") for name, dtype in DTYPES.items()}
 
 
@@ -42,7 +44,8 @@ def _parse_url(url: str):
     return parts.hostname, port, host_header, base_path
 
 
-def _encode_batch(values, dtype: str) -> bytes:
+def _encode_batch(values, dtype: str) -> memoryview:
+    """The bytes to send; a view of `values` itself when it already has the wire layout."""
     if dtype not in _WIRE_DTYPES:
         raise ValueError(f"dtype must be one of {sorted(_WIRE_DTYPES)}, got {dtype!r}")
     arr = np.asarray(values)
@@ -50,16 +53,31 @@ def _encode_batch(values, dtype: str) -> bytes:
         raise ValueError(f"need a one-dimensional array, got shape {arr.shape}")
     if arr.size == 0:
         raise ValueError("batch must not be empty")
-    typed = as_dtype(arr, dtype)
-    return np.ascontiguousarray(typed, dtype=_WIRE_DTYPES[dtype]).tobytes()
+    typed = arr if arr.dtype == DTYPES[dtype] else as_dtype(arr, dtype)
+    return memoryview(np.ascontiguousarray(typed, dtype=_WIRE_DTYPES[dtype]).view(np.uint8))
 
 
-def _decode_batch(raw: bytes, dtype: str) -> np.ndarray:
+def _decode_batch(raw, dtype: str) -> np.ndarray:
+    """A writable array of the answers; `raw` is reused when it is already writable."""
     if dtype not in _WIRE_DTYPES:
         raise ValueError(f"out_dtype must be one of {sorted(_WIRE_DTYPES)}, got {dtype!r}")
     if len(raw) % 4 != 0:
         raise RuntimeError(f"server returned {len(raw)} bytes, not a multiple of 4")
-    return np.frombuffer(raw, dtype=_WIRE_DTYPES[dtype]).astype(DTYPES[dtype], copy=True)
+    wire = np.frombuffer(raw, dtype=_WIRE_DTYPES[dtype])
+    return wire.astype(DTYPES[dtype], copy=not wire.flags.writeable)
+
+
+def _read_into_array(resp: http.client.HTTPResponse) -> np.ndarray:
+    """A response of known length, received straight into the array it becomes."""
+    data = np.empty(resp.length, np.uint8)
+    view = memoryview(data)
+    got = 0
+    while got < len(view):
+        count = resp.readinto(view[got:])
+        if not count:
+            raise http.client.IncompleteRead(bytes(view[:got]), len(view) - got)
+        got += count
+    return data
 
 
 def _decode_json_error(status: int, body: bytes) -> ServerError:
@@ -101,7 +119,7 @@ class ServerClient:
         except queue.Full:
             conn.close()
 
-    def _request(self, method: str, path: str, body: bytes | None = None, headers: dict | None = None) -> bytes:
+    def _request(self, method: str, path: str, body=None, headers: dict | None = None, as_array: bool = False):
         full_path = f"{self.base_path}{path}"
         hdrs = dict(headers or {})
         for attempt in range(2):
@@ -110,7 +128,10 @@ class ServerClient:
             try:
                 conn.request(method, full_path, body=body, headers=hdrs)
                 resp = conn.getresponse()
-                data = resp.read()
+                if as_array and resp.status < 400 and (resp.length or 0) >= _DIRECT_READ_BYTES:
+                    data = _read_into_array(resp)
+                else:
+                    data = resp.read()
                 will_close = resp.will_close
                 healthy = not will_close
                 if resp.status >= 400:
@@ -155,6 +176,7 @@ class ServerClient:
             "/batch",
             body=payload,
             headers={"Content-Type": "application/octet-stream"},
+            as_array=True,
         )
         return _decode_batch(raw, out_type)
 
@@ -337,7 +359,8 @@ class AsyncServerClient:
 
     async def batch(self, values, dtype: str | None = None, out_dtype: str | None = None) -> np.ndarray:
         in_type, out_type = await self._ensure_types(dtype, out_dtype)
-        payload = _encode_batch(values, in_type)
+        # The transport may keep a view until it has sent it, so give it its own bytes.
+        payload = bytes(_encode_batch(values, in_type))
         raw = await self._request("POST", "/batch", body=payload, content_type="application/octet-stream")
         return _decode_batch(raw, out_type)
 
@@ -385,6 +408,9 @@ class AsyncServerClient:
                 try:
                     answers = await self.batch(values)
                 except Exception as exc:
+                    # The traceback holds this still-running frame; Python 3.12 closes it
+                    # when a caller clears the traceback (unittest's assertRaises does).
+                    exc.with_traceback(None)
                     for _, fut in group:
                         if not fut.done():
                             fut.set_exception(exc)

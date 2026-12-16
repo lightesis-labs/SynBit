@@ -1,6 +1,23 @@
 use crate::{grouped, shared_offsets, unpack, verify, Program, Result, GROUP};
 use std::fmt::Write;
 
+/// Where a forward JZ really ends up. `a and b` compiles to a JZ that lands on
+/// another JZ of the same register; that one is taken too (the register is
+/// still zero), and the driver does not see it by itself, which costs a
+/// third more time in a short loop. Only forward jumps: a backward one counts
+/// against the loop budget.
+fn chained(code: &[u32], pc: usize, tested: usize, mut target: usize) -> usize {
+    while target > pc && target < code.len() {
+        let (op, d, a, b) = unpack(code[target]);
+        let next = a | (b << 8);
+        if op != 40 || d != tested || next <= target {
+            break;
+        }
+        target = next;
+    }
+    target
+}
+
 /// Direct PTX generation. Every instruction uses 32-bit word semantics;
 /// separate .rn float operations intentionally prohibit implicit FMA.
 /// sm_50 is the minimum instruction-set target, not the detected device;
@@ -128,10 +145,18 @@ pub fn translate_with(p: &Program, arch: u32, fast: bool) -> Result<String> {
                 format!("setp.ge.u32 %p0, {rb}, %len{a};\n@%p0 bra oob;\nmul.wide.u32 %v6, {rb}, 4;\nadd.u64 %v6, %ptr{a}, %v6;\n{mem}")
             }
             39 | 40 => {
-                let target = a | (b << 8);
+                let mut target = a | (b << 8);
+                if op == 40 {
+                    target = chained(&p.code, pc, d, target);
+                }
                 let mut line = if op == 40 { format!("setp.ne.u32 %p0, {rd}, 0;\n@%p0 bra D{pc};\n") } else { String::new() };
-                if target <= pc { line += "setp.eq.u32 %p0, %t15, 0;\n@%p0 bra spent;\nsub.u32 %t15, %t15, 1;\n"; }
-                line += &format!("bra L{target};\n");
+                if target <= pc {
+                    // The branch back is the test of the budget itself (one branch a round):
+                    // %t15 wraps to all ones exactly on the jump after the last allowed one.
+                    line += &format!("sub.u32 %t15, %t15, 1;\nsetp.ne.u32 %p0, %t15, 4294967295;\n@%p0 bra L{target};\nbra spent;\n");
+                } else {
+                    line += &format!("bra L{target};\n");
+                }
                 if op == 40 { line += &format!("D{pc}:"); }
                 line
             }

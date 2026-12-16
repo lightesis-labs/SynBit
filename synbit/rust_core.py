@@ -4,6 +4,7 @@ Build with `python -m synbit.rust_core build`. Set SYNBIT_CORE_LIBRARY to use
 an explicitly selected library instead of the local Cargo release output.
 """
 import ast
+import contextlib
 import ctypes as C
 from dataclasses import asdict
 import json
@@ -14,9 +15,12 @@ import struct
 import subprocess
 import sys
 import textwrap
+import threading
+import weakref
 
 import numpy as np
 
+from . import power
 from .desugar import DesugarError, locals_of, prepare
 from .isa import Program
 
@@ -33,6 +37,59 @@ class RustError(ValueError):
                 lineno = int(head[5:])
         super().__init__(text)
         self.lineno = lineno
+
+
+class _ResultMemory:
+    """Memory of large GPU results, used again once nothing refers to it.
+
+    The card copies 64 MB back in a few ms, but a new NumPy array costs about as
+    much again in first-touch page faults. Only the CUDA path uses this: it
+    overwrites every element, so old contents never show.
+    """
+
+    MINIMUM = 1 << 20  # smaller blocks are already reused by the allocator
+
+    def __init__(self, keep):
+        self.keep = keep  # bytes of unused memory held on to; 0 turns this off
+        self.reused = 0
+        self._idle = []  # oldest first
+        self._lock = threading.RLock()  # a collection inside the lock may run _release
+
+    def idle_bytes(self):
+        with self._lock:
+            return sum(a.nbytes for a in self._idle)
+
+    def array(self, n):
+        return self.take(n)[0]
+
+    def take(self, n):
+        """An array of n words, and whether its memory has been used before."""
+        if not self.MINIMUM <= 4 * n <= self.keep:
+            return np.zeros(n, np.uint32), False
+        used_before = False
+        with self._lock:
+            for i in range(len(self._idle) - 1, -1, -1):
+                if self._idle[i].size == n:
+                    base = self._idle.pop(i)
+                    self.reused += 1
+                    used_before = True
+                    break
+            else:
+                base = np.empty(n, np.uint32)
+        # The result and all its views hold `owner`: when the last one is gone
+        # the memory under it is free for the next call.
+        owner = (C.c_uint32 * n).from_buffer(base)
+        weakref.finalize(owner, self._release, base).atexit = False
+        return np.ndarray(n, np.uint32, buffer=owner), used_before
+
+    def _release(self, base):
+        with self._lock:
+            self._idle.append(base)
+            while self._idle and self.idle_bytes() > self.keep:
+                self._idle.pop(0)
+
+
+_results = _ResultMemory(int(os.environ.get("SYNBIT_RESULT_MB", "128")) << 20)
 
 
 def _load():
@@ -167,20 +224,23 @@ def _run(program, n, scalars, arrays, backend, device, timing):
         if not a.flags.c_contiguous or any(np.shares_memory(a, w) for w in work):
             a = a.copy()
         work.append(a)
-    if backend == "cpu" and not timing:
-        from . import ispc_cpu
-        out = ispc_cpu.try_run(program, n, bits, work)
-        if out is not None:
-            _copy_back(arrays, work)
-            return out, None
-    out = np.zeros(n, np.uint32)
-    text = json.dumps({"backend": backend, "program": asdict(program), "scalars": bits,
-                       "device": int(device), "timing": timing}, allow_nan=False).encode("utf8")
-    count = len(work)
-    pointers = (C.c_void_p * count)(*[w.ctypes.data for w in work])
-    lengths = (C.c_size_t * count)(*[w.size for w in work])
-    lib = _load()
-    result = _reply(lib, lib.synbit_run(text, pointers, lengths, count, out.ctypes.data, n))
+    # "auto" may end up on the CPU inside Rust.
+    with power.full_speed() if backend in ("cpu", "auto") else contextlib.nullcontext():
+        if backend == "cpu" and not timing:
+            from . import ispc_cpu
+            out = ispc_cpu.try_run(program, n, bits, work)
+            if out is not None:
+                _copy_back(arrays, work)
+                return out, None
+        out, used_before = _results.take(n) if backend == "gpu" else (np.zeros(n, np.uint32), False)
+        text = json.dumps({"backend": backend, "program": asdict(program), "scalars": bits,
+                           "device": int(device), "timing": timing, "out_in_use": used_before},
+                          allow_nan=False).encode("utf8")
+        count = len(work)
+        pointers = (C.c_void_p * count)(*[w.ctypes.data for w in work])
+        lengths = (C.c_size_t * count)(*[w.size for w in work])
+        lib = _load()
+        result = _reply(lib, lib.synbit_run(text, pointers, lengths, count, out.ctypes.data, n))
     _copy_back(arrays, work)
     return out, result.get("kernel_ms")
 

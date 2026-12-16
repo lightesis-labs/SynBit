@@ -145,3 +145,9 @@ Nghe ngoài máy này (`--listen 0.0.0.0:...`) mà không có `SYNBIT_TOKEN` th�
 - `python -m unittest tests.test_web_batch tests.test_server tests.test_client -v`: 22 bài đạt. Kiểm trang tự mô tả, khoá truy cập, đổi bảng khi đang đọc, client Node, lô lỗi và phục hồi. Các lô nhiều cột được đối chiếu với bộ chạy Python độc lập trên CPU và GPU.
 - `python bench/web_batch.py`: đo tải về từ card và tốc độ gọi thật qua HTTP.
 - Máy đo: RTX 4070, driver 610.88, Windows 11; tải 8 kết nối x 20 yêu cầu x 8192 hàng, mỗi hàng 3 cột. Kết quả trong `docs/PAPER_NOTES.md`.
+
+### Nhiều nơi gọi cùng lúc
+
+- `python bench/net_load.py local --linux-load <tệp load dựng cho Linux>`: 1, 64, 1024 kết nối, có khoá; gọi từ chính máy này và từ một container qua mạng ảo của Docker. Kết quả: `results/net_load.md`.
+- Đo qua mạng thật (cần máy thứ hai): `python bench/net_load.py serve --address <IP máy này> --kit <thư mục>`, chép thư mục sang máy kia, mở `run.cmd` (hoặc `run.sh`), gửi lại các dòng kết quả. Khoá trong tệp chạy chỉ dùng cho lần đó.
+- `server/target/release/load` tự gửi khoá nếu có đặt `SYNBIT_TOKEN`.

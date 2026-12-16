@@ -2,6 +2,7 @@
 //! while it is busy, so batches grow with the load by themselves; when idle, a
 //! request waits at most `max_wait` for company. Both single-value queries and
 //! pre-formed arrays share the same batch launch when they fit in `max_batch`.
+use std::ops::Range;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::thread::JoinHandle;
@@ -17,7 +18,27 @@ pub enum BatchError {
 
 pub enum Payload {
     Single(u32),
-    Batch(Vec<u32>),
+    Batch(Rows),
+}
+
+/// Some rows of one request body. A long request is queued in parts that all
+/// share the same words, so splitting it copies nothing.
+pub struct Rows {
+    words: Arc<Vec<u32>>,
+    range: Range<usize>,
+}
+
+impl Rows {
+    pub fn new(words: Arc<Vec<u32>>, range: Range<usize>) -> Self {
+        Self { words, range }
+    }
+}
+
+impl std::ops::Deref for Rows {
+    type Target = [u32];
+    fn deref(&self) -> &[u32] {
+        &self.words[self.range.clone()]
+    }
 }
 
 pub enum Reply {
@@ -336,7 +357,7 @@ impl Pending {
 
     fn reply(self, result: Result<Vec<u32>>, metrics: &Metrics, fields: usize) {
         match result {
-            Ok(answers) => {
+            Ok(mut answers) => {
                 metrics.batches.fetch_add(1, Ordering::Relaxed);
                 metrics.requests.fetch_add(self.rows as u64, Ordering::Relaxed);
                 metrics.batch_ns_total.fetch_add(self.started.elapsed().as_nanos() as u64, Ordering::Relaxed);
@@ -346,7 +367,15 @@ impl Pending {
                     let len = req.len(fields);
                     match req.reply {
                         Reply::Single(tx) => { let _ = tx.send(Ok(answers[offset])); }
-                        Reply::Batch(tx) => { let _ = tx.send(Ok(answers[offset..offset + len].to_vec())); }
+                        Reply::Batch(tx) => {
+                            // A request that is the whole batch takes the answers as they are.
+                            let part = if len == answers.len() {
+                                std::mem::take(&mut answers)
+                            } else {
+                                answers[offset..offset + len].to_vec()
+                            };
+                            let _ = tx.send(Ok(part));
+                        }
                     }
                     offset += len;
                 }
@@ -456,20 +485,29 @@ pub fn start(
                     Err(_) => break,
                 }
             }
-            values.clear();
             let now = Instant::now();
             let active: Vec<_> = batch.into_iter()
                 .filter_map(|req| admit(req, max_batch, fields, now, &metrics))
                 .collect();
             if active.is_empty() { continue; }
-            for req in &active {
-                match &req.payload {
-                    Payload::Single(v) => values.push(*v),
-                    Payload::Batch(vs) => values.extend_from_slice(vs),
+            // An array request alone in its batch is already in the engine's layout.
+            let words: &[u32] = match active.as_slice() {
+                [Request { payload: Payload::Batch(rows), .. }] => rows,
+                _ => {
+                    values.clear();
+                    for req in &active {
+                        match &req.payload {
+                            Payload::Single(v) => values.push(*v),
+                            Payload::Batch(vs) => values.extend_from_slice(vs),
+                        }
+                    }
+                    &values
                 }
-            }
-            let job = Pending { slot, started: Instant::now(), requests: active, rows: values.len() / fields };
-            match engine.submit(slot, &values, fields, &config.then) {
+            };
+            let (rows, started) = (words.len() / fields, Instant::now());
+            let submitted = engine.submit(slot, words, fields, &config.then);
+            let job = Pending { slot, started, requests: active, rows };
+            match submitted {
                 Ok(Some(out)) => job.reply(Ok(out), &metrics, fields),
                 Err(error) => job.reply(Err(error), &metrics, fields),
                 Ok(None) if config.depth == 1 => job.finish(&mut engine, &metrics, fields),

@@ -93,13 +93,16 @@ class OverlapTest(unittest.TestCase):
         data = np.arange(1, 5000, dtype=np.int32)
         good = Flow("i32").map("x * 2")
         want = good.reduce(data, "add", backend="ref")
-        stop, faults = threading.Event(), []
+        stop, faults, broken = threading.Event(), [], []
 
         def noisy():
-            while not stop.is_set():
-                with self.assertRaises(Fault):
-                    self.fault_run()
-                faults.append(1)
+            try:
+                while not stop.is_set():
+                    with self.assertRaises(Fault):
+                        self.fault_run()
+                    faults.append(1)
+            except BaseException as error:  # reported by the main thread
+                broken.append(error)
 
         thread = threading.Thread(target=noisy)
         thread.start()
@@ -109,6 +112,7 @@ class OverlapTest(unittest.TestCase):
         finally:
             stop.set()
             thread.join()
+        self.assertEqual(broken, [])
         self.assertTrue(faults)
         with self.assertRaises(Fault):
             self.fault_run()

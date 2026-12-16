@@ -9,6 +9,7 @@ from __future__ import annotations  # `index` and `i32s` in the kernel are not P
 
 import argparse
 import contextlib
+import ctypes
 import dataclasses
 import json
 import os
@@ -151,11 +152,23 @@ def write_inputs(folder, name, count=4096, seed=2024):
     return paths
 
 
+def full_speed(process):
+    """Windows moves a background process to the efficiency cores under load; opt this one out."""
+    if os.name != "nt":
+        return
+    state = (ctypes.c_ulong * 3)(1, 1, 0)  # version, control execution speed, throttling off
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.SetProcessInformation.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_ulong]
+    if not kernel32.SetProcessInformation(int(process._handle), 4, state, ctypes.sizeof(state)):
+        raise ctypes.WinError(ctypes.get_last_error())
+
+
 @contextlib.contextmanager
 def server(command):
     """Start a server that prints 'listening on HOST:PORT' -> that address."""
     with subprocess.Popen(command, stdout=subprocess.PIPE, text=True) as process:
         try:
+            full_speed(process)
             line = process.stdout.readline()
             if not line.startswith("listening on "):
                 raise RuntimeError(f"server did not start: {command}")
@@ -170,14 +183,20 @@ def rust_command(paths, backend, *extra):
             "--listen", "127.0.0.1:0", "--backend", backend, *extra]
 
 
-def load(address, paths, connections, warmup=1, seconds=3):
-    out = subprocess.run([LOAD, "--addr", address, "--queries", paths["queries.bin"],
-                          "--expected", paths["expected.bin"], "--connections", str(connections),
-                          "--warmup", str(warmup), "--seconds", str(seconds)],
-                         capture_output=True, text=True, timeout=warmup + seconds + 120)
-    if out.returncode:
-        raise RuntimeError(out.stderr)
-    return json.loads(out.stdout)
+def load(address, paths, connections, warmup=1, seconds=3, client=(LOAD,)):
+    """One run of the load generator -> its figures. `client` is the command that starts it."""
+    command = [*client, "--addr", address, "--queries", paths["queries.bin"],
+               "--expected", paths["expected.bin"], "--connections", str(connections),
+               "--warmup", str(warmup), "--seconds", str(seconds)]
+    with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as process:
+        try:
+            full_speed(process)
+            out, errors = process.communicate(timeout=warmup + seconds + 120)
+        finally:
+            process.kill()
+    if process.returncode:
+        raise RuntimeError(errors)
+    return json.loads(out)
 
 
 def main():

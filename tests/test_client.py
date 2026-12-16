@@ -1,11 +1,15 @@
 """Python clients of synbit-server over real sockets. Needs `cargo build --release` in server/."""
+from __future__ import annotations  # `index` and `i32s` in the kernel are not Python names
+
 import asyncio
 import http.client
 import json
 import os
+import socket
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 import numpy as np
@@ -14,7 +18,35 @@ from machine import BACKENDS
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [ROOT, os.path.join(ROOT, "bench")]
 import net_bench  # noqa: E402
-from synbit.client import AsyncServerClient, ServerClient, ServerError  # noqa: E402
+from synbit import columns  # noqa: E402
+from synbit.client import AsyncServerClient, ServerClient, ServerError, _encode_batch  # noqa: E402
+
+
+class EncodeBatchTest(unittest.TestCase):
+    def test_input_of_wire_type_is_sent_without_a_copy(self):
+        for name, dtype in (("i32", np.int32), ("u32", np.uint32), ("f32", np.float32)):
+            values = np.arange(1000, dtype=dtype)
+            view = _encode_batch(values, name)
+            self.assertTrue(np.shares_memory(np.asarray(view), values), name)
+
+    def test_a_column_read_from_a_file_is_sent_without_a_copy(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "queries.sbcl")
+            columns.write(path, {"q": np.arange(1000, dtype=np.int32)})
+            with columns.Table.open(path) as table:
+                view = _encode_batch(table.column("q"), "i32")
+                self.assertTrue(np.shares_memory(np.asarray(view), table.column("q")))
+                del view
+
+    def test_other_types_are_converted_and_checked(self):
+        view = _encode_batch(np.arange(4, dtype=np.int64), "i32")
+        self.assertEqual(bytes(view), np.arange(4, dtype="<i4").tobytes())
+        with self.assertRaises(ValueError):
+            _encode_batch(np.array([2**40], dtype=np.int64), "i32")
+
+
+def pick(q: index, table: i32s, a: i32s, b: i32s) -> i32:  # noqa: F821
+    return table[a[q]] + b[q]
 
 
 @unittest.skipUnless(os.path.exists(net_bench.SERVER), "synbit-server is not built")
@@ -39,10 +71,52 @@ class ClientTest(unittest.TestCase):
                 np.testing.assert_array_equal(client.batch(self.queries[:1000]), self.expected[:1000], backend)
                 self.assertEqual(client.query(self.queries[0]), str(self.expected[0]))
 
+    def test_queries_stored_in_a_column_file_get_the_same_answers(self):
+        path = os.path.join(self.folder.name, "queries.sbcl")
+        columns.write(path, {"q": self.queries})
+        with self.start("cpu") as address, ServerClient(f"http://{address}") as client:
+            with columns.Table.open(path) as table:
+                np.testing.assert_array_equal(client.batch(table.column("q")), self.expected)
+
     def test_batch_larger_than_max_batch_is_split_and_reassembled(self):
         with self.start("cpu", "--max-batch", "64") as address, ServerClient(f"http://{address}") as client:
             np.testing.assert_array_equal(client.batch(self.queries), self.expected)
             self.assertLessEqual(client.stats()["largest_batch"], 64)
+
+    def test_two_field_requests_in_parts_and_in_ragged_pieces(self):
+        program = os.path.join(self.folder.name, "pick.json")
+        table_file = os.path.join(self.folder.name, "pick.bin")
+        net_bench.write_program(program, pick)
+        table = np.arange(100, dtype=np.int32) * 1000
+        table.tofile(table_file)
+        rows = np.stack([self.queries[:500] % 100, self.queries[500:1000] % 1000], axis=1)
+        rows = np.abs(rows).astype(np.int32)
+        expected = table[rows[:, 0]] + rows[:, 1]
+        flat = rows.reshape(-1)
+        # not contiguous, not the wire type: the client has to lay these out itself
+        strided = np.repeat(flat, 2)[::2]
+        for backend in BACKENDS:
+            for max_batch in ("64", "65536"):
+                command = [net_bench.SERVER, "--program", program, "--table", table_file, "--fields", "2",
+                           "--listen", "127.0.0.1:0", "--backend", backend, "--max-batch", max_batch]
+                with net_bench.server(command) as address, ServerClient(f"http://{address}") as client:
+                    for values in (flat, strided, flat.astype(np.int64), flat.tolist()):
+                        answers = client.batch(values)
+                        np.testing.assert_array_equal(answers, expected, (backend, max_batch))
+                        self.assertTrue(answers.flags.writeable)
+                    np.testing.assert_array_equal(flat, rows.reshape(-1))
+                    # the network may cut the body anywhere, also inside a word
+                    host, port = address.rsplit(":", 1)
+                    body = flat[:40].tobytes()
+                    with socket.create_connection((host, int(port)), timeout=30) as sock:
+                        sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+                        sock.sendall(b"POST /batch HTTP/1.1\r\nHost: x\r\nConnection: close\r\n"
+                                     b"Content-Length: %d\r\n\r\n" % len(body))
+                        for start in range(0, len(body), 7):
+                            sock.sendall(body[start:start + 7])
+                            time.sleep(0.002)
+                        reply = b"".join(iter(lambda: sock.recv(65536), b""))
+                    self.assertEqual(reply.partition(b"\r\n\r\n")[2], expected[:20].tobytes(), backend)
 
     def test_json_batch_and_wrong_input_are_reported(self):
         with self.start("cpu") as address:

@@ -9,6 +9,9 @@ into equal blocks by index; a thread turns its first index into a permutation
 count" order, adding +flips for even indexes and -flips for odd ones.
 SynBit has no per-thread arrays, so the permutation and the counters live in
 registers as 4-bit fields of two u32 words (N <= 12 keeps N! inside i32).
+The official Rust program flips and rotates the whole permutation with one
+byte-shuffle instruction; here the same is done with shifts and masks on the
+two words, a fixed number of operations whatever the length.
 """
 import numpy as np
 
@@ -33,6 +36,27 @@ def put_hi(hi: u32, i: i32, v: u32) -> u32:
     return hi
 
 
+def reverse_nibbles(w: u32) -> u32:
+    a = ((w >> 4) & 0x0F0F0F0F) | ((w & 0x0F0F0F0F) << 4)
+    b = ((a >> 8) & 0x00FF00FF) | ((a & 0x00FF00FF) << 8)
+    return (b >> 16) | (b << 16)
+
+
+# Rotate the first i + 1 fields left by one, one word of the result each.
+def rotate_lo(lo: u32, hi: u32, i: i32) -> u32:
+    if i < 8:
+        mask = u32(0xFFFFFFFF) >> u32(28 - 4 * i)
+        return (lo & ~mask) | ((lo & mask) >> 4) | ((lo & 15) << u32(4 * i))
+    return (lo >> 4) | (hi << 28)
+
+
+def rotate_hi(lo: u32, hi: u32, i: i32) -> u32:
+    if i < 8:
+        return hi
+    mask = u32(0xFFFFFFFF) >> u32(60 - 4 * i)
+    return (hi & ~mask) | ((hi & mask) >> 4) | ((lo & 15) << u32(4 * (i - 8)))
+
+
 def fannkuch(t: index, n: i32, chunk: i32, total: i32, best_flips: i32s) -> i32:
     start = t * chunk
     plo: u32 = 0x76543210
@@ -49,13 +73,9 @@ def fannkuch(t: index, n: i32, chunk: i32, total: i32, best_flips: i32s) -> i32:
         clo = put_lo(clo, i, u32(d))
         chi = put_hi(chi, i, u32(d))
         for r in range(d):
-            first = nib(plo, phi, 0)
-            for j in range(i):
-                v = nib(plo, phi, j + 1)
-                plo = put_lo(plo, j, v)
-                phi = put_hi(phi, j, v)
-            plo = put_lo(plo, i, first)
-            phi = put_hi(phi, i, first)
+            high = rotate_hi(plo, phi, i)
+            plo = rotate_lo(plo, phi, i)
+            phi = high
         f = f // i
     checksum = 0
     best = 0
@@ -68,30 +88,24 @@ def fannkuch(t: index, n: i32, chunk: i32, total: i32, best_flips: i32s) -> i32:
             qlo = plo
             qhi = phi
             while m != 0:
-                a = 0
-                b = m
-                while a < b:
-                    va = nib(qlo, qhi, a)
-                    vb = nib(qlo, qhi, b)
-                    qlo = put_lo(qlo, a, vb)
-                    qhi = put_hi(qhi, a, vb)
-                    qlo = put_lo(qlo, b, va)
-                    qhi = put_hi(qhi, b, va)
-                    a += 1
-                    b -= 1
+                # Reverse fields 0..m: reverse whole words, then shift the part into place.
+                if m < 8:
+                    shift = u32(28 - 4 * m)
+                    qlo = (qlo & ~(u32(0xFFFFFFFF) >> shift)) | (reverse_nibbles(qlo) >> shift)
+                else:
+                    shift = u32(60 - 4 * m)
+                    top = reverse_nibbles(qlo)
+                    qlo = (reverse_nibbles(qhi) >> shift) | (top << (32 - shift))
+                    qhi = (qhi & ~(u32(0xFFFFFFFF) >> shift)) | (top >> shift)
                 flips += 1
-                m = i32(nib(qlo, qhi, 0))
+                m = i32(qlo & 15)
             best = max(best, flips)
             checksum += flips if k % 2 == 0 else -flips
         i = 1
         while i < n:
-            first = nib(plo, phi, 0)
-            for j in range(i):
-                v = nib(plo, phi, j + 1)
-                plo = put_lo(plo, j, v)
-                phi = put_hi(phi, j, v)
-            plo = put_lo(plo, i, first)
-            phi = put_hi(phi, i, first)
+            high = rotate_hi(plo, phi, i)
+            plo = rotate_lo(plo, phi, i)
+            phi = high
             c = nib(clo, chi, i) + 1
             if c <= u32(i):
                 clo = put_lo(clo, i, c)

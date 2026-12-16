@@ -1,0 +1,74 @@
+[
+ {
+  "rows": 20000,
+  "cpu": "20 luong",
+  "p50_ms": 15.9,
+  "p95_ms": 17.8,
+  "qps_8_users": 124.6,
+  "ram_mb": 163,
+  "machine_load_before": "76"
+ },
+ {
+  "rows": 20000,
+  "cpu": "4 nhan",
+  "p50_ms": 17.7,
+  "p95_ms": 21.0,
+  "qps_8_users": 147.2,
+  "ram_mb": 160,
+  "machine_load_before": "42"
+ },
+ {
+  "rows": 100000,
+  "cpu": "20 luong",
+  "p50_ms": 92.2,
+  "p95_ms": 107.6,
+  "qps_8_users": 33.6,
+  "ram_mb": 295,
+  "machine_load_before": "66"
+ },
+ {
+  "rows": 100000,
+  "cpu": "4 nhan",
+  "p50_ms": 80.3,
+  "p95_ms": 89.6,
+  "qps_8_users": 38.6,
+  "ram_mb": 296,
+  "machine_load_before": "50"
+ },
+ {
+  "rows": 200000,
+  "cpu": "20 luong",
+  "p50_ms": 174.6,
+  "p95_ms": 200.3,
+  "qps_8_users": 20.8,
+  "ram_mb": 485,
+  "machine_load_before": "56"
+ },
+ {
+  "rows": 200000,
+  "cpu": "4 nhan",
+  "p50_ms": 190.8,
+  "p95_ms": 227.7,
+  "qps_8_users": 19.4,
+  "ram_mb": 488,
+  "machine_load_before": "60"
+ },
+ {
+  "rows": 500000,
+  "cpu": "20 luong",
+  "p50_ms": 433.7,
+  "p95_ms": 514.6,
+  "qps_8_users": 8.2,
+  "ram_mb": 1244,
+  "machine_load_before": "44"
+ },
+ {
+  "rows": 500000,
+  "cpu": "4 nhan",
+  "p50_ms": 453.6,
+  "p95_ms": 661.4,
+  "qps_8_users": 8.2,
+  "ram_mb": 1253,
+  "machine_load_before": "34"
+ }
+]

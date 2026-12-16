@@ -183,6 +183,93 @@ class IspcCpuTest(unittest.TestCase):
                 np.testing.assert_array_equal(x, y, f"program {number}")
         self.assertGreater(compiled, 20)
 
+    def test_pieces_cover_every_thread_once(self):
+        # Helpers at once or never, and pieces as small or as big as they get.
+        for alone, piece in ((0.0, 0.0), (0.0, 1.0), (1.0, 0.0002)):
+            with mock.patch.object(ispc_cpu, "ALONE_SECONDS", alone), \
+                    mock.patch.object(ispc_cpu, "PIECE_SECONDS", piece):
+                for n, workers in ((1, 16), (1029, 1), (1029, 3), (100_003, 16)):
+                    seen = np.zeros(n, np.int64)
+
+                    def span(first, end):
+                        seen[first:end] += 1
+
+                    ispc_cpu._each(n, span, workers)
+                    np.testing.assert_array_equal(seen, 1, f"n={n} workers={workers} {alone} {piece}")
+
+    def test_native_pieces_cover_every_thread_once_and_faults_stop_them(self):
+        # Helpers start at once (ALONE_SECONDS 0), so the shared counter in the compiled code is what
+        # hands out the pieces. saxpy adds to y, so a thread run twice or never would show.
+        program, _, scalars, _ = self.saxpy()
+        faults = compile_source(FAULTS, budget=100)
+        for native in (True, False):
+            for per_worker in (1, 7, 64, 100_000):
+                with mock.patch.object(ispc_cpu, "ALONE_SECONDS", 0.0), \
+                        mock.patch.object(ispc_cpu, "NATIVE_DRAIN", native), \
+                        mock.patch.object(ispc_cpu, "DRAIN_CHUNKS_PER_WORKER", per_worker):
+                    for workers in ("1", "3", "16"):
+                        with mock.patch.dict(os.environ, {"SYNBIT_CPU_THREADS": workers}):
+                            for n in (1025, 100_003):
+                                x = np.arange(n, dtype=np.float32).view(np.uint32)
+                                self.check(program, n, scalars, [x, np.ones(n, np.float32).view(np.uint32)])
+                            n = 100_000
+                            for size, limit in ((n - 5000, -1), (n, 60_000)):
+                                data = [np.arange(size, dtype=np.uint32), np.zeros(n, np.uint32)]
+                                fault, _ = self.check(faults, n, [limit], data)
+                                self.assertIsNotNone(fault)
+
+    def test_random_float_programs(self):
+        # x86's own NaN (0xFFC00000 from inf - inf) must not be seen however the value gets out.
+        self.patch(mock.patch.object(ispc_cpu, "MIN_THREADS", 1))
+        self.patch(mock.patch.object(check, "BINARY", ["FADD", "FSUB", "FMUL", "FDIV"] * 4 +
+                                     ["FEQ", "FNE", "FLT", "FLE", "ADD", "XOR", "ULT"]))
+        self.patch(mock.patch.object(check, "UNARY", ["MOV"] * 4 + ["FNEG", "F2I", "F2U", "SQRT", "NOT", "I2F"]))
+        special = (0x7F800000, 0xFF800000, 0, 0x80000000, 0x3F800000, 0x7FC00000, 0xFFC00001, 0x7F800001)
+        rng = random.Random(14)
+        compiled = 0
+        for number in range(120):
+            program = (check.nested_program if number % 4 else check.program)(rng)
+            n = rng.choice((1, 13, 64, 1029))
+            data = [np.array([rng.choice(special) for _ in range(1029)], np.uint32) for _ in range(3)]
+            expected = outcome(program, n, [5], data, interpreted=True)
+            before = sum(ispc_cpu.stats.values())
+            got = outcome(program, n, [5], data)
+            compiled += sum(ispc_cpu.stats.values()) - before
+            self.assertEqual(got[0], expected[0], f"program {number}")
+            for x, y in zip(got[1], expected[1], strict=True):
+                np.testing.assert_array_equal(x, y, f"program {number}")
+        self.assertGreater(compiled, 40)
+
+    def test_nan_from_arithmetic_leaving_by_every_way(self):
+        source = """
+def k(t: index, x: f32s, y: f32s, a: f32s, b: f32s, c: f32s, d: f32s, e: f32s) -> f32:
+    s = x[t] - y[t]
+    copied = s
+    negated = -(s + 1.0)
+    mixed = x[t]
+    if t % 3 == 0:
+        mixed = x[t] * y[t]
+    total = 0.0
+    for i in range(3):
+        total = total + s
+        if total != total:
+            a[t] = total
+    b[t] = copied
+    c[t] = negated
+    d[t] = mixed
+    if s != s:
+        e[t] = s * 2.0
+    else:
+        e[t] = s
+    return total
+"""
+        self.patch(mock.patch.object(ispc_cpu, "MIN_THREADS", 1))
+        special = np.array([0x7F800000, 0xFF800000, 0, 0x3F800000, 0xFFC00001, 0x7F800001, 0x7F800000],
+                           np.uint32)
+        n = 1029
+        x, y = np.resize(special, n), np.resize(special[::-1], n)
+        self.check(compile_source(source), n, [], [x, y] + [np.zeros(n, np.uint32) for _ in range(5)])
+
     def test_loop_left_after_some_threads_restarted_it(self):
         # ISPC 1.32 ended the loop for thread 0 too: a `break` under a condition equal in all
         # threads dropped the threads that had jumped back.
@@ -208,6 +295,19 @@ class IspcCpuTest(unittest.TestCase):
             with warnings.catch_warnings():
                 warnings.simplefilter("error")  # once per program
                 self.check(*self.saxpy(), compiled=False)
+
+    def test_cached_kernel_is_loaded_without_translating(self):
+        self.check(*self.saxpy())
+        ispc_cpu._kernels.clear()
+        with mock.patch.object(ispc_cpu.ispc_translate, "translate", side_effect=AssertionError("translated")):
+            self.check(*self.saxpy())
+
+    def test_changed_translator_does_not_reuse_the_cache(self):
+        self.check(*self.saxpy())
+        ispc_cpu._kernels.clear()
+        with mock.patch.object(ispc_cpu, "_translator_digest", return_value="changed"):
+            self.check(*self.saxpy())
+        self.assertEqual(len(list(Path(self.cache).iterdir())), 2)
 
     def test_damaged_cache_is_rebuilt(self):
         self.check(*self.saxpy())

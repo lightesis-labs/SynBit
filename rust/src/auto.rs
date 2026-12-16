@@ -100,6 +100,7 @@ pub fn run_into(
     arrays: &mut [&mut [u32]],
     out: &mut [u32],
     device: i32,
+    out_in_use: bool,
     vulkan_run: impl FnOnce(&mut [&mut [u32]], &mut [u32]) -> Result<()>,
 ) -> Result<&'static str> {
     let card = if out.is_empty() { None } else { find_card(device) };
@@ -130,7 +131,7 @@ pub fn run_into(
     let mut used = if side == CPU { "cpu" } else { card };
     let result = match used {
         "cpu" => cpu::run_into(p, scalars, arrays, out),
-        "gpu" => gpu::run_into(p, scalars, arrays, out, device),
+        "gpu" => gpu::run_into(p, scalars, arrays, out, device, out_in_use),
         _ => vulkan_run(arrays, out),
     };
     match result {

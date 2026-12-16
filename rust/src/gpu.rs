@@ -44,6 +44,8 @@ mod api {
         stream_sync => "cuStreamSynchronize": unsafe extern "system" fn(Handle) -> c_int,
         host_alloc => "cuMemHostAlloc": unsafe extern "system" fn(*mut Handle, usize, u32) -> c_int,
         host_free => "cuMemFreeHost": unsafe extern "system" fn(Handle) -> c_int,
+        host_register => "cuMemHostRegister_v2": unsafe extern "system" fn(*mut c_void, usize, c_uint) -> c_int,
+        host_unregister => "cuMemHostUnregister": unsafe extern "system" fn(*mut c_void) -> c_int,
         upload_async => "cuMemcpyHtoDAsync_v2": unsafe extern "system" fn(u64, *const c_void, usize, Handle) -> c_int,
         download_async => "cuMemcpyDtoHAsync_v2": unsafe extern "system" fn(*mut c_void, u64, usize, Handle) -> c_int,
         zero_async => "cuMemsetD8Async": unsafe extern "system" fn(u64, u8, usize, Handle) -> c_int,
@@ -73,32 +75,91 @@ mod api {
             }
             Ok(ptr)
         }
+        /// Runs one synchronous copy with a big host range pinned where it lies: from or to pinned
+        /// memory the copy engine runs at ~22 GB/s, ordinary memory is staged by the driver at
+        /// 5-10 GB/s and pinning costs ~45% of the copy, so it pays from ~16 MB
+        /// (SYNBIT_PIN_UPLOAD_MB changes that for both directions; 0 turns it off). If the range
+        /// cannot be pinned (already registered, refused) or another copy is pinning, the plain copy
+        /// gives the same bytes.
+        ///
+        /// Returns the driver's code: the caller handles `INVALID_VALUE`.
+        ///
+        /// # Safety
+        /// `host` must stay valid for `bytes` during `copy`.
+        unsafe fn pinned(&self, host: *mut c_void, bytes: usize, copy: impl FnOnce() -> c_int) -> c_int {
+            // A range is only unregistered by the call that registered it, under `PIN_LOCK`.
+            let held = if bytes >= pin_threshold() {
+                PIN_LOCK.try_lock().ok().and_then(|guard| {
+                    ((self.host_register)(host, bytes, 0) == 0).then_some(guard)
+                })
+            } else {
+                None
+            };
+            let code = copy();
+            if held.is_some() {
+                (self.host_unregister)(host);
+            }
+            code
+        }
+        /// Copies `data` to the card.
         fn upload<T>(&self, ptr: u64, data: &[T]) -> Result<()> {
             let bytes = std::mem::size_of_val(data);
-            if bytes != 0 {
-                unsafe {
-                    self.check((self.cu_memcpy_hto_d_v2)(ptr, data.as_ptr().cast(), bytes))?;
-                }
+            if bytes == 0 {
+                return Ok(());
             }
-            Ok(())
+            let source = data.as_ptr() as *mut c_void;
+            // Safety: `source` stays valid for `bytes` while `data` is borrowed.
+            unsafe {
+                let code = self.pinned(source, bytes, || (self.cu_memcpy_hto_d_v2)(ptr, source, bytes));
+                if code != INVALID_VALUE {
+                    return self.check(code);
+                }
+                // Another thread has part of this range pinned: the driver refuses a copy that
+                // starts inside a pinned range and ends after it. A private copy overlaps nobody's.
+                let own = std::slice::from_raw_parts(source.cast::<u8>(), bytes).to_vec();
+                self.check((self.cu_memcpy_hto_d_v2)(ptr, own.as_ptr().cast(), bytes))
+            }
         }
         fn alloc<T>(&self, data: &[T]) -> Result<u64> {
             let ptr = self.alloc_empty(std::mem::size_of_val(data))?;
             self.upload(ptr, data)?;
             Ok(ptr)
         }
+        /// Copies from the card into memory that may never have been touched.
         fn download<T>(&self, ptr: u64, out: &mut [T]) -> Result<()> {
-            if !out.is_empty() {
-                unsafe {
-                    self.check((self.cu_memcpy_dto_h_v2)(
-                        out.as_mut_ptr().cast(),
-                        ptr,
-                        std::mem::size_of_val(out),
-                    ))?;
-                }
-            }
-            Ok(())
+            self.download_to(ptr, out, false)
         }
+        /// `in_use`: the pages of `out` have been written before. Only then is it pinned:
+        /// pinning fresh memory gained nothing and calls came out slower.
+        fn download_to<T>(&self, ptr: u64, out: &mut [T], in_use: bool) -> Result<()> {
+            let bytes = std::mem::size_of_val(out);
+            if bytes == 0 {
+                return Ok(());
+            }
+            let target: *mut c_void = out.as_mut_ptr().cast();
+            // Safety: `target` stays valid for `bytes` while `out` is borrowed; `own` has `bytes`.
+            unsafe {
+                let copy = || (self.cu_memcpy_dto_h_v2)(target, ptr, bytes);
+                let code = if in_use { self.pinned(target, bytes, copy) } else { copy() };
+                if code != INVALID_VALUE {
+                    return self.check(code);
+                }
+                // As in `upload`.
+                let mut own = vec![0u8; bytes];
+                self.check((self.cu_memcpy_dto_h_v2)(own.as_mut_ptr().cast(), ptr, bytes))?;
+                std::ptr::copy_nonoverlapping(own.as_ptr(), target.cast::<u8>(), bytes);
+                Ok(())
+            }
+        }
+    }
+    const INVALID_VALUE: c_int = 1; // CUDA_ERROR_INVALID_VALUE
+    static PIN_LOCK: Mutex<()> = Mutex::new(());
+    fn pin_threshold() -> usize {
+        static MIN: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+        *MIN.get_or_init(|| {
+            let mb = std::env::var("SYNBIT_PIN_UPLOAD_MB").ok().and_then(|v| v.parse::<f64>().ok()).unwrap_or(16.0);
+            if mb <= 0.0 { usize::MAX } else { (mb * 1048576.0) as usize }
+        })
     }
     // A compiled kernel in its own context. Destroying the context releases all
     // modules and allocations, including when an earlier operation failed, and
@@ -308,6 +369,7 @@ mod api {
             scalars: &[u32],
             arrays: &mut [A],
             out: &mut [u32],
+            out_in_use: bool,
         ) -> Result<()> {
             let function = self.function(p)?;
             let (mut pointers, mut lens) = (vec![], vec![]);
@@ -331,10 +393,11 @@ mod api {
             d.upload(args.scalars, scalars)?;
             d.check((d.cu_memset_d8_v2)(args.out, 0, out.len() * 4))?;
             self.kernel.launch(function, &args, array_len(out.len())?)?;
-            d.download(args.out, out)?;
+            d.download_to(args.out, out, out_in_use)?;
             for ((array, ptr), written) in arrays.iter_mut().zip(pointers).zip(crate::written_arrays(p)) {
                 if written {
-                    d.download(ptr, array.as_mut())?;
+                    // Just uploaded from, so already in use.
+                    d.download_to(ptr, array.as_mut(), true)?;
                 }
             }
             Ok(())
@@ -347,6 +410,7 @@ mod api {
         arrays: &mut [A],
         out: &mut [u32],
         device: i32,
+        out_in_use: bool,
     ) -> Result<()> {
         let mut cache = SHARED.lock().unwrap_or_else(|e| e.into_inner());
         let index = match cache.iter().position(|s| s.device == device) {
@@ -363,7 +427,7 @@ mod api {
             let d = &shared.kernel.driver;
             d.check((d.cu_ctx_push_current_v2)(shared.kernel.context))
                 .and_then(|()| {
-                    let result = shared.run(p, scalars, arrays, out);
+                    let result = shared.run(p, scalars, arrays, out, out_in_use);
                     let mut popped = std::ptr::null_mut();
                     let d = &shared.kernel.driver;
                     result.and(d.check((d.cu_ctx_pop_current_v2)(&mut popped)))
@@ -557,16 +621,18 @@ pub fn run<A: AsMut<[u32]>>(
     device: i32,
 ) -> Result<Vec<u32>> {
     let mut out = vec![0u32; n as usize];
-    run_into(p, scalars, arrays, &mut out, device)?;
+    run_into(p, scalars, arrays, &mut out, device, false)?;
     Ok(out)
 }
 /// Like `run` with `out.len()` threads, writing their return values into `out`.
+/// `out_in_use` says `out` has been written before; it only picks how to copy.
 pub fn run_into<A: AsMut<[u32]>>(
     p: &Program,
     scalars: &[u32],
     arrays: &mut [A],
     out: &mut [u32],
     device: i32,
+    out_in_use: bool,
 ) -> Result<()> {
     verify(p)?;
     if scalars.len() != p.scalars.len() || arrays.len() != p.arrays.len() {
@@ -575,5 +641,5 @@ pub fn run_into<A: AsMut<[u32]>>(
     if out.is_empty() {
         return Ok(());
     }
-    api::execute(p, scalars, arrays, out, device)
+    api::execute(p, scalars, arrays, out, device, out_in_use)
 }

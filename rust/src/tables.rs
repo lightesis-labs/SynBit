@@ -28,7 +28,7 @@ pub(crate) trait Card {
 pub(crate) const OPS: [&str; 5] = ["argsort", "sort", "take", "group_by", "join"];
 
 /// Array ids and kernel keys with this bit belong to this module.
-const INTERNAL: u64 = 1 << 63;
+pub(crate) const INTERNAL: u64 = 1 << 63;
 const TEMPORARY: u64 = INTERNAL | 1 << 32;
 /// Kernels index with i32; also where the running sums stop growing.
 const MAX_ROWS: u32 = 1 << 30;

@@ -141,7 +141,7 @@ pip install ".[mcp]"; synbit mcp                  # cổng cho trợ lý AI
 .venv/Scripts/python.exe bench/run_bench.py --rust           # đo và so với C++ và CUDA viết tay
 ```
 
-Dự án mới được thử trên Windows 11 với RTX 4070. Hệ điều hành khác hoặc card AMD/Intel có thể chạy được nhưng **chưa được kiểm chứng**.
+Dự án được thử đầy đủ trên Windows 11 với RTX 4070; Linux trong Docker và trên chip ARM (chỉ CPU) mới thử một phần. Card AMD/Intel và macOS **chưa được kiểm chứng**, xem [docs/HO_TRO_PHAN_CUNG.md](docs/HO_TRO_PHAN_CUNG.md).
 
 **Linux bằng Docker** (không cần cài Rust hay Python, xem [docs/DOCKER.md](docs/DOCKER.md)):
 
@@ -153,9 +153,12 @@ docker run --rm --gpus all -p 127.0.0.1:8080:8080 -e SYNBIT_TOKEN=khoa-cua-ban s
 Chạy trên CPU, hàm tính mà các luồng không ảnh hưởng nhau được tự chia cho mọi nhân,
 kết quả giống hệt chạy một nhân. `SYNBIT_CPU_THREADS=1` giữ một nhân.
 
-Muốn chạy trên CPU nhanh hơn nhiều lần: cài thêm [ISPC](https://github.com/ispc/ispc/releases)
-(đặt vào PATH, hoặc chỉ đường dẫn bằng `SYNBIT_ISPC`). Khi đó hàm đủ lớn (từ 1024 luồng) và
-không có luồng nào ảnh hưởng nhau được tự dịch ra mã máy, kết quả vẫn giống từng bit.
+Khi gọi từ Python, hàm đủ lớn (từ 1024 luồng) và không có luồng nào ảnh hưởng nhau được tự dịch ra
+mã máy, nhanh hơn nhiều lần, kết quả vẫn giống từng bit. Việc dịch dùng [ISPC](https://github.com/ispc/ispc)
+(của Intel, giấy phép BSD-3): **lần đầu cần đến, SynBit tự tải bản chính thức về** (khoảng 160 MB, có
+kiểm mã SHA-256). Tải trước bằng `synbit setup-cpu`; không cho tự tải: `SYNBIT_ISPC_DOWNLOAD=0`.
+Cần x86-64 có AVX2 (Windows, Linux) hoặc ARM 64 bit (Linux), và một trình ghép thư viện
+(Windows: có sẵn trong bộ Rust; Linux: `cc` hoặc `ld`). Thiếu thì vẫn chạy đúng, chỉ chậm hơn.
 Xem [cách hoạt động và giới hạn](docs/TONG_QUAN_KY_THUAT.md#chạy-nhanh-trên-cpu-bằng-ispc).
 
 ## Những gì có sẵn
@@ -197,7 +200,7 @@ Mục tiêu dài hạn: để **mô hình AI tự sinh ra chương trình**, r�
 
 ## Trạng thái dự án
 
-Đây là dự án nghiên cứu, đang phát triển. Những điều **chưa làm**: thử card AMD/Intel, thử Linux thật (đã chạy được trên Linux trong WSL2) và macOS, đo đối đầu với Slang và Futhark (đã đo với Taichi, Warp, Numba). Mọi góp ý và báo lỗi đều được hoan nghênh, xem [CONTRIBUTING.md](CONTRIBUTING.md).
+Đây là dự án nghiên cứu, đang phát triển. Những điều **chưa làm**: thử card AMD/Intel, thử Linux cài thẳng trên máy có card (đã chạy được trên Linux trong WSL2 và trên máy ARM chỉ có CPU) và macOS, đo đối đầu với Slang và Futhark (đã đo với Taichi, Warp, Numba). Mọi góp ý và báo lỗi đều được hoan nghênh, xem [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Giấy phép
 

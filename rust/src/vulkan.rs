@@ -198,13 +198,18 @@ struct Opened {
     denorm_preserve: bool,
 }
 
-/// A device-local storage buffer with a host-visible staging twin.
+/// A device-local storage buffer with a host-visible staging twin. A buffer kept by
+/// `Resident` gets the twin only when the CPU first writes or reads it (`with_host`):
+/// until then `host` is null and `mapped` 0.
 #[derive(Clone, Copy)]
 struct Pair {
     gpu: vk::Buffer,
     host: vk::Buffer,
-    host_memory: vk::DeviceMemory,
     bytes: u64,
+    /// Address of the host buffer's memory, mapped once for its whole life (freeing it unmaps it).
+    /// Mapping again for every transfer made the first touch of each page fault again:
+    /// filling a 16 MB staging buffer took about twice as long as plain memory.
+    mapped: usize,
 }
 
 impl SharedDevice {
@@ -443,6 +448,18 @@ impl Session {
         words: usize,
         limit: u32,
     ) -> Result<Pair> {
+        let mut pair = self.device_only(memory, words, limit)?;
+        self.add_host(memory, &mut pair)?;
+        Ok(pair)
+    }
+
+    /// A pair without its host twin.
+    fn device_only(
+        &mut self,
+        memory: &vk::PhysicalDeviceMemoryProperties,
+        words: usize,
+        limit: u32,
+    ) -> Result<Pair> {
         // Vulkan buffers cannot be empty; length checks keep accesses in range.
         let bytes = 4 * words.max(1) as u64;
         if bytes > limit as u64 {
@@ -456,15 +473,25 @@ impl Session {
             vk::MemoryPropertyFlags::DEVICE_LOCAL,
             vk::MemoryPropertyFlags::empty(),
         )?;
+        Ok(Pair { gpu, host: vk::Buffer::null(), bytes, mapped: 0 })
+    }
+
+    fn add_host(&mut self, memory: &vk::PhysicalDeviceMemoryProperties, pair: &mut Pair) -> Result<()> {
+        let bytes = pair.bytes;
         let (host, host_memory) = self.buffer(
             memory,
             bytes,
-            U::TRANSFER_SRC | U::TRANSFER_DST,
+            vk::BufferUsageFlags::TRANSFER_SRC | vk::BufferUsageFlags::TRANSFER_DST,
             vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT,
             // Without it the CPU reads results back uncached, tens of times slower.
             vk::MemoryPropertyFlags::HOST_CACHED,
         )?;
-        Ok(Pair { gpu, host, host_memory, bytes })
+        let mapped = check(
+            unsafe { self.device().map_memory(host_memory, 0, bytes, vk::MemoryMapFlags::empty()) },
+            "memory mapping",
+        )? as usize;
+        (pair.host, pair.mapped) = (host, mapped);
+        Ok(())
     }
 
     fn write(&self, pair: Pair, data: &[u32]) -> Result<()> {
@@ -473,28 +500,12 @@ impl Session {
 
     /// Writes `data` at word `at` of the host side of `pair`.
     fn write_at(&self, pair: Pair, at: usize, data: &[u32]) -> Result<()> {
-        let d = self.device();
-        unsafe {
-            let ptr = check(
-                d.map_memory(pair.host_memory, 0, pair.bytes, vk::MemoryMapFlags::empty()),
-                "memory mapping",
-            )?;
-            std::ptr::copy_nonoverlapping(data.as_ptr(), ptr.cast::<u32>().add(at), data.len());
-            d.unmap_memory(pair.host_memory);
-        }
+        unsafe { std::ptr::copy_nonoverlapping(data.as_ptr(), (pair.mapped as *mut u32).add(at), data.len()) };
         Ok(())
     }
 
     fn read(&self, pair: Pair, out: &mut [u32]) -> Result<()> {
-        let d = self.device();
-        unsafe {
-            let ptr = check(
-                d.map_memory(pair.host_memory, 0, pair.bytes, vk::MemoryMapFlags::empty()),
-                "memory mapping",
-            )?;
-            std::ptr::copy_nonoverlapping(ptr.cast::<u32>(), out.as_mut_ptr(), out.len());
-            d.unmap_memory(pair.host_memory);
-        }
+        unsafe { std::ptr::copy_nonoverlapping(pair.mapped as *const u32, out.as_mut_ptr(), out.len()) };
         Ok(())
     }
 }
@@ -983,6 +994,80 @@ fn execute(
 // Resident context: the device, compiled kernels and buffers stay alive between
 // calls, so repeated launches pay neither device creation nor data upload.
 
+/// Upload-only buffers for `upload_file`, used in turn: while the card copies one, reader
+/// threads fill others with the next ranges of the file. Their memory is plain host-visible
+/// (not cached): the CPU only writes it, and filling it from the file was about 10% faster
+/// than into cached memory (results/chunk_sweep.md).
+#[derive(Default)]
+struct Staging {
+    slots: Vec<Option<Pair>>,
+    /// Reads started ahead, in the order the caller said it will ask for them.
+    ahead: std::collections::VecDeque<Ahead>,
+}
+
+/// Most reads started ahead at once (each holds an upload buffer of one chunk).
+const MAX_AHEAD: usize = 8;
+
+/// A read started for the range the caller said comes next.
+struct Ahead {
+    path: String,
+    offset: u64,
+    words: usize,
+    direct: bool,
+    slot: usize,
+    /// Where in the upload buffer the range starts (see `fill`).
+    job: std::thread::JoinHandle<std::io::Result<u64>>,
+}
+
+impl Ahead {
+    fn reads(&self, path: &str, offset: u64, words: usize, direct: bool) -> bool {
+        self.path == path && self.offset == offset && self.words == words && self.direct == direct
+    }
+
+    fn wait(self) -> std::io::Result<u64> {
+        self.job.join().unwrap_or_else(|_| Err(std::io::Error::other("reader thread failed")))
+    }
+}
+
+impl Staging {
+    /// Waits for the oldest read started ahead; its slot and outcome if it read this range.
+    /// Otherwise the caller left the announced order: every read ahead is waited out and dropped.
+    fn take(&mut self, path: &str, offset: u64, words: usize, direct: bool) -> Option<(usize, std::io::Result<u64>)> {
+        let ahead = self.ahead.pop_front()?;
+        if ahead.reads(path, offset, words, direct) {
+            let slot = ahead.slot;
+            return Some((slot, ahead.wait()));
+        }
+        let _ = ahead.wait();
+        self.wait_all();
+        None
+    }
+
+    fn wait_all(&mut self) {
+        for ahead in self.ahead.drain(..) {
+            let _ = ahead.wait();
+        }
+    }
+
+    /// An upload buffer that is neither `used` nor being filled.
+    fn free_slot(&mut self, used: usize) -> usize {
+        let slot = (0..self.slots.len())
+            .find(|&k| k != used && self.ahead.iter().all(|a| a.slot != k))
+            .unwrap_or(self.slots.len());
+        if slot == self.slots.len() {
+            self.slots.push(None);
+        }
+        slot
+    }
+}
+
+impl Drop for Staging {
+    /// Reader threads write into mapped device memory: they must end before that is freed.
+    fn drop(&mut self) {
+        self.wait_all();
+    }
+}
+
 /// A device buffer kept between calls, addressed by an id the caller chooses.
 struct Held {
     pair: Pair,
@@ -992,6 +1077,92 @@ struct Held {
 /// Freed buffers kept for the next request of the same length: allocating and
 /// freeing device memory costs several times a small kernel.
 const SPARE_BYTES: u64 = 64 << 20;
+
+/// Parts of one read that run at the same time: copying out of the OS file cache is bound
+/// by one core (~3 GB/s on the test machine), as FileReader found for CUDA (results/fileio.md).
+const READ_THREADS: usize = 4;
+/// Smaller reads are not split: starting threads would cost more than they save.
+const READ_PART: usize = 8 << 20;
+
+/// Uncached reads start, end and land at multiples of this (the sector size of usual disks
+/// divides it).
+const SECTOR: usize = 4096;
+
+/// Reads `words` words of the file at `path`, from byte `offset`, into the upload buffer
+/// mapped at `mapped`. Returns where in the buffer they start: 0, or with `direct` (Windows)
+/// the distance from the sector before `offset`, as an uncached read covers whole sectors.
+/// The buffer must hold 4 * words + 2 * SECTOR bytes for a direct read.
+fn fill(path: &str, mapped: usize, offset: u64, words: usize, direct: bool) -> std::io::Result<u64> {
+    let bytes = 4 * words;
+    #[cfg(windows)]
+    if direct && mapped % SECTOR == 0 {
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_FLAG_NO_BUFFERING: u32 = 0x2000_0000;
+        let file = std::fs::OpenOptions::new().read(true).custom_flags(FILE_FLAG_NO_BUFFERING).open(path)?;
+        let start = offset / SECTOR as u64 * SECTOR as u64;
+        let skip = (offset - start) as usize;
+        let target = unsafe { std::slice::from_raw_parts_mut(mapped as *mut u8, (skip + bytes).next_multiple_of(SECTOR)) };
+        read_parallel(&file, target, start, skip + bytes, true)?;
+        return Ok(skip as u64);
+    }
+    let _ = direct; // elsewhere a direct read is a cached one (results/chunk_sweep.md)
+    let file = std::fs::File::open(path)?;
+    let target = unsafe { std::slice::from_raw_parts_mut(mapped as *mut u8, bytes) };
+    read_parallel(&file, target, offset, bytes, false)?;
+    Ok(0)
+}
+
+/// `read_at` split into up to READ_THREADS parts read in parallel (parts start at sector
+/// multiples). The first `need` bytes of `target` must be filled; the rest may lie past the
+/// end of the file.
+fn read_parallel(file: &std::fs::File, target: &mut [u8], offset: u64, need: usize, direct: bool) -> std::io::Result<()> {
+    let parts = (target.len() / READ_PART).clamp(1, READ_THREADS);
+    let size = target.len().div_ceil(parts).next_multiple_of(SECTOR);
+    let got: Vec<std::io::Result<usize>> = if parts == 1 {
+        vec![read_at(file, target, offset, direct)]
+    } else {
+        std::thread::scope(|scope| {
+            let jobs: Vec<_> = target
+                .chunks_mut(size)
+                .enumerate()
+                .map(|(k, part)| scope.spawn(move || read_at(file, part, offset + (k * size) as u64, direct)))
+                .collect();
+            jobs.into_iter()
+                .map(|job| job.join().unwrap_or_else(|_| Err(std::io::Error::other("reader thread failed"))))
+                .collect()
+        })
+    };
+    for (k, got) in got.into_iter().enumerate() {
+        if got? < need.saturating_sub(k * size).min(size) {
+            return Err(std::io::Error::new(std::io::ErrorKind::UnexpectedEof, "the file ends before the requested range"));
+        }
+    }
+    Ok(())
+}
+
+/// Reads `file` from byte `offset` into `target` until it is full or the file ends; the
+/// number of bytes read. An uncached read shorter than asked ends the file: the next one
+/// would start off a sector.
+fn read_at(file: &std::fs::File, mut target: &mut [u8], mut offset: u64, direct: bool) -> std::io::Result<usize> {
+    let mut total = 0;
+    while !target.is_empty() {
+        #[cfg(windows)]
+        let got = std::os::windows::fs::FileExt::seek_read(file, target, offset)?;
+        #[cfg(unix)]
+        let got = std::os::unix::fs::FileExt::read_at(file, target, offset)?;
+        if got == 0 {
+            break;
+        }
+        total += got;
+        let short = got < target.len();
+        target = &mut target[got..];
+        offset += got as u64;
+        if direct && short {
+            break;
+        }
+    }
+    Ok(total)
+}
 
 /// Words reserved for the argument block of one launch (256 bytes: a legal buffer offset).
 const INFO_WORDS: usize = 64;
@@ -1008,6 +1179,8 @@ struct Batch {
 /// One long-lived Vulkan session. `run` with `defer` only records; every other call, `flush`
 /// and a full batch send what was recorded and wait for it, so faults surface there.
 pub struct Resident {
+    /// First, so that dropping it (which waits for a reader thread) comes before `s` frees the memory.
+    staging: Staging,
     s: Session,
     opened: Opened,
     memory: vk::PhysicalDeviceMemoryProperties,
@@ -1099,6 +1272,7 @@ impl Resident {
         let status = s.pair(&memory, 1, limit)?;
         let ring = s.pair(&memory, INFO_WORDS * BATCH_LAUNCHES, limit)?;
         Ok(Resident {
+            staging: Staging::default(),
             s,
             opened,
             memory,
@@ -1143,22 +1317,47 @@ impl Resident {
         }
     }
 
-    /// A buffer of `words`, with whatever an earlier owner left in it.
+    /// A buffer of `words`, with whatever an earlier owner left in it. It has a host twin
+    /// only if an earlier owner needed one (`with_host`).
     fn pair(&mut self, words: usize) -> Result<Pair> {
         if let Some(pair) = self.spare.get_mut(&words).and_then(Vec::pop) {
             self.spare_bytes -= pair.bytes;
             return Ok(pair);
         }
-        let made = self.s.pair(&self.memory, words, self.limit);
-        if made.is_ok() || self.spare.is_empty() {
+        let made = self.s.device_only(&self.memory, words, self.limit);
+        if made.is_ok() || !self.drop_spares() {
             return made;
         }
-        // The spares may be what fills the memory: give them back and try again.
+        self.s.device_only(&self.memory, words, self.limit)
+    }
+
+    /// Gives the spare buffers back (they may be what fills the memory); false if there were none.
+    fn drop_spares(&mut self) -> bool {
+        if self.spare.is_empty() {
+            return false;
+        }
         for pair in std::mem::take(&mut self.spare).into_values().flatten() {
             self.release(pair);
         }
         self.spare_bytes = 0;
-        self.s.pair(&self.memory, words, self.limit)
+        true
+    }
+
+    /// The buffer held under `id`, given its host twin if it has none yet. Buffers that are
+    /// filled from a file or by kernels and never read back by the CPU never need one: a
+    /// stream of 64 MB chunks from a file kept 64 MB of host memory it did not use.
+    fn with_host(&mut self, id: u64) -> Result<Pair> {
+        let mut pair = self.held.get(&id).ok_or("unknown device array")?.pair;
+        if pair.host == vk::Buffer::null() {
+            if let Err(e) = self.s.add_host(&self.memory, &mut pair) {
+                if !self.drop_spares() {
+                    return Err(e);
+                }
+                self.s.add_host(&self.memory, &mut pair)?;
+            }
+            self.held.get_mut(&id).ok_or("unknown device array")?.pair = pair;
+        }
+        Ok(pair)
     }
 
     /// Records `record` into a one-shot command buffer, submits it and waits.
@@ -1196,20 +1395,114 @@ impl Resident {
         }
         // Same length: write into the buffers already held (every submit has finished),
         // which costs far less than freeing and allocating them again.
-        let pair = match self.held.get(&id) {
-            Some(h) if h.words == data.len() => h.pair,
-            _ => {
-                self.free(id);
-                let pair = self.pair(data.len())?;
-                // Registered first so that a failure below still releases it with the context.
-                self.held.insert(id, Held { pair, words: data.len() });
-                pair
-            }
-        };
+        if self.held.get(&id).is_none_or(|h| h.words != data.len()) {
+            self.free(id);
+            let pair = self.pair(data.len())?;
+            // Registered first so that a failure below still releases it with the context.
+            self.held.insert(id, Held { pair, words: data.len() });
+        }
+        let pair = self.with_host(id)?;
         self.s.write(pair, data)?;
         self.submit(|d, cb| unsafe {
             d.cmd_copy_buffer(cb, pair.host, pair.gpu, &[vk::BufferCopy::default().size(pair.bytes)]);
         })
+    }
+
+    /// Stores `words` words of the file at `path`, starting at byte `offset`, under `id`.
+    /// The file is read straight into an upload buffer: no copy through the caller's
+    /// memory. Bytes are taken as they are on disk (little-endian words). `next` lists the
+    /// ranges (offset, words) the caller will ask for next, in order: threads read up to
+    /// MAX_AHEAD of them into other upload buffers while the card copies this one. A later
+    /// call for a range out of that order waits those reads out and ignores them.
+    pub fn upload_file(
+        &mut self,
+        id: u64,
+        path: &str,
+        offset: u64,
+        words: usize,
+        next: &[(u64, usize)],
+        direct: bool,
+    ) -> Result<()> {
+        self.flush()?;
+        if words > u32::MAX as usize || next.iter().any(|&(_, w)| w > u32::MAX as usize) {
+            return Err("array exceeds u32 indexing".into());
+        }
+        let pair = match self.held.get(&id) {
+            Some(h) if h.words == words => h.pair,
+            _ => {
+                self.free(id);
+                let pair = self.pair(words)?;
+                self.held.insert(id, Held { pair, words });
+                pair
+            }
+        };
+        // A direct read covers whole sectors around the range.
+        let room = |words: usize| if direct { words + 2 * SECTOR / 4 } else { words };
+        let (slot, skip) = match self.staging.take(path, offset, words, direct) {
+            Some((slot, got)) => (slot, got.map_err(|e| format!("reading {path}: {e}"))?),
+            None => {
+                // `take` found no read ahead for this range, so none is running.
+                let stage = self.stage(0, room(words))?;
+                (0, fill(path, stage.mapped, offset, words, direct).map_err(|e| format!("reading {path}: {e}"))?)
+            }
+        };
+        let stage = self.staging.slots[slot].ok_or("upload buffer missing")?;
+        // Reads still running must be the first of the announced ranges; the rest are started.
+        let running = self.staging.ahead.len();
+        if running > next.len() || !self.staging.ahead.iter().zip(next).all(|(a, &(o, w))| a.reads(path, o, w, direct)) {
+            self.staging.wait_all();
+        }
+        let running = self.staging.ahead.len();
+        for &(next_offset, next_words) in next.iter().take(MAX_AHEAD).skip(running) {
+            let other = self.staging.free_slot(slot);
+            let mapped = self.stage(other, room(next_words))?.mapped;
+            let owned = path.to_owned();
+            // Only this thread touches the slot until `Staging::take` or `wait_all` joins it.
+            let job = std::thread::spawn(move || fill(&owned, mapped, next_offset, next_words, direct));
+            let ahead = Ahead { path: path.to_owned(), offset: next_offset, words: next_words, direct, slot: other, job };
+            self.staging.ahead.push_back(ahead);
+        }
+        self.submit(|d, cb| unsafe {
+            d.cmd_copy_buffer(cb, stage.host, pair.gpu, &[vk::BufferCopy::default().src_offset(skip).size(4 * words as u64)]);
+        })
+    }
+
+    /// Upload buffer `slot`, holding at least `words` words. No reader may be using it.
+    fn stage(&mut self, slot: usize, words: usize) -> Result<Pair> {
+        if slot >= self.staging.slots.len() {
+            self.staging.slots.resize(slot + 1, None);
+        }
+        if let Some(stage) = self.staging.slots[slot] {
+            if stage.bytes >= 4 * words as u64 {
+                return Ok(stage);
+            }
+            self.staging.slots[slot] = None;
+            self.release(stage);
+        }
+        let bytes = 4 * words.max(1) as u64;
+        let (host, memory) = self.s.buffer(
+            &self.memory,
+            bytes,
+            vk::BufferUsageFlags::TRANSFER_SRC,
+            vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT,
+            vk::MemoryPropertyFlags::empty(),
+        )?;
+        let mapped = check(
+            unsafe { self.s.device().map_memory(memory, 0, bytes, vk::MemoryMapFlags::empty()) },
+            "memory mapping",
+        )? as usize;
+        let stage = Pair { gpu: vk::Buffer::null(), host, bytes, mapped };
+        self.staging.slots[slot] = Some(stage);
+        Ok(stage)
+    }
+
+    /// Waits for any read started ahead and frees the upload buffers.
+    pub fn upload_end(&mut self) {
+        let mut staging = std::mem::take(&mut self.staging);
+        staging.wait_all();
+        for stage in std::mem::take(&mut staging.slots).into_iter().flatten() {
+            self.release(stage);
+        }
     }
 
     /// Reserves `words` under `id` without sending anything; a kernel fills it.
@@ -1226,7 +1519,7 @@ impl Resident {
         if held.words != out.len() {
             return Err("download length differs from the stored array".into());
         }
-        let pair = held.pair;
+        let pair = self.with_host(id)?;
         self.submit(|d, cb| unsafe {
             let b = vk::MemoryBarrier::default()
                 .src_access_mask(vk::AccessFlags::SHADER_WRITE | vk::AccessFlags::TRANSFER_WRITE)
@@ -1620,6 +1913,19 @@ pub fn resident_call(request: &serde_json::Value, data: &mut [u32]) -> Result<se
         "budget" => return Ok(serde_json::json!(r.budget())),
         "forget_kernel" => r.forget_kernel(num("key")?),
         "upload" => r.upload(num("id")?, data)?,
+        "upload_file" => {
+            let path = request["path"].as_str().ok_or("missing path")?;
+            let words = usize::try_from(num("words")?).map_err(|_| "array exceeds u32 indexing")?;
+            // `next`: [[offset, words], ...] of the ranges asked for next, in order.
+            let mut next = Vec::new();
+            for range in request.get("next").and_then(|v| v.as_array()).into_iter().flatten() {
+                let pair = |k: usize| range.get(k).and_then(|v| v.as_u64()).ok_or("next holds [offset, words] pairs");
+                next.push((pair(0)?, usize::try_from(pair(1)?).map_err(|_| "array exceeds u32 indexing")?));
+            }
+            let direct = request.get("direct").and_then(|v| v.as_bool()).unwrap_or(false);
+            r.upload_file(num("id")?, path, num("offset")?, words, &next, direct)?
+        }
+        "upload_end" => r.upload_end(),
         "download" => r.download(num("id")?, data)?,
         "free" => r.free(num("id")?),
         "flush" => r.flush()?,

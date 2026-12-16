@@ -6,7 +6,12 @@
 pip install synbit            # tệp cài đã có sẵn lõi Rust, không cần cài Rust
 pip install "synbit[mcp]"     # thêm nếu muốn cắm cho trợ lý AI
 synbit doctor                 # xem máy này chạy được bằng CPU, card NVIDIA hay Vulkan
+synbit setup-cpu              # (không bắt buộc) tải trước trình biên dịch giúp CPU chạy nhanh hơn
 ```
+
+Không gõ `setup-cpu` thì SynBit tự tải trình biên dịch đó (ISPC, khoảng 160 MB) ở lần đầu cần đến.
+Muốn cấm tự tải: đặt `SYNBIT_ISPC_DOWNLOAD=0`. Chi tiết:
+[TONG_QUAN_KY_THUAT.md](TONG_QUAN_KY_THUAT.md#chạy-nhanh-trên-cpu-bằng-ispc).
 
 Tệp cài (wheel) có một bản cho mỗi hệ điều hành, dùng được với mọi Python 3.10 trở lên. Lõi Rust nằm sẵn trong gói; chỉ khi cài từ mã nguồn (`pip install .`) mới cần Rust để dựng lõi. Chưa có gì được đưa lên PyPI: hiện cài từ thư mục dự án hoặc từ tệp wheel tự dựng (`python -m pip wheel . -w dist`).
 

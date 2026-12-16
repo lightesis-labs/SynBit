@@ -105,6 +105,26 @@ Phiên từ chối cấp phát nếu sau đó card còn trống dưới 1/16 t�
 
 Kết quả NaN của + − × ÷ là `7fffffff` trên CPU, `cpu_ref`, CUDA, Vulkan. SQRT vẫn `7fc00000`. Chưa đo card AMD/Intel.
 
+## Phiên CUDA giữ lại vùng nhớ tạm của phép bảng (2026-12-14)
+
+- **Vấn đề.** Mỗi lần sắp xếp/gom nhóm/ghép bảng trong lõi Rust cấp rồi trả vài mảng tạm trên card; riêng việc đó mất 1–8 ms (4 mảng, 1M–16M số).
+- **Cách làm.** Phiên giữ lại mảng tạm (chỉ mảng nội bộ, người gọi không đặt tên tới được), dùng lại khi đúng cỡ. Giữ tối đa 128 MiB và 64 mảng mỗi phiên, mảng cũ nhất bị trả trước; thiếu chỗ thì trả hết rồi mới báo lỗi; đóng phiên là trả hết. Mảng tạm luôn được ghi trước khi đọc nên kết quả không đổi (`tests/test_native_tables.py::test_kept_scratch_memory_never_shows_in_a_result`). Mã: `rust/src/gpu/session.rs`.
+- **Đánh đổi.** Sau một phép bảng lớn, phiên còn giữ tới 128 MiB trên card đến khi đóng; `usage`/trần của phiên không tính riêng phần này.
+- **Số đo** (`python experiments/interop_card/sort_gap.py`, 40 lượt, hạt giống 2026, RTX 4070/610.88, CPU máy còn bận ~38%; lõi cũ chạy bằng `SYNBIT_CORE_LIBRARY`), ms, cũ → mới:
+
+| Số hàng (u32) | sort | argsort |
+|---|---|---|
+| 1M | 8,0 → 5,0–6,2 | 7,8 → 4,6–5,0 |
+| 4M | 18,6 → 13,3–14,4 | 22,6 → 14,1–15,2 |
+| 16M | 81 → 80–100 | 84 → 76–79 |
+
+Ở 16M các mảng tạm vượt 128 MiB nên gần như không lợi; hai lần đo sort 16M lệch nhau 20 ms, không kết luận được. Đường Vulkan và CPU không đổi.
+
+## Gọi đơn lẻ giữ lại vùng nhớ kết quả (2026-12-16)
+
+- Khi người gọi bỏ một mảng kết quả từ 1 MiB trở lên của lần chạy trên card CUDA, SynBit giữ vùng RAM đó cho lần sau, tối đa `SYNBIT_RESULT_MB` (mặc định 128) MiB; đặt 0 để tắt. Mảng người gọi còn giữ không bao giờ bị dùng lại.
+- Đánh đổi: chương trình có thể chiếm thêm tới 128 MiB RAM sau khi dùng xong. Số đo và cách đo: `results/bandwidth.md`, `tests/test_result_pool.py`.
+
 ## Card nghỉ rồi chạy chậm (chưa làm)
 
 Đo 2026-12-14 (RTX 4070, card đang bị việc khác chiếm 93–99% nên chỉ tham khảo): việc nặng 1M luồng trung vị 5,5 ms khi chạy liền, 10 ms sau khi nghỉ 2 s; việc nhỏ không đổi đáng kể. Chưa thêm chế độ giữ card thức: tốn điện và chưa đo được lúc card rảnh.

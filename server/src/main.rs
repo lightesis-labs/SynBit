@@ -8,7 +8,7 @@
 //!   PUT  /table        -> thay toàn bộ bảng bằng SYNBIT_ADMIN_TOKEN
 //!   Xác thực bằng Authorization Bearer và SYNBIT_TOKEN.
 //!
-//! synbit-server --program kernel.json --table table.bin [--listen 127.0.0.1:8080]
+//! synbit-server --program kernel.json --table table.bin|table.sbcl [--column name] [--listen 127.0.0.1:8080]
 //!     [--backend gpu|vulkan|cpu] [--device 0] [--max-batch 65536] [--max-wait-us 200]
 //!     [--reduce reduce.json] [--split-threads 0]
 //!     [--fields N] [--pipeline-depth 1|2] [--then next.json]...
@@ -16,7 +16,7 @@
 //!     [--shutdown-timeout-ms 5000]
 mod batcher;
 
-use batcher::{BatchError, Command, Metrics, Payload, Reply};
+use batcher::{BatchError, Command, Metrics, Payload, Reply, Rows};
 use http_body_util::{BodyExt, Full};
 use hyper::body::{Bytes, Incoming};
 use hyper::header::{HeaderValue, AUTHORIZATION, CONNECTION, CONTENT_LENGTH, CONTENT_TYPE, WWW_AUTHENTICATE};
@@ -211,25 +211,120 @@ async fn handle_query(service: &Service, request: Request<Incoming>) -> Response
     }
 }
 
+/// Where a request body goes as it arrives.
+trait BodySink {
+    /// Make room for a body of about `bytes` bytes in total.
+    fn reserve_bytes(&mut self, bytes: usize);
+    fn push(&mut self, data: &[u8]);
+    fn byte_len(&self) -> usize;
+}
+
+impl BodySink for Vec<u8> {
+    fn reserve_bytes(&mut self, bytes: usize) {
+        self.reserve(bytes.saturating_sub(self.len()));
+    }
+    fn push(&mut self, data: &[u8]) {
+        self.extend_from_slice(data);
+    }
+    fn byte_len(&self) -> usize {
+        self.len()
+    }
+}
+
+/// Little-endian words, however the network cut the body.
+#[derive(Default)]
+struct WordBody {
+    words: Vec<u32>,
+    tail: [u8; 4],
+    held: usize,
+}
+
+impl BodySink for WordBody {
+    fn reserve_bytes(&mut self, bytes: usize) {
+        self.words.reserve((bytes / 4).saturating_sub(self.words.len()));
+    }
+    fn push(&mut self, mut data: &[u8]) {
+        if self.held > 0 {
+            let take = (4 - self.held).min(data.len());
+            self.tail[self.held..self.held + take].copy_from_slice(&data[..take]);
+            self.held += take;
+            data = &data[take..];
+            if self.held < 4 {
+                return;
+            }
+            self.words.push(u32::from_le_bytes(self.tail));
+        }
+        let whole = data.chunks_exact(4);
+        let rest = whole.remainder();
+        self.words.extend(whole.map(|w| u32::from_le_bytes(w.try_into().unwrap())));
+        self.tail[..rest.len()].copy_from_slice(rest);
+        self.held = rest.len();
+    }
+    fn byte_len(&self) -> usize {
+        self.words.len() * 4 + self.held
+    }
+}
+
+/// The answers as the response body, without copying them.
+fn le_body(mut words: Vec<u32>) -> Bytes {
+    for word in &mut words {
+        *word = word.to_le(); // compiles to nothing on a little-endian machine
+    }
+    struct Owned(Vec<u32>);
+    impl AsRef<[u8]> for Owned {
+        fn as_ref(&self) -> &[u8] {
+            // Any u32 is four valid bytes, and bytes need no alignment.
+            unsafe { std::slice::from_raw_parts(self.0.as_ptr().cast(), self.0.len() * 4) }
+        }
+    }
+    Bytes::from_owner(Owned(words))
+}
+
+/// Room reserved ahead is at most this many times what has really arrived, so a
+/// large Content-Length alone claims no memory.
+const RESERVE_AHEAD: usize = 8;
+
 async fn read_body_limited(
     mut body: Incoming,
     max_bytes: usize,
-) -> std::result::Result<Vec<u8>, Response<Full<Bytes>>> {
-    let mut out = Vec::new();
+    expected: usize,
+    out: &mut impl BodySink,
+) -> std::result::Result<(), Response<Full<Bytes>>> {
+    let mut reserved = 0;
     while let Some(frame_res) = body.frame().await {
         let frame = frame_res
             .map_err(|e| reply_text(StatusCode::BAD_REQUEST, format!("body read failed: {e}")))?;
         if let Ok(data) = frame.into_data() {
-            if max_bytes > 0 && out.len().saturating_add(data.len()) > max_bytes {
+            let received = out.byte_len().saturating_add(data.len());
+            if max_bytes > 0 && received > max_bytes {
                 return Err(reply_text(
                     StatusCode::PAYLOAD_TOO_LARGE,
                     format!("body exceeds --max-body-bytes ({max_bytes})"),
                 ));
             }
-            out.extend_from_slice(&data);
+            if received > reserved && expected > reserved {
+                reserved = expected.min(received.saturating_mul(RESERVE_AHEAD));
+                out.reserve_bytes(reserved);
+            }
+            out.push(&data);
         }
     }
-    Ok(out)
+    Ok(())
+}
+
+async fn read_timed(
+    body: Incoming,
+    service: &Service,
+    expected: usize,
+    out: &mut impl BodySink,
+) -> std::result::Result<(), Response<Full<Bytes>>> {
+    let read = read_body_limited(body, service.max_body_bytes, expected, out);
+    match service.request_timeout {
+        Some(timeout) => tokio::time::timeout(timeout, read)
+            .await
+            .unwrap_or_else(|_| Err(reply_text(StatusCode::REQUEST_TIMEOUT, "body timed out"))),
+        None => read.await,
+    }
 }
 
 fn parse_json_batch(kinds: &[String], bytes: &[u8]) -> std::result::Result<Vec<u32>, String> {
@@ -311,21 +406,20 @@ async fn handle_batch(service: &Service, request: Request<Incoming>) -> Response
         }
     };
 
-    if service.max_body_bytes > 0 {
-        if let Some(cl) = request
-            .headers()
-            .get(CONTENT_LENGTH)
-            .and_then(|v| v.to_str().ok())
-            .and_then(|s| s.parse::<usize>().ok())
-        {
-            if cl > service.max_body_bytes {
-                return closing(reply_text(
-                    StatusCode::PAYLOAD_TOO_LARGE,
-                    format!("Content-Length {cl} exceeds --max-body-bytes ({})", service.max_body_bytes),
-                ));
-            }
+    let content_length = request
+        .headers()
+        .get(CONTENT_LENGTH)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|s| s.parse::<usize>().ok());
+    if let Some(cl) = content_length {
+        if service.max_body_bytes > 0 && cl > service.max_body_bytes {
+            return closing(reply_text(
+                StatusCode::PAYLOAD_TOO_LARGE,
+                format!("Content-Length {cl} exceeds --max-body-bytes ({})", service.max_body_bytes),
+            ));
         }
     }
+    let expected = content_length.unwrap_or(0);
 
     let _guard = match try_enter_queue(service) {
         Ok(guard) => guard,
@@ -333,37 +427,30 @@ async fn handle_batch(service: &Service, request: Request<Incoming>) -> Response
     };
 
     let deadline = service.request_timeout.map(|d| Instant::now() + d);
-    let read = read_body_limited(request.into_body(), service.max_body_bytes);
-    let body = match if let Some(timeout) = service.request_timeout {
-        match tokio::time::timeout(timeout, read).await {
-            Ok(result) => result,
-            Err(_) => return closing(reply_text(StatusCode::REQUEST_TIMEOUT, "body timed out")),
-        }
-    } else {
-        read.await
-    } {
-        Ok(bytes) => bytes,
-        Err(resp) => return closing(resp),
-    };
-
     let words = if is_json {
+        let mut body = Vec::new();
+        if let Err(resp) = read_timed(request.into_body(), service, expected, &mut body).await {
+            return closing(resp);
+        }
         match parse_json_batch(kinds, &body) {
             Ok(w) => w,
             Err(msg) => return reply_text(StatusCode::BAD_REQUEST, msg),
         }
     } else {
-        if body.is_empty() {
+        let mut body = WordBody::default();
+        if let Err(resp) = read_timed(request.into_body(), service, expected, &mut body).await {
+            return closing(resp);
+        }
+        if body.byte_len() == 0 {
             return reply_text(StatusCode::BAD_REQUEST, "empty binary batch");
         }
-        if body.len() % (4 * kinds.len()) != 0 {
+        if body.byte_len() % (4 * kinds.len()) != 0 {
             return reply_text(
                 StatusCode::BAD_REQUEST,
                 "incomplete binary row",
             );
         }
-        body.chunks_exact(4)
-            .map(|w| u32::from_le_bytes(w.try_into().unwrap()))
-            .collect()
+        body.words
     };
 
     if replacing {
@@ -383,8 +470,9 @@ async fn handle_batch(service: &Service, request: Request<Incoming>) -> Response
     let total = words.len() / kinds.len();
     let answers = if total <= service.max_batch {
         let (sender, answer) = oneshot::channel();
+        let all = 0..words.len();
         let req = batcher::Request {
-            payload: Payload::Batch(words),
+            payload: Payload::Batch(Rows::new(Arc::new(words), all)),
             deadline,
             reply: Reply::Batch(sender),
         };
@@ -400,13 +488,16 @@ async fn handle_batch(service: &Service, request: Request<Incoming>) -> Response
         let _guard = service.table_gate.read().await;
         let mut combined = Vec::with_capacity(total);
         let mut pending = std::collections::VecDeque::new();
-        let mut chunks = words.chunks(service.max_batch * kinds.len());
+        let words = Arc::new(words);
+        let step = service.max_batch * kinds.len();
+        let mut starts = (0..words.len()).step_by(step);
         loop {
             while pending.len() < 2 {
-                let Some(chunk) = chunks.next() else { break };
+                let Some(start) = starts.next() else { break };
+                let chunk = start..words.len().min(start + step);
                 let (sender, answer) = oneshot::channel();
                 let req = batcher::Request {
-                    payload: Payload::Batch(chunk.to_vec()),
+                    payload: Payload::Batch(Rows::new(words.clone(), chunk)),
                     deadline,
                     reply: Reply::Batch(sender),
                 };
@@ -430,11 +521,7 @@ async fn handle_batch(service: &Service, request: Request<Incoming>) -> Response
             Err(msg) => reply_text(StatusCode::INTERNAL_SERVER_ERROR, msg),
         }
     } else {
-        let mut out = Vec::with_capacity(answers.len() * 4);
-        for word in answers {
-            out.extend_from_slice(&word.to_le_bytes());
-        }
-        reply_bytes(StatusCode::OK, "application/octet-stream", Bytes::from(out))
+        reply_bytes(StatusCode::OK, "application/octet-stream", le_body(answers))
     }
 }
 
@@ -630,7 +717,7 @@ fn options() -> Result<(HashMap<String, String>, Vec<String>)> {
     let mut args = std::env::args().skip(1);
     while let Some(name) = args.next() {
         if !options.contains_key(&name)
-            && !["--program", "--table", "--reduce", "--fields", "--then"].contains(&name.as_str())
+            && !["--program", "--table", "--column", "--reduce", "--fields", "--then"].contains(&name.as_str())
         {
             return Err(format!("unknown option {name}"));
         }
@@ -660,6 +747,25 @@ fn load_program(name: &str, path: &str) -> Result<Program> {
     serde_json::from_slice(&bytes).map_err(|e| format!("{name} {path}: {e}"))
 }
 
+/// The table words and, for a column file, the type of the column taken from it.
+/// A file that starts with the column-file magic needs `--column`; any other file is raw
+/// little-endian words, as before.
+fn table_words(bytes: &[u8], column: Option<&str>) -> Result<(Vec<u32>, Option<&'static str>)> {
+    if synbit_core::columns::is_columns(bytes) {
+        let name = column.ok_or("--table is a column file: say which column with --column")?;
+        let column = synbit_core::columns::read_dense(bytes, name).map_err(|e| format!("--table: {e}"))?;
+        return Ok((column.words, Some(column.kind.name())));
+    }
+    if column.is_some() {
+        return Err("--column needs --table to be a column file".into());
+    }
+    if bytes.len() % 4 != 0 {
+        return Err("--table: size is not a multiple of 4 bytes".into());
+    }
+    let words = bytes.chunks_exact(4).map(|w| u32::from_le_bytes(w.try_into().unwrap())).collect();
+    Ok((words, None))
+}
+
 fn config(options: &HashMap<String, String>, then: &[String]) -> Result<(batcher::Config, String)> {
     let get = |name: &str| options.get(name).ok_or(format!("missing {name}"));
     let program = |name: &str| load_program(name, get(name)?);
@@ -669,13 +775,7 @@ fn config(options: &HashMap<String, String>, then: &[String]) -> Result<(batcher
     };
     let then = then.iter().map(|path| load_program("--then", path)).collect::<Result<_>>()?;
     let bytes = std::fs::read(get("--table")?).map_err(|e| format!("--table: {e}"))?;
-    if bytes.len() % 4 != 0 {
-        return Err("--table: size is not a multiple of 4 bytes".into());
-    }
-    let table = bytes
-        .chunks_exact(4)
-        .map(|w| u32::from_le_bytes(w.try_into().unwrap()))
-        .collect();
+    let (table, column_type) = table_words(&bytes, options.get("--column").map(String::as_str))?;
     let (backend, backend_label) = match get("--backend")?.as_str() {
         "cpu" => (batcher::Backend::Cpu, "cpu".to_string()),
         "gpu" => {
@@ -694,6 +794,11 @@ fn config(options: &HashMap<String, String>, then: &[String]) -> Result<(batcher
         return Err("--max-batch must be at least 1".into());
     }
     let program = program("--program")?;
+    if let (Some(kind), Some(first)) = (column_type, program.arrays.first()) {
+        if kind != first.as_str() {
+            return Err(format!("--column is {kind}, but the program's table is {first}"));
+        }
+    }
     let fields = match options.contains_key("--fields") {
         true => number::<usize>(options, "--fields")?,
         // Có --reduce: cột yêu cầu mặc định là một, phần sau là vùng nháp.
@@ -880,4 +985,27 @@ async fn main() -> Result<()> {
     let _ = service.queue.send(Command::Shutdown);
     let _ = worker.join();
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn words_survive_any_way_of_cutting_the_body() {
+        let words: Vec<u32> = (0..9u32).map(|i| i.wrapping_mul(0x0101_0305) ^ 0x8000_0001).collect();
+        let bytes: Vec<u8> = words.iter().flat_map(|w| w.to_le_bytes()).collect();
+        for size in 1..=bytes.len() {
+            let mut body = WordBody::default();
+            for frame in bytes.chunks(size) {
+                body.push(frame);
+                body.push(&[]);
+            }
+            assert_eq!((body.byte_len(), &body.words), (bytes.len(), &words), "frames of {size}");
+        }
+        let mut short = WordBody::default();
+        short.push(&bytes[..7]);
+        assert_eq!((short.byte_len(), short.words.len()), (7, 1));
+        assert_eq!(le_body(words).as_ref(), bytes.as_slice());
+    }
 }

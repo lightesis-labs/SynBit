@@ -1,8 +1,15 @@
 """Blocks over data bigger than the card or the RAM: read a file in chunks while the card works.
 
 With ahead > 0 a multi-chunk .npy path on CUDA uses FileReader's two alternating buffers.
-direct=True requests uncached disk reads on that path. Other backends and memmap views
-prefetch into RAM. ahead=0 reads synchronously. Contiguous RAM needs no prefetch.
+A multi-chunk .npy path or column on Vulkan is read by Rust straight into the card's upload
+buffers (several threads, no numpy copy; `ahead` chunks are read ahead into other upload
+buffers, at most AHEAD_BYTES of them but at least one): results/chunk_sweep.md.
+A `columns.ColumnRef(path, name)` is read the same way from a column file (no absent rows allowed).
+direct=True requests uncached disk reads on those two routes (on Vulkan only on Windows).
+Other backends and memmap views prefetch into RAM. ahead=0 reads synchronously. Contiguous RAM needs no prefetch.
+rows="auto" takes the whole input as one chunk up to AUTO_ROWS elements, and AUTO_ROWS-sized chunks beyond:
+a function of the input's length only, so float `add` (which depends on the chunk size) repeats exactly.
+cache=ColumnCache(...) (synbit/column_cache.py) keeps a path or column on the card between calls.
 
 Results of the chunks are combined in chunk order, so they do not depend on timing:
 - integer `add`, `min`, `max` and `count` equal the unchunked result bit for bit;
@@ -21,13 +28,21 @@ from typing import NamedTuple
 import numpy as np
 
 from .blocks import BACKENDS, DTYPES, OPS, BlockError, DeviceArray, Flow, _device, _uses_position
+from .columns import ColumnRef, ColumnsError
 
 DEFAULT_ROWS = 1 << 22      # elements per chunk: ~16 MB, many times the card's fixed cost per call
+AUTO_ROWS = 1 << 24         # rows="auto": the whole input up to this many elements (64 MiB of 32-bit values)
 PREFETCH = 2                # chunks read ahead of the one the card is working on
+AHEAD_BYTES = 128 << 20     # Vulkan path: most bytes read ahead into upload buffers (at least one chunk)
 
 
 def _open(data):
     """A one-dimensional array of the data: a path is memory-mapped, so nothing is read yet."""
+    if isinstance(data, ColumnRef):
+        try:
+            return data.open()
+        except ColumnsError as error:
+            raise BlockError(str(error)) from error
     if isinstance(data, (str, os.PathLike)):
         data = np.load(data, mmap_mode="r")
         if isinstance(data, np.lib.npyio.NpzFile):
@@ -119,18 +134,65 @@ def _cuda_file(data, kind, rows, direct):
                     yield chunk
 
 
-def _inputs(flow, source, rows, backend, ahead, direct, out=None):
+def _vulkan_file(data, kind, rows, ahead, direct=False):
+    """Each chunk is read from the file straight into an upload buffer of the card, in Rust:
+    no copy through a numpy array. Told where the next `ahead` chunks are (at most
+    AHEAD_BYTES of them, but at least one), Rust reads them into other upload buffers
+    while the card copies this one. One buffer id on the card is reused, so the chunk
+    there is replaced by the next one only after the consumer is done with it.
+    direct=True reads past the operating system's file cache on Windows (elsewhere it
+    reads as usual)."""
+    device = _device("vulkan")
+    path = os.fspath(data.filename)
+    if ahead:
+        ahead = max(1, min(ahead, AHEAD_BYTES // (rows * data.itemsize)))
+    with device.lock:
+        buffer = device.shared._new(4 * rows)
+    try:
+        for start in range(0, data.size, rows):
+            words = min(rows, data.size - start)
+            later = range(start + rows, min(data.size, start + (ahead + 1) * rows), rows)
+            upcoming = [[data.offset + at * data.itemsize, min(rows, data.size - at)] for at in later]
+            with device.lock:
+                device._call("upload_file", id=buffer, path=path,
+                             offset=data.offset + start * data.itemsize, words=words, next=upcoming,
+                             direct=bool(direct))
+            with DeviceArray(device, kind, _Borrowed(device, buffer, words)) as chunk:
+                yield chunk
+    finally:
+        with device.lock:
+            device._call("upload_end")   # waits for a read started ahead, frees the upload buffers
+            device.free(buffer)
+
+
+def _inputs(flow, source, rows, backend, ahead, direct, out=None, cache=None):
     data = _open(source)
+    if isinstance(rows, str):
+        if rows != "auto":
+            raise BlockError('rows must be a positive integer or "auto"')
+        rows = max(1, min(data.size, AUTO_ROWS))
     _check(flow, data, rows, ahead, backend, out)
+    if cache is not None and cache.backend != backend:
+        raise BlockError(f"the cache is on {cache.backend!r}, the call asks for backend {backend!r}")
     rows, ahead = int(rows), int(ahead)
     # A memmap slice can be reversed, strided or modified privately. Only reopen explicit paths.
-    cuda_file = backend == "gpu" and isinstance(source, (str, os.PathLike)) and ahead
-    if direct and not cuda_file:
-        raise BlockError("direct=True requires a .npy path, backend='gpu' and ahead > 0")
+    named = isinstance(source, (str, os.PathLike, ColumnRef))
+    cuda_file = backend == "gpu" and named and ahead
+    vulkan_file = backend == "vulkan" and named and data.dtype.byteorder in "=|<" and np.little_endian
+    if direct and not (cuda_file or vulkan_file):
+        raise BlockError("direct=True requires a .npy path or column and backend='vulkan', "
+                         "or backend='gpu' with ahead > 0")
     if not data.size:
         return
+    if cache is not None and isinstance(source, (str, os.PathLike, ColumnRef)):
+        with cache.hold(source, data) as resident:
+            if resident is not None:
+                yield resident          # the whole column in one chunk
+                return
     if cuda_file and (direct or data.size > rows):
         yield from _cuda_file(data, flow.dtype, rows, direct)
+    elif vulkan_file and (direct or data.size > rows):
+        yield from _vulkan_file(data, flow.dtype, rows, ahead, direct)
     elif backend == "gpu" and data.size > rows:
         device = _device(backend)
         buffer = device.alloc(rows)
@@ -160,24 +222,29 @@ def _combine(op, kind, total, part):
     return (b if (b < a if op == "min" else b > a) else a).item()   # the card's rule: NaN never wins
 
 
-def reduce(flow, data, op="add", rows=DEFAULT_ROWS, backend=None, ahead=PREFETCH, *, direct=False):
-    """`flow.reduce` over a large input in chunks; None for min/max when nothing is kept."""
+def reduce(flow, data, op="add", rows=DEFAULT_ROWS, backend=None, ahead=PREFETCH, *, direct=False, cache=None):
+    """`flow.reduce` over a large input in chunks; None for min/max when nothing is kept.
+
+    `cache` (a `ColumnCache`) answers from a column kept on the card. A float `add` is never answered
+    from it: its bits depend on the chunk order, so it is streamed as without a cache."""
     if op not in OPS:
         raise BlockError(f"op must be one of {OPS}")
+    if op == "add" and flow.out_type == "f32":
+        cache = None
     total = None
-    with closing(_inputs(flow, data, rows, backend, ahead, direct)) as chunks:
+    with closing(_inputs(flow, data, rows, backend, ahead, direct, cache=cache)) as chunks:
         for chunk in chunks:
             total = _combine(op, flow.out_type, total, flow.reduce(chunk, op, backend))
     return DTYPES[flow.out_type](0).item() if total is None and op == "add" else total
 
 
-def count(flow, data, rows=DEFAULT_ROWS, backend=None, ahead=PREFETCH, *, direct=False):
+def count(flow, data, rows=DEFAULT_ROWS, backend=None, ahead=PREFETCH, *, direct=False, cache=None):
     """How many elements pass every filter, exactly (not wrapped at 2**32)."""
-    with closing(_inputs(flow, data, rows, backend, ahead, direct)) as chunks:
+    with closing(_inputs(flow, data, rows, backend, ahead, direct, cache=cache)) as chunks:
         return sum(flow.count(chunk, backend) for chunk in chunks)
 
 
-def collect(flow, data, rows=DEFAULT_ROWS, backend=None, out=None, ahead=PREFETCH, *, direct=False):
+def collect(flow, data, rows=DEFAULT_ROWS, backend=None, out=None, ahead=PREFETCH, *, direct=False, cache=None):
     """`flow.collect` over a large input in chunks.
 
     Without `out` the kept values are returned as one array. With `out` (for example an
@@ -186,7 +253,7 @@ def collect(flow, data, rows=DEFAULT_ROWS, backend=None, out=None, ahead=PREFETC
     in RAM either.
     """
     kept, parts = 0, []
-    with closing(_inputs(flow, data, rows, backend, ahead, direct, out)) as chunks:
+    with closing(_inputs(flow, data, rows, backend, ahead, direct, out, cache)) as chunks:
         for chunk in chunks:
             values = np.asarray(flow.collect(chunk, backend))
             if out is None:

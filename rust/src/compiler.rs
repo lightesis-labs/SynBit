@@ -4,6 +4,12 @@ use crate::{registers, verify, Program, Result, LEGACY_REGS, MAX_REGS, MAX_SHARE
 use serde_json::Value;
 use std::collections::HashMap;
 
+mod linear_loops;
+
+/// Over a program limit; a smaller translation of the same source may still fit.
+const TOO_MANY_CONSTANTS: &str = "kernel has too many constants";
+const TOO_MANY_REGISTERS: &str = "kernel needs too many registers";
+
 fn kind(v: &Value) -> &str {
     v["_type"].as_str().unwrap_or("")
 }
@@ -84,6 +90,9 @@ struct Compiler {
     max: usize,
     returns: String,
     line: Option<u64>,
+    budget: u32,
+    /// Whether a linear loop may be jumped over (see compiler/linear_loops.rs).
+    jump: bool,
 }
 impl Compiler {
     fn with_line<T>(&mut self, v: &Value, f: impl FnOnce(&mut Self) -> Result<T>) -> Result<T> {
@@ -685,6 +694,14 @@ impl Compiler {
                 Ok(())
             }
             "While" if list(s, "orelse")?.is_empty() => {
+                let types = self.vars.iter().map(|(n, (_, t))| (n.clone(), t.clone())).collect();
+                let plan = self.jump.then(|| linear_loops::analyze(s, &types)).flatten();
+                let mut past = None;
+                if let Some(plan) = plan {
+                    let (slow, jump) = self.jump_over_loop(s, &plan)?;
+                    self.patch(slow, self.code.len());
+                    past = Some(jump);
+                }
                 let top = self.code.len();
                 let (cond, _) = self.expr(&s["test"], None)?;
                 let exit = self.emit("JZ", cond, z, z);
@@ -698,6 +715,9 @@ impl Compiler {
                     self.patch(at, top);
                 }
                 for at in patches.breaks {
+                    self.patch(at, self.code.len());
+                }
+                if let Some(at) = past {
                     self.patch(at, self.code.len());
                 }
                 Ok(())
@@ -755,6 +775,16 @@ impl Compiler {
     }
 }
 pub fn compile(tree: &Value, budget: u64) -> Result<Program> {
+    match translate(tree, budget, true) {
+        // the jump needs extra registers and constants
+        Err(e) if e == TOO_MANY_CONSTANTS || e == TOO_MANY_REGISTERS => {
+            translate(tree, budget, false)
+        }
+        result => result,
+    }
+}
+
+fn translate(tree: &Value, budget: u64, jump_linear_loops: bool) -> Result<Program> {
     let budget = u32::try_from(budget).map_err(|_| "bad loop budget")?;
     let f = &tree["function"];
     if kind(f) != "FunctionDef" {
@@ -791,6 +821,8 @@ pub fn compile(tree: &Value, budget: u64) -> Result<Program> {
         max: 1,
         returns,
         line: fn_line,
+        budget,
+        jump: jump_linear_loops && linear_loops::count_loops(f) == 1,
     };
     c.vars.insert(
         text(&args[0], "arg")?.into(),
@@ -828,7 +860,7 @@ pub fn compile(tree: &Value, budget: u64) -> Result<Program> {
     let base = c.max;
     let n = c.consts.len();
     if n > 256 {
-        return Err("kernel has too many constants".into()); // CONST holds an 8-bit index
+        return Err(TOO_MANY_CONSTANTS.into()); // CONST holds an 8-bit index
     }
     let reg = |o: Operand| match o {
         Operand::Reg(r) => r,
@@ -860,7 +892,7 @@ pub fn compile(tree: &Value, budget: u64) -> Result<Program> {
         }
     }
     if n_regs > MAX_REGS {
-        return Err("kernel needs too many registers".into());
+        return Err(TOO_MANY_REGISTERS.into());
     }
     let mut words = Vec::with_capacity(code.len());
     for (op, d, a, b) in code {

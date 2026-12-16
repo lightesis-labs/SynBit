@@ -8,7 +8,8 @@
 //!
 //! load --addr HOST:PORT --queries q.bin --expected a.bin [--connections 64]
 //!      [--warmup 1] [--seconds 3] [--rate 0]
-//! q.bin / a.bin: raw little-endian i32. Prints one JSON line.
+//! q.bin / a.bin: raw little-endian i32. Prints one JSON line. A server started with
+//! SYNBIT_TOKEN is called with the same variable set here.
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -25,6 +26,8 @@ struct Plan {
     /// two requests on one connection.
     schedule: Option<(Instant, Duration)>,
     connections: usize,
+    /// Header lines every request carries: the server's key, when it wants one.
+    headers: String,
 }
 
 /// Read one response; returns its status line and body.
@@ -89,7 +92,7 @@ async fn connection(plan: Arc<Plan>, mut index: usize, step: usize) -> Result<Ve
             return Ok(latencies);
         }
         let k = index % plan.queries.len();
-        let request = format!("GET /?q={} HTTP/1.1\r\nHost: x\r\n\r\n", plan.queries[k]);
+        let request = format!("GET /?q={} HTTP/1.1\r\nHost: x\r\n{}\r\n", plan.queries[k], plan.headers);
         stream
             .write_all(request.as_bytes())
             .await
@@ -150,6 +153,10 @@ async fn main() -> Result<(), String> {
         end: start + Duration::from_secs(seconds),
         schedule,
         connections,
+        headers: match std::env::var("SYNBIT_TOKEN") {
+            Ok(token) if !token.is_empty() => format!("Authorization: Bearer {token}\r\n"),
+            _ => String::new(),
+        },
     });
     if plan.queries.is_empty() || plan.queries.len() != plan.expected.len() {
         return Err("queries and expected must be non-empty and equally long".into());

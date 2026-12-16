@@ -22,6 +22,9 @@ synbit-server --program kernel.json --table table.bin --listen 127.0.0.1:8080
 - `kernel.json`: chương trình đã biên dịch (xem `bench/net_bench.py`, hàm
   `write_program`). Luồng `t` đọc hàng `t` từ một hoặc nhiều mảng đầu vào, rồi
   trả một đáp án. `table.bin` là dữ liệu dùng chung, được nạp lúc khởi động.
+  Có thể thay bằng một cột của tệp cột tự mô tả: `--table bang.sbcl --column ten_cot`
+  (kiểu cột phải khớp bảng của chương trình; cột có dòng thiếu bị từ chối;
+  xem `results/columns.md`).
 - `--backend gpu|cpu`, `--device 0`; `--max-batch` (mặc định 65536) là số yêu cầu
   nhiều nhất trong một lần chạy card; `--max-wait-us` (200) là thời gian một yêu
   cầu đơn chờ bạn đồng hành khi máy chủ đang rảnh.
@@ -61,6 +64,15 @@ các yêu cầu đang chạy (tối đa `--shutdown-timeout-ms`), rồi mới th
    dù chỉ một số. `submit()` gom các giá trị mà nhiều coroutine/promise/goroutine
    gửi cùng lúc thành một `POST /batch`, rồi trả đáp án về đúng người gọi.
    Nhờ đó ứng dụng giữ cách viết "mỗi yêu cầu một lời gọi" mà vẫn được lợi từ lô.
+
+## Dữ liệu đi thế nào với mảng lớn
+
+Byte đến được đổi thẳng thành số 32 bit, chuyển vào vùng nhớ ghim rồi lên card;
+đáp án từ card về dùng luôn làm thân trả lời. Mảng dài hơn `--max-batch` được
+chia khúc mà không chép, và card nhận sẵn khúc sau trong lúc chạy khúc trước.
+Thư viện Python gửi thẳng mảng NumPy của bạn nếu đã đúng kiểu (mảng liền mạch,
+ví dụ `int32`); kiểu khác phải đổi nên chậm hơn một chút. Số đo trước và sau khi
+bớt chép: [transport_split.md](../results/transport_split.md).
 
 ## Thư viện cho ứng dụng
 
@@ -104,7 +116,7 @@ kiểu và thứ tự cột, rồi gửi JSON hoặc dữ liệu nhị phân qua
 
 ## Mức đã kiểm chứng
 
-Kiểm đúng sai (đều so với NumPy): `tests/test_client.py` (11 bài: đồng bộ, không
+Kiểm đúng sai (đều so với NumPy): `tests/test_client.py` (12 bài: đồng bộ, không
 chờ, nhiều luồng, mảng dài hơn `--max-batch`, thân quá lớn, JSON sai, kết nối bị
 đóng, máy chủ bị giết giữa chừng, dùng sau khi đóng), `tests/test_server.py`,
 `node/tests/test_server_client.ts` (4 bài), `go/client_test.go` (7 bài).
@@ -121,6 +133,8 @@ triệu giá trị/giây. Kết luận: **gửi mảng khi có thể; dùng `sub
 
 ## Chưa làm / giới hạn
 
+- Đường nhanh cho ứng dụng cùng máy (vùng nhớ chung) mới ở mức đề xuất, xem
+  [TU_VAN_GIAO_THUC.md](TU_VAN_GIAO_THUC.md).
 - Mỗi cột đầu vào và mỗi đáp án là một số 32 bit.
 - Máy chủ dùng HTTP và hỗ trợ khoá truy cập. Để mã hoá kết nối, đặt sau cổng HTTPS.
 - Chưa có thư viện Java/C#/PHP; Go và Node chưa có bộ kiểm cho máy chủ bị giết

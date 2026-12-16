@@ -1,7 +1,7 @@
 """The `synbit` command: run a kernel file, check the machine, serve AI tools.
 
     synbit run kernel.py ARG... [-n N] [--backend auto|gpu|vulkan|cpu] [--save NAME=FILE.npy]
-    synbit doctor | guide | mcp
+    synbit doctor | setup-cpu | guide | mcp
 """
 import argparse
 import json
@@ -11,7 +11,7 @@ import sys
 
 import numpy as np
 
-from . import toolkit
+from . import ispc_cpu, ispc_setup, toolkit
 from .agent import ARRAY_TYPES, BACKENDS, DTYPES, Failure, Session
 
 VERIFY = {"sample": True, "full": "full", "off": False}
@@ -135,12 +135,20 @@ def doctor(options):
             error = toolkit.backend_error(session, backend)
             working += error is None
             print(f"{backend}: {'ok' if error is None else error}")
+    print(f"cpu fast path (ISPC): {ispc_cpu.status()}")
     try:
         import mcp   # noqa: F401  (only asks whether the optional package is there)
         print("mcp server: ok")
     except ImportError:
         print("mcp server: not installed (pip install \"synbit[mcp]\")")
     return 0 if working else 1
+
+
+def setup_cpu(options):
+    """Download ISPC now, rather than on the first CPU run that can use it."""
+    print(ispc_setup.install())
+    print(f"cpu fast path (ISPC): {ispc_cpu.status()}")
+    return 0
 
 
 def guide(options):
@@ -194,6 +202,7 @@ def _parsers():
     commands = top.add_subparsers(dest="command", required=True)
     commands.add_parser("run", help="run a kernel file (synbit run -h)")
     commands.add_parser("doctor", help="check what works on this machine").set_defaults(action=doctor)
+    commands.add_parser("setup-cpu", help="download ISPC for fast CPU runs").set_defaults(action=setup_cpu)
     commands.add_parser("guide", help="print the kernel language rules").set_defaults(action=guide)
     commands.add_parser("mcp", help="serve the tools to an AI assistant").set_defaults(action=serve_mcp)
     return top, run

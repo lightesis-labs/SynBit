@@ -417,8 +417,8 @@ def build(p, mode):
                 ispc_file, objects = os.path.join(work, "kernel.ispc"), [os.path.join(work, "kernel_ispc.o")]
                 with open(ispc_file, "w") as f:
                     f.write(source[1])
-                subprocess.run([os.environ.get("SYNBIT_ISPC", "ispc"), *ispc.FLAGS, "--pic", f"--target={ispc.WIDTHS[mode]}",
-                                ispc_file, "-o", *objects], check=True)
+                subprocess.run([os.environ.get("SYNBIT_ISPC", "ispc"), *ispc.FLAGS, "--cpu=haswell", "--pic",
+                                f"--target={ispc.WIDTHS[mode]}", ispc_file, "-o", *objects], check=True)
             subprocess.run(["gcc", *CFLAGS, c_file, *objects, "-o", library, "-lm"], check=True)
             entry = ctypes.CDLL(library).synbit_native
         entry.restype = ctypes.c_int

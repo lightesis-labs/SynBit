@@ -12,6 +12,7 @@ from machine import BACKENDS, needs
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [ROOT, os.path.join(ROOT, "bench")]
 import net_bench  # noqa: E402
+from synbit import columns as synbit_columns  # noqa: E402
 
 
 @unittest.skipUnless(os.path.exists(net_bench.SERVER), "synbit-server is not built")
@@ -110,6 +111,50 @@ class ServerTest(unittest.TestCase):
                 # the load generator fails on any wrong or missing answer
                 result = net_bench.load(address, paths, connections=200, warmup=0, seconds=1)
             self.assertGreater(result["requests_per_s"], 0)
+
+
+    def column_paths(self, **columns):
+        """The lookup workload with its table stored in a column file next to the raw one."""
+        paths = net_bench.write_inputs(self.folder.name, "lookup", count=100)
+        table = np.fromfile(paths["table.bin"], np.int32)
+        paths["columns.sbcl"] = os.path.join(self.folder.name, "lookup.sbcl")
+        synbit_columns.write(paths["columns.sbcl"], {"table": table, **columns})
+        return paths
+
+    def test_a_column_file_is_a_table_like_the_raw_one(self):
+        paths = self.column_paths()
+        queries = np.fromfile(paths["queries.bin"], np.int32)
+        expected = np.fromfile(paths["expected.bin"], np.int32)
+        command = net_bench.rust_command(paths, "cpu")
+        command[command.index("--table") + 1] = paths["columns.sbcl"]
+        with net_bench.server(command + ["--column", "table"]) as address:
+            connection = http.client.HTTPConnection(address, timeout=30)
+            for q, answer in zip(queries[:30], expected[:30]):
+                self.assertEqual(self.get(connection, f"/?q={q}"), (200, str(answer)))
+            connection.close()
+
+    def test_a_column_file_that_does_not_fit_is_refused_before_listening(self):
+        paths = self.column_paths(other=np.zeros(1_048_576, np.float32),
+                                  gaps=(np.zeros(1_048_576, np.int32), np.arange(1_048_576) % 2 == 0))
+        damaged = os.path.join(self.folder.name, "damaged.sbcl")
+        with open(paths["columns.sbcl"], "rb") as f:
+            raw = bytearray(f.read())
+        raw[30] ^= 1
+        with open(damaged, "wb") as f:
+            f.write(raw)
+        for table, extra, message in (
+                (paths["columns.sbcl"], [], "--column"),                       # which column?
+                (paths["columns.sbcl"], ["--column", "nope"], "no column"),
+                (paths["columns.sbcl"], ["--column", "other"], "f32"),         # not the program's type
+                (paths["columns.sbcl"], ["--column", "gaps"], "absent"),
+                (damaged, ["--column", "table"], "damaged"),
+                (paths["table.bin"], ["--column", "table"], "--column")):      # raw file has no columns
+            command = net_bench.rust_command(paths, "cpu", *extra)
+            command[command.index("--table") + 1] = table
+            failed = subprocess.run(command, capture_output=True, text=True, timeout=60)
+            self.assertNotEqual(failed.returncode, 0, extra)
+            self.assertIn(message, failed.stderr)
+            self.assertNotIn("panicked", failed.stderr)
 
 
 if __name__ == "__main__":

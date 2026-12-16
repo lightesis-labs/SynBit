@@ -4,7 +4,9 @@ Ngày: 2026-12-14. Báo cáo này tóm tắt; số đo gốc và cách đo nằm
 
 ## 1. SynBit là gì, nói ngắn
 
-Người dùng (hoặc AI) viết phép tính song song bằng một tập con Python. SynBit dịch thành một chương trình dạng byte, rồi chạy giống hệt từng bit trên CPU, card NVIDIA (CUDA) và Vulkan. Có kiểm tra an toàn (vượt mảng, hết lượt lặp) luôn bật. Đầu vào đã hỗ trợ: Python và TypeScript/JavaScript. Go mới chỉ gọi chạy tệp chương trình đã biên dịch. "AI sinh trực tiếp mã lệnh" và các ngôn ngữ khác là định hướng, chưa phải tính năng đã có.
+Người dùng (hoặc AI) viết phép tính song song bằng một tập con Python hoặc TypeScript/JavaScript. SynBit dịch thành một chương trình dạng byte, rồi chạy giống hệt từng bit trên CPU, card NVIDIA (CUDA) và Vulkan; kiểm tra an toàn luôn bật. Có sẵn các phép lọc, gộp, sắp xếp, ghép bảng, nhân ma trận, giữ dữ liệu trên card, máy chủ nhận yêu cầu qua mạng và cổng cho trợ lý AI. Đã thử đầy đủ trên Windows với RTX 4070 và CPU; Linux (Docker, chip ARM) mới thử một phần; card AMD/Intel và máy Mac chưa thử. Mã nguồn công khai, giấy phép MIT.
+
+Bản giới thiệu đầy đủ: `docs/GIOI_THIEU.md`.
 
 ## 2. Đối thủ
 
@@ -21,13 +23,15 @@ Nguồn từng mục: `docs/DOI_THU.md`.
 ## 3. So với Taichi
 
 **Hơn:**
-- Khởi động (lần chạy đầu) nhanh hơn khoảng 2–6 lần (đo 2026-12-14, card đang bận).
-- Kết quả số lẻ giống đối chiếu: Taichi lệch ở 2 bài (Mandelbrot, a·x+y) kể cả khi tắt `fast_math`; SynBit lệch 0.
+- Khởi động (lần chạy đầu) nhanh hơn khoảng 2–7 lần (đo 2026-12-15, máy rảnh, `results/duel_v2.md`).
+- Trọn gói (đưa dữ liệu vào, lấy kết quả ra) nhanh hơn ở cả 5 bài.
+- Kết quả số lẻ giống đối chiếu: SynBit lệch 0; Taichi (kể cả khi tắt `fast_math`) và Warp lệch ở các bài có số lẻ.
 - Một chương trình dạng byte dùng chung cho nhiều đích, có kiểm tra khi nạp.
 - Kiểm tra an toàn luôn bật.
 
 **Ngang hoặc thua:**
-- Khi dữ liệu đã nằm sẵn trên card: mỗi bên thắng vài bài. Lợi thế "việc nhỏ nhanh hơn 10 lần" của lượt đo 2026-12-13 **không lặp lại được** khi đo lại.
+- Khi dữ liệu đã nằm sẵn trên card (so cùng lượng việc): SynBit hơn Taichi ở a·x+y (khoảng 4 lần) và việc nhỏ (4 lần), ngang ở tìm kiếm, chậm hơn chút ở Mandelbrot. Warp và CUDA viết tay còn nhanh hơn SynBit ở Mandelbrot và việc nhỏ.
+- Con số "việc nhỏ nhanh hơn 10 lần" của lượt đo 2026-12-13 không đúng khi đo lại.
 - Taichi trưởng thành hơn, cộng đồng lớn, nhiều tính năng (dữ liệu thưa, đồ họa).
 - Model AI đã học Taichi và CUDA nhiều hơn: viết SynBit không có tài liệu vẫn kém (xem `results/llm_compare.md`).
 
@@ -39,13 +43,11 @@ Nguồn từng mục: `docs/DOI_THU.md`.
 
 ## 5. Phương pháp luận và điểm yếu
 
-Cách đo: mỗi công cụ một tiến trình, tắt bộ nhớ đệm của driver, trung vị nhiều lần, 3 vòng đổi thứ tự, đối chiếu NumPy, hạt giống 2026. Bài kiểm thử so Python (bản đối chiếu độc lập) với Rust, CPU, CUDA, Vulkan.
+Cách đo: mỗi công cụ một tiến trình, tắt bộ nhớ đệm của driver, 5 vòng đổi thứ tự, ghi trung vị kèm khoảng thấp–cao, chỉ chạy khi máy rảnh, đối chiếu NumPy, hạt giống 2026. Bài kiểm thử so Python (bản đối chiếu độc lập) với Rust, CPU, CUDA, Vulkan.
 
 Còn yếu, chưa đủ cho bài báo:
-- Chỉ một máy; máy dùng chung nên số dao động mạnh (có lúc 2 lần giữa hai lượt).
+- Chỉ một máy; chưa đo trên hệ điều hành khác, card AMD/Intel.
 - Ít bài, do chính tác giả SynBit viết cho cả ba công cụ.
-- "Trên card" của SynBit đi qua lớp phiên, Taichi gọi kernel trực tiếp: chưa cùng lượng việc.
-- Chưa báo độ phân tán, mới trung vị.
-- Chưa đo trên máy khác, hệ điều hành khác, card AMD/Intel.
+- Chỉ kiểm tra máy rảnh trước mỗi lượt, không phát hiện được tải xen vào giữa chừng.
 
-**Việc cần làm tiếp:** đo lại lúc card rảnh, thêm máy, thêm bài do người ngoài viết, báo khoảng dao động.
+**Việc cần làm tiếp:** thêm máy, thêm bài do người ngoài viết.

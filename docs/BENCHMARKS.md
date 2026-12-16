@@ -280,6 +280,8 @@ python docs/assets/ve_bieu_do.py
 
 Cùng bài, cùng dữ liệu (hạt giống 2026), mỗi công cụ chạy trong tiến trình riêng, tắt bộ nhớ đệm kernel trên đĩa. 3 vòng, mỗi vòng đổi thứ tự, lấy trung vị. Python 3.12.12, Taichi 1.7.4, Warp 1.20.1, Numba 0.68.1, RTX 4070. Bảng đầy đủ (có cả Vulkan, Numba, NumPy): [results/duel.md](../results/duel.md).
 
+Lượt đo mới hơn (5 vòng, có khoảng thấp–cao, chỉ chạy khi máy rảnh, có phần so cùng lượng việc): [results/duel_v2.md](../results/duel_v2.md). Bảng dưới là lượt cũ.
+
 Đơn vị mili giây, càng nhỏ càng tốt. "Trên card" là dữ liệu đã nằm sẵn trên card; "trọn gói" là đưa mảng NumPy vào, lấy mảng NumPy ra; "lần đầu" gồm cả dịch kernel.
 
 | Bài | Đo | SynBit (CUDA) | Warp | Taichi | CUDA viết tay |
@@ -403,6 +405,6 @@ Nguồn: [results/hashmap.md](../results/hashmap.md). 16,8 triệu dòng, DuckDB
 - **Băm** ([results/hash.md](../results/hash.md)): SHA-256 1 triệu khối 32 byte, dữ liệu trên card: 3,32 → 0,25–0,28 ms sau tối ưu.
 - **Chế độ `fast=True`** ([results/fast_mode.md](../results/fast_mode.md)): chỉ nhanh thêm 0 đến 14%, đổi lại kết quả không còn giống từng bit. Mặc định tắt.
 - **Cách xếp dữ liệu** ([results/vec_score.md](../results/vec_score.md)): chấm 200.000 vector 768 chiều, xếp theo cột mất 1,49 ms, theo hàng 5,34 ms, cùng phép tính.
-- **Nhân ma trận** ([results/matmul_gap.md](../results/matmul_gap.md)): bản CUDA viết tay chia ô, dùng vùng nhớ chung, nhanh hơn kernel SynBit "mỗi luồng một ô" 2,9–3,2 lần mà vẫn giống từng bit. Đây là khoảng cách SynBit còn thua, chưa phải số đo của SynBit.
+- **Nhân ma trận** ([results/matmul_gap.md](../results/matmul_gap.md)): khoảng cách cũ đã đóng. Bản CUDA viết tay chia ô 16×16 nhanh hơn kernel SynBit "mỗi luồng một ô" 2,9–3,2 lần, nhưng phép `@` mặc định của `synbit.ndarray` (mỗi luồng khối 7×7, từ 2026-12-14) nhanh hơn bản viết tay đó mà vẫn giống từng bit và còn kiểm tra biên. Đo lại 2026-12-16, chỉ phần tính, card bận chừng 28%: 1024² 0,51 ms so 0,85 ms; 2048² 4,39 ms so 6,50 ms (lúc card rảnh trước đó 3,48 ms). Chạy lại: `.venv-duel\Scripts\python experiments\matmul_shared\bigger_tiles.py 2048` và `bench\matmul_gap_bench.py --stdout`. Chưa so với cuBLAS (máy không có).
 - **Mảng nhỏ** ([results/dispatch.md](../results/dispatch.md)): CPU và card hòa nhau quanh 1.000–4.000 phần tử; tự chuyển mảng nhỏ sang CPU không đáng.
 - **Máy chủ HTTP** ([results/transport_split.md](../results/transport_split.md)): việc nặng có 70–95% thời gian là tính, nên đổi giao thức gần như không giúp; chưa làm giao thức mới.

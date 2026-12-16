@@ -235,6 +235,25 @@ class NativeTables(unittest.TestCase):
                 session.op("sort", values=session.put(values), kind="u32", out=out)
                 np.testing.assert_array_equal(session.get(out, "u32"), np.sort(values), f"{backend} {n}")
 
+    def test_kept_scratch_memory_never_shows_in_a_result(self):
+        # a session keeps the working arrays of one call for the next: same sizes, other data
+        ops = ("add", "min", "max")
+        for backend, session in self.sessions.items():
+            for n, seed in itertools.product((70_001, 2049, 70_001), range(3)):
+                what = f"{backend} n={n} seed={seed}"
+                keys = column("i32", n, 40 + seed, seed=seed)
+                values = column("u32", n, n, seed=seed + 1)
+                self.same(session.sort(keys, "i32"), np.sort(keys, kind="stable"), what)
+                got = session.group_by(keys, "i32", values, "u32", ops)
+                wanted = tables.group_by(keys, values, ops, backend="cpu")
+                for name in got:
+                    self.same(got[name], wanted[name], f"{what} {name}")
+                right = column("i32", 300 + seed, 60, seed=seed + 2)
+                got = session.join(keys[:500], right, "i32", "left")
+                wanted = tables.join(keys[:500], right, "left", backend="cpu")
+                self.same(got[0], wanted[0], f"{what} left rows")
+                self.same(got[1], wanted[1], f"{what} right rows")
+
     def test_threads_share_one_session(self):
         for backend, session in self.sessions.items():
             inputs = [column("i32", 3000, 3000, seed=i) for i in range(8)]

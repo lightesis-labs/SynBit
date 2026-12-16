@@ -10,6 +10,13 @@ Times (ms, median after one warm-up):
     first  build the kernel and get the first answer (runtime already started)
     hot    inputs already on the device: start the kernel and wait for it
     call   NumPy arrays in, NumPy result out
+
+Each table cell is the median of the rounds with the lowest and highest round in brackets.
+Same amount of work in `hot`: "SynBit, bare kernel", Taichi, Warp and hand-written CUDA reuse one output
+array, launch and wait. "SynBit CUDA/Vulkan" goes through the session (new result and free per call), so
+its `hot` is what a user of the session pays, not a like-for-like kernel comparison.
+Before every run the machine must be quiet (--max-gpu, --max-cpu); a run that had to start on a busy
+machine is counted and the report says its numbers are not fit for citing.
 """
 import argparse
 import inspect
@@ -220,9 +227,9 @@ class HandCuda:
 
 
 class Taichi:
-    def __init__(self, arch="cuda"):
+    def __init__(self, arch="cuda", fast_math=True):
         import taichi as ti
-        ti.init(arch=getattr(ti, arch), offline_cache=False)
+        ti.init(arch=getattr(ti, arch), offline_cache=False, fast_math=fast_math)
         if ti.lang.impl.current_cfg().arch != getattr(ti, arch):
             raise RuntimeError(f"taichi did not start on {arch}")
         self.ti = ti
@@ -485,6 +492,7 @@ CONTENDERS = {
     "synbit-kernel": ("SynBit, bare kernel", SynBitKernel, ()),
     "synbit": ("SynBit CUDA", SynBit, ("gpu",)),
     "taichi": ("Taichi CUDA", Taichi, ("cuda",)),
+    "taichi-strict": ("Taichi CUDA, fast_math off", Taichi, ("cuda", False)),
     "warp": ("Warp CUDA", Warp, ()),
     "synbit-vulkan": ("SynBit Vulkan", SynBit, ("vulkan",)),
     "taichi-vulkan": ("Taichi Vulkan", Taichi, ("vulkan",)),
@@ -501,7 +509,60 @@ def wrong_values(got, want):
     return int(np.count_nonzero(got != want))
 
 
+def keep_full_speed():
+    """Windows slows a background process after a few seconds of load (EcoQoS); opt out."""
+    if os.name != "nt":
+        return
+    import ctypes as C
+    from ctypes import wintypes as W
+    kernel32 = C.WinDLL("kernel32")
+    kernel32.GetCurrentProcess.restype = W.HANDLE
+    kernel32.SetProcessInformation.argtypes = [W.HANDLE, C.c_int, C.c_void_p, W.DWORD]
+    state = (W.ULONG * 3)(1, 1, 0)    # version, control execution speed, throttling off
+    kernel32.SetProcessInformation(kernel32.GetCurrentProcess(), 4, C.byref(state), C.sizeof(state))
+
+
+def cpu_load(seconds=1.0):
+    """Percent of all CPU cores in use over `seconds`, or None where it cannot be read."""
+    if os.name != "nt":
+        time.sleep(seconds)
+        return 100.0 * os.getloadavg()[0] / os.cpu_count() if hasattr(os, "getloadavg") else None
+    import ctypes as C
+
+    def read():
+        idle, kernel, user = C.c_uint64(), C.c_uint64(), C.c_uint64()
+        C.windll.kernel32.GetSystemTimes(C.byref(idle), C.byref(kernel), C.byref(user))
+        return idle.value, kernel.value + user.value    # kernel time includes idle time
+
+    idle, total = read()
+    time.sleep(seconds)
+    idle2, total2 = read()
+    return 100.0 * (1 - (idle2 - idle) / max(total2 - total, 1))
+
+
+def gpu_load():
+    """(percent busy, MiB in use) of the first card."""
+    done = subprocess.run(["nvidia-smi", "-i", "0", "--query-gpu=utilization.gpu,memory.used",
+                           "--format=csv,noheader,nounits"], capture_output=True, text=True, check=True)
+    busy, used = done.stdout.strip().split(",")
+    return float(busy), int(used)
+
+
+def wait_until_quiet(max_gpu, max_cpu, wait):
+    """Three quiet samples in a row, or give up after `wait` seconds. Returns the last sample."""
+    deadline, quiet = time.monotonic() + wait, 0
+    while True:
+        cpu = cpu_load()
+        busy, used = gpu_load()
+        ok = busy <= max_gpu and (cpu is None or cpu <= max_cpu)
+        quiet = quiet + 1 if ok else 0
+        if quiet >= 3 or (not ok and time.monotonic() >= deadline):
+            return {"gpu": busy, "gpu_mib": used, "cpu": None if cpu is None else round(cpu, 1),
+                    "quiet": quiet >= 3}
+
+
 def contend(key, workloads, reference_file):
+    keep_full_speed()
     _, cls, extra = CONTENDERS[key]
     want = np.load(reference_file)
     data = inputs()
@@ -551,16 +612,34 @@ def environment():
             versions[package] = metadata.version(package)
         except metadata.PackageNotFoundError:
             versions[package] = None
-    return {"gpu": smi, "cpu": platform.processor(), "threads": os.cpu_count(),
+    commit = subprocess.run(["git", "describe", "--always", "--dirty"], cwd=ROOT,
+                            capture_output=True, text=True).stdout.strip()
+    return {"gpu": smi, "cpu": platform.processor(), "threads": os.cpu_count(), "commit": commit,
+            "os": platform.platform(),
             "python": platform.python_version(), "versions": versions, "seed": SEED}
+
+
+def cell(row, column):
+    if column not in row:
+        return "-"
+    low, high = row["spread"][column]
+    return f"{row[column]:.3g} ({low:.3g}–{high:.3g})"
 
 
 def report(data, path):
     env = data["environment"]
-    lines = ["# SynBit head-to-head", "",
+    busy = sum(not run["quiet"] for run in data["runs"])
+    state = (f"**{busy} of {len(data['runs'])} runs started on a busy machine: do not cite these numbers.**"
+             if busy else f"All {len(data['runs'])} runs started on a quiet machine.")
+    lines = ["# SynBit head-to-head", "", state, "",
+             f"Quiet means card at most {data['max_gpu']}% busy and CPU at most {data['max_cpu']}% before the run "
+             "(load that arrives during a run is not detected).",
+             "Cells: median over the rounds (lowest–highest round). For like-for-like `hot`, compare",
+             "\"SynBit, bare kernel\" with Taichi, Warp and hand-written CUDA: each reuses one output and waits.",
+             "\"SynBit CUDA/Vulkan\" includes the session's new result and free on every call.", "",
              f"GPU (name, driver, load, memory in use at start): {env['gpu']}. CPU threads: {env['threads']}.",
              f"Python {env['python']}; " + ", ".join(f"{k} {v}" for k, v in env["versions"].items()) +
-             f". Seed {env['seed']}. Each time is the median of {data['rounds']} runs of each contender. "
+             f". Seed {env['seed']}. Code {env['commit']}. {env['os']}. {data['rounds']} runs of each contender. "
              "Reproduce: see `bench/duel_bench.py`.", "",
              "ms, lower is better. `first`: build the kernel and get the first answer. `hot`: data already on",
              "the device. `call`: NumPy in, NumPy out. `wrong`: values that differ from the NumPy reference.",
@@ -574,7 +653,7 @@ def report(data, path):
             if "error" in row:
                 lines.append(f"| {CONTENDERS[key][0]} | failed: {row['error'].splitlines()[0]} | | | |")
                 continue
-            cells = [f"{row[c]:.3g}" if c in row else "-" for c in ("first", "hot", "call")]
+            cells = [cell(row, c) for c in ("first", "hot", "call")]
             lines.append(f"| {CONTENDERS[key][0]} | {cells[0]} | {cells[1]} | {cells[2]} | {row['wrong']} |")
         lines.append("")
     with open(path, "w", encoding="utf8") as f:
@@ -582,20 +661,27 @@ def report(data, path):
 
 
 def middle(rounds):
-    """One row per workload from several runs of a contender: the median of each time."""
+    """One row per workload from several runs of a contender: median and range of each time."""
     rows = {}
     for name in rounds[0]:
         found = [r[name] for r in rounds]
         failed = [row for row in found if "error" in row]
-        rows[name] = failed[0] if failed else {
-            key: max(row[key] for row in found) if key == "wrong" else float(np.median([row[key] for row in found]))
-            for key in found[0]}
+        if failed:
+            rows[name] = failed[0]
+            continue
+        times = {key: [row[key] for row in found] for key in found[0] if key != "wrong"}
+        rows[name] = {key: float(np.median(values)) for key, values in times.items()}
+        rows[name]["wrong"] = max(row["wrong"] for row in found)
+        rows[name]["spread"] = {key: [min(values), max(values)] for key, values in times.items()}
     return rows
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--rounds", type=int, default=3, help="runs of each contender; times are their median")
+    parser.add_argument("--rounds", type=int, default=5, help="runs of each contender; median and range")
+    parser.add_argument("--max-gpu", type=float, default=15, help="card load (%%) above which a run waits")
+    parser.add_argument("--max-cpu", type=float, default=20, help="CPU load (%%) above which a run waits")
+    parser.add_argument("--wait", type=float, default=60, help="longest wait for a quiet machine per run, s")
     parser.add_argument("--only", nargs="+", choices=CONTENDERS, default=list(CONTENDERS))
     parser.add_argument("--workloads", nargs="+", choices=WORKLOADS, default=list(WORKLOADS))
     parser.add_argument("--out", default=os.path.join(ROOT, "results", "duel"), help="path without extension")
@@ -607,13 +693,17 @@ def main():
         return
     if args.rounds < 1:
         parser.error("--rounds needs at least 1")
-    data = {"environment": environment(), "rounds": args.rounds, "results": {}}
+    data = {"environment": environment(), "rounds": args.rounds, "max_gpu": args.max_gpu,
+            "max_cpu": args.max_cpu, "runs": [], "results": {}}
     with tempfile.TemporaryDirectory(prefix="duel_") as folder:
         reference_file = os.path.join(folder, "reference.npz")
         np.savez(reference_file, **references(inputs()))
         found = {key: [] for key in args.only}
         for turn in range(args.rounds):     # every other round runs backwards, so drift hits all alike
             for key in args.only[::-1 if turn % 2 else 1]:
+                load = wait_until_quiet(args.max_gpu, args.max_cpu, args.wait)
+                data["runs"].append({"contender": key, "turn": turn, **load})
+                print(f"round {turn + 1} {key}: {load}", file=sys.stderr, flush=True)
                 done = subprocess.run(
                     [sys.executable, os.path.abspath(__file__), "--child", key, "--reference", reference_file,
                      "--workloads", *args.workloads],
@@ -622,6 +712,7 @@ def main():
                     raise SystemExit(f"{key} stopped with exit code {done.returncode}")
                 found[key].append(json.loads(done.stdout.splitlines()[-1]))
         data["results"] = {key: middle(rounds) for key, rounds in found.items()}
+        data["raw"] = found
     with open(args.out + ".json", "w", encoding="utf8") as f:
         json.dump(data, f, indent=2)
     report(data, args.out + ".md")

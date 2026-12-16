@@ -77,6 +77,8 @@ assert np.array_equal(answer, runner.run(len(values), arrays=[values]))
 
 **Một lỗi của driver NVIDIA (610.88).** Bộ tối ưu dịch sai một chương trình ráp tay có vòng lặp được vào từ hai chỗ: nó báo hết ngân sách vòng lặp trong khi CPU, Python và Vulkan thì không. Vì thế các đồ thị nhảy kiểu này được nạp với tối ưu tắt (`CU_JIT_OPTIMIZATION_LEVEL=0`), cả ở Rust lẫn ở bộ chạy Python. Trình biên dịch không bao giờ sinh ra kiểu này, nên mã bình thường vẫn được tối ưu đầy đủ.
 
+**Vòng lặp truy hồi số nguyên.** Kernel có một vòng lặp mà các giá trị mang sang bước sau chỉ kết hợp tuyến tính (kiểu Fibonacci, bộ sinh số giả ngẫu nhiên) được trình biên dịch tự đổi thành lũy thừa ma trận khi số bước đủ lớn; kết quả giống từng bit và giới hạn vòng lặp vẫn được giữ. Số thực không đổi. Điều kiện và số đo: [results/loop_to_matrix.md](../results/loop_to_matrix.md).
+
 **Giới hạn của mã kiểm tra.** CRC32 phát hiện tệp chương trình bị hỏng nhưng không sửa được, **không** phải xác thực mật mã và không bảo đảm chống mọi kiểu hỏng nhiều bit. Số thực theo chuẩn IEEE; các bit "tải" bên trong NaN không giống nhau giữa các bộ xử lý.
 
 ## Đường chạy Vulkan
@@ -99,27 +101,34 @@ Lỗi vượt biên mảng, hết ngân sách vòng lặp và chương trình sa
 
 ## Chạy nhanh trên CPU bằng ISPC
 
-Bộ chạy CPU viết bằng Rust đọc và thi hành từng lệnh nên chậm. Nếu máy có [ISPC](https://github.com/ispc/ispc/releases)
-(trình biên dịch của Intel, chạy 8 luồng một lúc trên mỗi nhân), `synbit.run(..., backend="cpu")` từ Python
-tự dịch chương trình ra mã máy (`synbit/ispc_cpu.py`, `synbit/ispc_translate.py`).
+Bộ chạy CPU viết bằng Rust đọc và thi hành từng lệnh nên chậm. Khi có [ISPC](https://github.com/ispc/ispc/releases)
+(trình biên dịch của Intel, mỗi nhân chạy nhiều luồng một lúc: 8 trên x86-64, 4 trên ARM),
+`synbit.run(..., backend="cpu")` từ Python tự dịch chương trình ra mã máy (`synbit/ispc_cpu.py`,
+`synbit/ispc_translate.py`).
 
 **Khi nào dùng.** Phải đủ mọi điều kiện, thiếu một điều thì chạy bằng bộ chạy cũ, không báo gì:
 
 - các luồng không ảnh hưởng nhau (không vùng nhớ dùng chung, không rào chờ, mảng bị ghi chỉ đọc/ghi ở phần tử của chính luồng);
 - các lệnh nhảy tạo thành `if` và vòng lặp bình thường (mã do trình biên dịch SynBit sinh ra luôn vậy);
 - từ 1024 luồng trở lên (dịch lần đầu mất vài phần mười giây);
-- máy x86-64 có AVX2, Windows hoặc Linux; tìm được ISPC và trình ghép thư viện (Windows: `rust-lld` có sẵn
-  trong bộ Rust, hoặc `lld-link`; Linux: `cc` hoặc `ld`). Không cần trình biên dịch C.
+- máy x86-64 có AVX2 (Windows hoặc Linux), hoặc ARM 64 bit chạy Linux; tìm được ISPC và trình ghép thư viện
+  (Windows: `rust-lld` có sẵn trong bộ Rust, hoặc `lld-link`; Linux: `cc` hoặc `ld`). Không cần trình biên
+  dịch C. Trên ARM mã được dịch cho NEON, mức chip thấp nhất là Cortex-A53; macOS chưa có.
 
 **Vẫn an toàn và giống từng bit.** Kiểm tra ngoài mảng và giới hạn vòng lặp còn nguyên; số thực không gộp
 phép nhân-cộng, không xấp xỉ. Gặp lỗi thì khôi phục các mảng đã bị ghi rồi chạy lại bằng bộ chạy cũ, nên
 thông báo lỗi và dữ liệu dở dang y hệt trước đây. Dịch hỏng thì có cảnh báo `RuntimeWarning` một lần.
 
 **Cài đặt.** ISPC được tìm ở `SYNBIT_ISPC`, rồi PATH, rồi thư mục dữ liệu (`%LOCALAPPDATA%\synbit\ispc`
-hoặc `~/.cache/synbit/ispc`). Mã đã dịch lưu ở `<thư mục dữ liệu>/cpu` (đổi bằng `SYNBIT_CACHE_DIR`), tên tệp
+hoặc `~/.cache/synbit/ispc`). Không thấy mà mọi điều kiện khác đủ thì **lần chạy đầu tự tải** bản 1.32.0
+chính thức từ GitHub (`synbit/ispc_setup.py`): tệp tải về 140–160 MB, so đúng mã SHA-256 ghi trong mã nguồn
+rồi mới giải nén; chỉ giữ chương trình `ispc` và giấy phép, vào `<thư mục dữ liệu>/ispc/1.32.0`. Mỗi tiến
+trình chỉ thử tải một lần; không có mạng thì có cảnh báo và chạy đường thường. Tải trước: `synbit setup-cpu`.
+Không cho tự tải: `SYNBIT_ISPC_DOWNLOAD=0` (đặt `SYNBIT_ISPC` cũng là không tải). `synbit doctor` cho biết
+đang dùng ISPC nào hoặc vì sao không, mà không tải gì. Mã đã dịch lưu ở `<thư mục dữ liệu>/cpu` (đổi bằng `SYNBIT_CACHE_DIR`), tên tệp
 là mã băm của mã nguồn, cờ dịch và bản ISPC nên đổi bất cứ thứ gì cũng dịch lại. Đây là thư viện được nạp
 thẳng vào chương trình: thư mục đó phải chỉ mình người dùng ghi được. Trình ghép khác: `SYNBIT_LINKER`.
-Tắt hẳn: `SYNBIT_CPU_ISPC=0`. Kiểm tra đang dùng hay không: `python -c "from synbit import ispc_cpu; print(ispc_cpu.status())"`.
+Tắt hẳn: `SYNBIT_CPU_ISPC=0`.
 
 **Giới hạn.** Chỉ có khi gọi từ Python; Go, Node và C gọi thẳng lõi Rust vẫn dùng bộ chạy cũ.
 `run_timed` cũng dùng bộ chạy cũ. Chương trình lỗi chạy hai lần. Mảng lớn hơn 2²⁹ phần tử (2 GB) dùng bộ chạy cũ,
@@ -127,6 +136,13 @@ vì ISPC tính địa chỉ phần tử bằng số 32 bit.
 
 **Luồng hệ điều hành.** Lượt chạy ngắn (dưới 2 ms) nằm gọn trên luồng đang gọi; lâu hơn mới mở thêm luồng phụ
 (tổng số theo `SYNBIT_CPU_THREADS`), xong lượt thì đóng hết.
+
+**Windows hạ tốc tiến trình chạy nền.** Windows 11 có thể cho tiến trình không có cửa sổ chạy ở mức tiết
+kiệm điện sau vài giây, làm lượt chạy lâu chậm đi nhiều lần. Trong lúc có lượt chạy CPU từ Python, SynBit
+xin tắt việc hạ tốc đó (`synbit/power.py`), xong thì trả lại như cũ; chương trình chủ đã tự đặt chính sách
+thì SynBit không đổi. Máy có thể tốn điện hơn trong lúc tính. Tắt việc này: `SYNBIT_CPU_FULL_SPEED=0`.
+Máy chủ `synbit-server` và lời gọi thẳng lõi Rust không làm việc này. Số đo:
+[results/ispc_vs_rust.md](../results/ispc_vs_rust.md).
 
 **Hai lỗi nữa đã gặp khi chạy cả bộ kiểm thử** (ISPC 1.32): (a) phép thử "không phải số" viết bằng so sánh số thực
 (`s != s`) bị bỏ mất ở đoạn chỉ một phần nhóm còn chạy, nên kết quả giữ mã NaN riêng của CPU; nay nhận NaN bằng
@@ -160,6 +176,8 @@ Hàm nhận mảng số nguyên hoặc số thực một chiều, trả về đ�
 ## Đọc tệp nhị phân thẳng lên card
 
 `synbit/fileio.py` (`FileReader`) đọc tệp bằng nhiều luồng qua bộ nhớ ghim và chép lên card trong lúc vẫn đang đọc; `chunks()` xử lý tệp lớn hơn bộ nhớ card. Cách dùng và số đo: `results/fileio.md`. Kiểm thử: `python -m unittest tests.test_fileio`.
+
+Với bảng nhiều cột, `synbit/columns.py` ghi và đọc tệp cột tự mô tả (định dạng SBCL): tiêu đề có CRC32 (tên, kiểu `i32`/`u32`/`f32`, số dòng), dữ liệu mỗi cột căn hàng 4096 byte, giá trị thiếu lưu bằng bit, kèm min/max theo khúc từng cột (phiên bản 2, `Table.chunk_bounds`, để sau này bỏ qua khúc khi lọc; chưa nối vào streaming). CPU đọc thẳng qua mmap không chép; `to_gpu` đưa cột (hoặc một khoảng dòng) lên card bằng `FileReader`. Lấy dòng ngẫu nhiên không cần chỉ mục vì mỗi cột liên tục (`Table.take`); số đo và hạn chế (Windows, tệp lạnh chưa đo): `results/columns.md`. Dùng được ở streaming (`columns.ColumnRef(đường_dẫn, "cột")` thay cho đường dẫn `.npy`), máy khách (`client.batch(table.column("q"))` gửi thẳng không chép) và máy chủ (`--table bang.sbcl --column ten_cot`, kiểu cột phải khớp bảng của chương trình); bản Rust ở `rust/src/columns.rs`, đối chiếu với Python bằng tệp mẫu `tests/data/sample.sbcl`. Cột có dòng thiếu bị từ chối ở các đường này. Kiểm thử: `python -m unittest tests.test_columns tests.test_streaming tests.test_server`.
 
 Với phép lọc, biến đổi, gộp trên dữ liệu lớn hơn RAM hoặc bộ nhớ card, `synbit/streaming.py` chạy một `Flow` theo từng khúc trên mảng hay tệp `.npy`. Cách dùng và số đo: `results/streaming.md`.
 

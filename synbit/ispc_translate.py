@@ -1,4 +1,4 @@
-"""Translate a SynBit program to ISPC, which runs 8 threads per core at once (synbit/ispc_cpu.py).
+"""Translate a SynBit program to ISPC, which runs several threads per core at once (synbit/ispc_cpu.py).
 
 ISPC wants real ifs and loops and wants to know which values are equal in all the
 threads that run together ("uniform": one ordinary register, plain loads, real
@@ -17,9 +17,11 @@ either reports the ordinary fault or returns the right result (ispc_cpu.py).
 from .isa import ATOMICS, KINDS, NAMES, WRITES, unpack
 
 # disable-fma: ISPC would otherwise fuse a*b+c, which changes results.
-# haswell: the first CPU with AVX2, so a cached kernel runs wherever it may be used.
-FLAGS = ["-O3", "--opt=disable-fma", "--cpu=haswell", "--woff"]
-WIDTHS = {"ispc8": "avx2-i32x8", "ispc16": "avx2-i32x16"}
+FLAGS = ["-O3", "--opt=disable-fma", "--woff"]
+# Per machine (ispc_setup.machine): the target, and the oldest CPU it may meet, so that a
+# cached kernel runs wherever it may be used. On x86-64 16 lanes were never faster than 8.
+TARGETS = {"x86-64": ("avx2-i32x8", "haswell"), "aarch64": ("neon-i32x4", "cortex-a53")}
+WIDTHS = {"ispc8": "avx2-i32x8", "ispc16": "avx2-i32x16"}  # experiments/cpu_native, x86-64
 
 
 class Unstructured(ValueError):
@@ -269,6 +271,34 @@ def _places(p, nodes, values):
     return places, starts
 
 
+def _not_floats(p, values):
+    """Variables that can hold something else than float results, copies of them and constants.
+
+    x86 leaves its own NaN in a float result, where every backend must show 0x7FFFFFFF. In the
+    other variables ("floats") that is put right only where the bits are looked at, not after
+    every operation (which took up to three quarters of the time of float loops)."""
+    # The thread number and the scalars are any bits; other registers start at 0.
+    found = {values.find(-1 - r) for r in range(len(p.scalars) + 1)}
+    copies = []
+    for pc, word in enumerate(p.code):
+        to = None if values.reach[pc] is None else values.written(pc)
+        if to is None:
+            continue
+        op, _, a, _ = unpack(word)
+        if NAMES[op] == "MOV":
+            copies.append((to, values.read(pc, a)))
+        elif NAMES[op] == "CONST":
+            if p.consts[a] & 0x7FFFFFFF > 0x7F800000 and p.consts[a] != 0x7FFFFFFF:  # another NaN
+                found.add(to)
+        elif NAMES[op] not in _ARITH:
+            found.add(to)
+    before = None
+    while before != len(found):
+        before = len(found)
+        found.update(to for to, source in copies if source in found)
+    return found
+
+
 # NaN results are recognised from their bits: ISPC 1.32 drops a `s != s` test in code where
 # some threads of a gang are off (the last, partial gang), leaving x86's own NaN.
 PRELUDE = r"""
@@ -313,11 +343,15 @@ HELPERS(uniform)
 HELPERS(varying)
 """
 
+_ARITH = ("FADD", "FSUB", "FMUL", "FDIV")
+# These give the same result whichever NaN a float they read holds.
+_ANY_NAN = frozenset((*_ARITH, "FEQ", "FNE", "FLT", "FLE", "F2I", "F2U", "SQRT"))
+
 _EXPR = {
     "MOV": "{a}", "ADD": "{a} + {b}", "SUB": "{a} - {b}", "MUL": "{a} * {b}",
     "IDIV": "idiv_floor({a}, {b})", "IMOD": "imod_floor({a}, {b})", "UDIV": "udiv_0({a}, {b})",
     "UMOD": "umod_0({a}, {b})",
-    **{name: "farith(b2f({a}) %s b2f({b}))" % op for name, op in zip(("FADD", "FSUB", "FMUL", "FDIV"), "+-*/")},
+    **{name: "b2f({a}) %s b2f({b})" % op for name, op in zip(_ARITH, "+-*/")},  # a float: see _not_floats
     **{name: "bit({a} %s {b})" % op for name, op in (("EQ", "=="), ("NE", "!="), ("ULT", "<"), ("ULE", "<="))},
     **{name: "bit((%s){a} %s (%s){b})" % ("{q} int32", op, "{q} int32") for name, op in (("ILT", "<"), ("ILE", "<="))},
     **{name: "bit(b2f({a}) %s b2f({b}))" % op for name, op in
@@ -369,11 +403,16 @@ def translate(p):
     def condition(value):
         return f"(varying u32){name_of(value)}" if split else name_of(value)
     places, starts = _places(p, nodes, values)
+    not_floats = _not_floats(p, values)
     lines = [PRELUDE, "static inline void thread(varying u32 tid, const uniform u32 * uniform s, "
              "uniform u32 * uniform * uniform mem, const uniform u32 * uniform len, "
              "uniform u32 * uniform out, uniform int32 * uniform fault) {",
              f"  uniform u32 budget = {p.budget}u;"]
     name_of = lambda v: f"v{v}" if v >= 0 else f"start{-1 - v}"
+
+    def bits(v):
+        """Variable `v` where its bits are looked at."""
+        return name_of(v) if v in not_floats else f"farith(b2f({name_of(v)}))"
 
     def kind(*found):
         return "varying" if any(v in varying for v in found) else "uniform"
@@ -391,10 +430,15 @@ def translate(p):
         to = None if values.written(pc) is None else name_of(values.written(pc))
         if name in _EXPR:
             used = {key: values.read(pc, r) for key, k, r in (("a", kinds[1], a), ("b", kinds[2], b)) if k == "r"}
-            text = _EXPR[name].format(q=kind(*used.values()), **{key: name_of(v) for key, v in used.items()})
+            # A copy from one float variable to another does not look at the bits.
+            keep = name in _ANY_NAN or name == "MOV" and values.written(pc) not in not_floats
+            given = {key: name_of(v) if keep else bits(v) for key, v in used.items()}
             # Helpers are overloaded on uniform/varying; a mixed pair must be all varying.
             if len({v in varying for v in used.values()}) == 2 and name in ("IDIV", "IMOD", "UDIV", "UMOD"):
-                text = _EXPR[name].format(**{key: f"(varying u32){name_of(v)}" for key, v in used.items()})
+                given = {key: f"(varying u32){text}" for key, text in given.items()}
+            text = _EXPR[name].format(q=kind(*used.values()), **given)
+            if name in _ARITH:
+                text = f"farith({text})" if values.written(pc) in not_floats else f"f2b({text})"
             return [f"{pad}{to} = {text};"]
         if name == "CONST":
             return [f"{pad}{to} = {p.consts[a]}u;"]
@@ -405,7 +449,8 @@ def translate(p):
         index = values.read(pc, b)
         # Signed: threads with consecutive indices are loaded as one vector from the first
         # lane's address, even a lane that skipped the load; its t - 1 == 0xFFFFFFFF must be -1.
-        i, cell = name_of(index), f"mem[{a}][(int32){name_of(index)}]"
+        i = bits(index)
+        cell = f"mem[{a}][(int32){i}]"
         outside = f"any({i} >= len[{a}])" if index in varying and not split else f"{i} >= len[{a}]"
         if name == "LOAD" and index not in varying:
             # No thread may be running here, with an index that means nothing.
@@ -413,7 +458,7 @@ def translate(p):
         lines = [f"{pad}if ({outside}) {{ *fault = 1; return; }}"]
         if name == "LOAD":
             return lines + [f"{pad}{to} = {cell};"]
-        value = name_of(values.read(pc, d))
+        value = bits(values.read(pc, d))
         if name == "STORE":
             return lines + [f"{pad}{cell} = {value};"]
         # Threads that run together are independent (ispc_cpu.independent), so no two share a word.
@@ -437,7 +482,7 @@ def translate(p):
             if node[0] == "op":
                 lines.extend(operation(node[1], pad))
             elif node[0] == "ret":
-                lines.append(f"{pad}out[tid] = {name_of(values.read(node[1], (p.code[node[1]] >> 8) & 255))};")
+                lines.append(f"{pad}out[tid] = {bits(values.read(node[1], (p.code[node[1]] >> 8) & 255))};")
                 lines.append(f"{pad}return;")
             elif node[0] in ("break", "continue"):
                 pc, inner = node[1], pad

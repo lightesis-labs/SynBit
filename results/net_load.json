@@ -1,0 +1,204 @@
+{
+ "machine": "Windows-11-10.0.26300-SP0",
+ "cpu_count": 20,
+ "backend": "gpu",
+ "seconds": 3,
+ "repeat": 3,
+ "cpu_busy_before_pct": 21,
+ "rows": [
+  {
+   "workload": "lookup",
+   "client": "same machine",
+   "connections": 1,
+   "max_ms": 3.405,
+   "offered_per_s": 0.0,
+   "p50_ms": 0.323,
+   "p90_ms": 0.441,
+   "p999_ms": 0.859,
+   "p99_ms": 0.615,
+   "requests_per_s": 2854.3333333333335,
+   "requests_per_s_runs": [
+    2854,
+    2784,
+    2879
+   ]
+  },
+  {
+   "workload": "lookup",
+   "client": "same machine",
+   "connections": 64,
+   "max_ms": 12.791,
+   "offered_per_s": 0.0,
+   "p50_ms": 0.463,
+   "p90_ms": 0.675,
+   "p999_ms": 1.308,
+   "p99_ms": 0.939,
+   "requests_per_s": 130493.0,
+   "requests_per_s_runs": [
+    132434,
+    127577,
+    130493
+   ]
+  },
+  {
+   "workload": "lookup",
+   "client": "same machine",
+   "connections": 1024,
+   "max_ms": 55.176,
+   "offered_per_s": 0.0,
+   "p50_ms": 8.134,
+   "p90_ms": 11.505,
+   "p999_ms": 20.43,
+   "p99_ms": 15.764,
+   "requests_per_s": 121158.33333333333,
+   "requests_per_s_runs": [
+    67970,
+    121158,
+    122361
+   ]
+  },
+  {
+   "workload": "lookup",
+   "client": "container",
+   "connections": 1,
+   "max_ms": 29.097,
+   "offered_per_s": 0.0,
+   "p50_ms": 0.709,
+   "p90_ms": 1.132,
+   "p999_ms": 10.583,
+   "p99_ms": 3.739,
+   "requests_per_s": 1130.3333333333333,
+   "requests_per_s_runs": [
+    1190,
+    1130,
+    1069
+   ]
+  },
+  {
+   "workload": "lookup",
+   "client": "container",
+   "connections": 64,
+   "max_ms": 17.783,
+   "offered_per_s": 0.0,
+   "p50_ms": 2.424,
+   "p90_ms": 4.125,
+   "p999_ms": 11.249,
+   "p99_ms": 6.503,
+   "requests_per_s": 24445.666666666668,
+   "requests_per_s_runs": [
+    22759,
+    24446,
+    29683
+   ]
+  },
+  {
+   "workload": "lookup",
+   "client": "container",
+   "connections": 1024,
+   "max_ms": 93.233,
+   "offered_per_s": 0.0,
+   "p50_ms": 34.006,
+   "p90_ms": 50.074,
+   "p999_ms": 86.916,
+   "p99_ms": 70.634,
+   "requests_per_s": 26746.333333333332,
+   "requests_per_s_runs": [
+    29145,
+    24656,
+    26746
+   ]
+  },
+  {
+   "workload": "nearest",
+   "client": "same machine",
+   "connections": 1,
+   "max_ms": 3.388,
+   "offered_per_s": 0.0,
+   "p50_ms": 1.254,
+   "p90_ms": 1.431,
+   "p999_ms": 1.861,
+   "p99_ms": 1.608,
+   "requests_per_s": 771.3333333333334,
+   "requests_per_s_runs": [
+    772,
+    771,
+    763
+   ]
+  },
+  {
+   "workload": "nearest",
+   "client": "same machine",
+   "connections": 64,
+   "max_ms": 4.516,
+   "offered_per_s": 0.0,
+   "p50_ms": 2.849,
+   "p90_ms": 3.116,
+   "p999_ms": 4.322,
+   "p99_ms": 3.415,
+   "requests_per_s": 22094.333333333332,
+   "requests_per_s_runs": [
+    22094,
+    22592,
+    21092
+   ]
+  },
+  {
+   "workload": "nearest",
+   "client": "same machine",
+   "connections": 1024,
+   "max_ms": 30.83,
+   "offered_per_s": 0.0,
+   "p50_ms": 8.69,
+   "p90_ms": 11.829,
+   "p999_ms": 23.392,
+   "p99_ms": 17.117,
+   "requests_per_s": 112321.66666666667,
+   "requests_per_s_runs": [
+    113598,
+    112322,
+    77760
+   ]
+  },
+  {
+   "workload": "nearest",
+   "client": "container",
+   "connections": 1,
+   "max_ms": 6.9,
+   "offered_per_s": 0.0,
+   "p50_ms": 1.716,
+   "p90_ms": 2.134,
+   "p999_ms": 5.548,
+   "p99_ms": 3.176,
+   "requests_per_s": 558.6666666666666,
+   "requests_per_s_runs": [
+    526,
+    559,
+    562
+   ]
+  },
+  {
+   "workload": "nearest",
+   "client": "container",
+   "connections": 64,
+   "max_ms": 14.055,
+   "offered_per_s": 0.0,
+   "p50_ms": 3.291,
+   "p90_ms": 4.54,
+   "p999_ms": 9.834,
+   "p99_ms": 6.828,
+   "requests_per_s": 18095.666666666668,
+   "requests_per_s_runs": [
+    19197,
+    18096,
+    16781
+   ]
+  },
+  {
+   "workload": "nearest",
+   "client": "container",
+   "connections": 1024,
+   "error": "Error: \"Network unreachable (os error 101)\""
+  }
+ ],
+ "cpu_busy_after_pct": 52
+}

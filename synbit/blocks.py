@@ -97,6 +97,7 @@ def _uses_position(text):
     return any(isinstance(n, ast.Name) and n.id == "i" for n in ast.walk(_parse(text)))
 
 
+@lru_cache(maxsize=None)
 def _expr(text, value, index):
     return ast.unparse(_Rename(value, index).visit(copy.deepcopy(_parse(text))))
 
@@ -288,6 +289,7 @@ def _indent(lines, depth=1):
     return ["    " * depth + line for line in lines]
 
 
+@lru_cache(maxsize=None)
 def _reduce_source(flow, op):
     kind, out = flow.dtype, flow.out_type
     loop = _body(flow, "a", "j", lambda v: _combine(op, "acc", v)) + ["j = j + step"]
@@ -295,6 +297,7 @@ def _reduce_source(flow, op):
                    ["acc = ident", "j = t", "while j < len(a):"] + _indent(loop) + ["return acc"])
 
 
+@lru_cache(maxsize=None)
 def _fold_source(op, kind):
     return _kernel(f"def fold(t: index, p: {kind}s, fan: i32) -> {kind}:",
                    ["j = t * fan", "acc = p[j]", "end = min(j + fan, len(p))", "j = j + 1",
@@ -302,6 +305,7 @@ def _fold_source(op, kind):
                    + ["return acc"])
 
 
+@lru_cache(maxsize=None)
 def _chunk_total_source(flow, op):
     kind, out = flow.dtype, flow.out_type
     loop = _body(flow, "a", "j", lambda v: _combine(op, "acc", v)) + ["j = j + 1"]
@@ -310,6 +314,7 @@ def _chunk_total_source(flow, op):
                    + _indent(loop) + ["return acc"])
 
 
+@lru_cache(maxsize=None)
 def _chunk_scan_source(flow, op, inclusive):
     kind, out = flow.dtype, flow.out_type
 
@@ -323,6 +328,7 @@ def _chunk_scan_source(flow, op, inclusive):
                    + _indent(loop))
 
 
+@lru_cache(maxsize=None)
 def _map_source(flow):
     return _kernel(f"def map_all(t: index, a: {flow.dtype}s) -> {flow.out_type}:",
                    _body(flow, "a", "t", lambda v: [f"return {v}"]))
@@ -331,11 +337,13 @@ def _map_source(flow):
 _LAST_SOURCE = "def last(t: index, a: u32s) -> u32:\n    return a[len(a) - 1]\n"
 
 
+@lru_cache(maxsize=None)
 def _keep_source(flow):
     return _kernel(f"def keep(t: index, a: {flow.dtype}s) -> u32:",
                    _body(flow, "a", "t", lambda v: ["return u32(1)"]) + ["return u32(0)"])
 
 
+@lru_cache(maxsize=None)
 def _place_source(flow):
     return _kernel(f"def place(t: index, a: {flow.dtype}s, pos: u32s, dst: {flow.out_type}s) -> None:",
                    _body(flow, "a", "t", lambda v: [f"dst[pos[t] - 1] = {v}"]))

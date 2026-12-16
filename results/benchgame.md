@@ -13,6 +13,8 @@
 - So với Go: SynBit trên card nhanh hơn ở fannkuch-redux, fasta, k-nucleotide, mandelbrot; chậm hơn ở spectral-norm
   và reverse-complement.
 - Đây là **card so với CPU**. Trên cùng CPU, SynBit chậm hơn Rust 5–290 lần.
+- Số trong tệp này đo với chương trình SynBit cũ. Cùng ngày, mandelbrot, spectral-norm và fannkuch-redux đã được viết
+  lại và nhanh hơn: xem [ispc_vs_rust.md](ispc_vs_rust.md).
 
 ## Cùng một môi trường cho cả ba bên
 

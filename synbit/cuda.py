@@ -81,6 +81,9 @@ def _is_pinned(a):
     return getattr(a, "_synbit_pinned", False)
 
 
+_INVALID_VALUE = 1  # CUDA_ERROR_INVALID_VALUE
+
+
 class Buffer:
     def __init__(self, gpu, nbytes):
         self.gpu, self.nbytes = gpu, max(int(nbytes), 4)
@@ -90,7 +93,25 @@ class Buffer:
     def upload(self, a):
         a = np.ascontiguousarray(a)
         if a.nbytes:
-            self.gpu._ck(self.gpu.cu.cuMemcpyHtoD_v2(self.ptr, a.ctypes.data_as(C.c_void_p), C.c_size_t(a.nbytes)))
+            src, size = a.ctypes.data_as(C.c_void_p), C.c_size_t(a.nbytes)
+            if self.gpu._pin_for_upload(a):
+                try:
+                    code = self.gpu.cu.cuMemcpyHtoD_v2(self.ptr, src, size)
+                finally:
+                    self.gpu.cu.cuMemHostUnregister(src)
+                    self.gpu._pin_lock.release()
+            else:
+                code = self.gpu.cu.cuMemcpyHtoD_v2(self.ptr, src, size)
+            if code == _INVALID_VALUE:
+                # Another thread has part of this range pinned: the driver refuses a copy that starts
+                # inside a pinned range and ends after it. A private copy overlaps nobody's.
+                own = a.copy()
+                code = self.gpu.cu.cuMemcpyHtoD_v2(self.ptr, own.ctypes.data_as(C.c_void_p), size)
+            self.gpu._ck(code)
+            # A copy from ordinary memory may return while the card is still receiving it (the bytes
+            # only reached the driver's staging area). Work on other streams does not wait for the
+            # default stream, so it would read the old content: wait here.
+            self.gpu.sync_stream(None)
         return self
 
     def upload_in_order(self, a, stream=None):
@@ -100,8 +121,15 @@ class Buffer:
         if a.nbytes:
             if _is_pinned(a):
                 a = a.copy()
-            self.gpu._ck(self.gpu.cu.cuMemcpyHtoDAsync_v2(
-                self.ptr, a.ctypes.data_as(C.c_void_p), C.c_size_t(a.nbytes), stream))
+            code = self.gpu.cu.cuMemcpyHtoDAsync_v2(
+                self.ptr, a.ctypes.data_as(C.c_void_p), C.c_size_t(a.nbytes), stream)
+            if code == _INVALID_VALUE:  # part of the range is pinned by another thread: see upload
+                own = a.copy()
+                self.gpu._ck(self.gpu.cu.cuMemcpyHtoDAsync_v2(
+                    self.ptr, own.ctypes.data_as(C.c_void_p), C.c_size_t(own.nbytes), stream))
+                self.gpu.sync_stream(stream)  # before `own` goes away
+            else:
+                self.gpu._ck(code)
         return self
 
     def download(self, count, dtype=np.uint32, stream=None):
@@ -160,6 +188,8 @@ class Gpu:
     def __init__(self, index=0):
         self.cu = _driver()
         self._downloads = _PinnedDownloads(self.cu)
+        self._pin_min = int(float(os.getenv("SYNBIT_PIN_UPLOAD_MB", "16")) * 1024**2) or 1 << 62
+        self._pin_lock = threading.Lock()  # one pinned-in-place upload at a time (see _pin_for_upload)
         self.rtc = None
         self._modules = {}  # kernel function -> the module it was loaded from
         self._ck(self.cu.cuInit(0))
@@ -176,6 +206,24 @@ class Gpu:
         ctx = C.c_void_p()
         self._ck(self.cu.cuDevicePrimaryCtxRetain(C.byref(ctx), dev))
         self._ck(self.cu.cuCtxSetCurrent(ctx))
+
+    def _pin_for_upload(self, a):
+        """Pin the array where it is, for one synchronous copy: from pinned memory the card's copy
+        engine runs at ~22 GB/s, from ordinary memory the driver stages it at 5-7 GB/s. Pinning costs
+        ~45% of the copy, so it pays from ~16 MB (SYNBIT_PIN_UPLOAD_MB; 0 turns it off). Returns True
+        with `_pin_lock` held and the array registered (the caller unregisters and releases);
+        False, nothing held, when the array is small, already pinned, or cannot be registered
+        (read-only mapping the driver refuses, already registered by someone else: the plain copy
+        is used and gives the same bytes)."""
+        if a.nbytes < self._pin_min or _is_pinned(a):
+            return False
+        if not self._pin_lock.acquire(blocking=False):
+            return False  # another thread is mid-upload; do not queue behind it
+        flags = 0 if a.flags.writeable else 8  # 8 = read-only mapping
+        if self.cu.cuMemHostRegister_v2(a.ctypes.data_as(C.c_void_p), C.c_size_t(a.nbytes), flags):
+            self._pin_lock.release()
+            return False
+        return True
 
     def _ck(self, code):
         if code:

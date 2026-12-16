@@ -80,3 +80,61 @@ và xem lại đường gửi mảng của thư viện Python, rồi đo lại.
 - "Tổng" gồm cả việc máy khách đo so đáp án theo byte (khoảng 1 MB ở mảng lớn
   nhất), nên "phần còn lại" hơi cao hơn thật.
 - Máy khách, máy chủ và tiến trình dội lại cùng máy; chưa đo qua mạng thật.
+
+## Bớt chép dữ liệu (2026-12-15)
+
+Đã làm đúng kết luận ở trên: bớt chép ngay trên HTTP, không đổi giao thức, đáp án
+không đổi.
+
+**Trước khi sửa**, thời gian từng bước trong máy chủ (gắn đo tạm, đã gỡ),
+`--pipeline-depth 1`, trung vị, mili giây:
+
+| Số hàng | Nhận thân | Đổi byte thành số | Xếp lô + tính | Đóng gói trả lời |
+|---:|---:|---:|---:|---:|
+| 65.536 | 0,09 | 0,01 | 0,60 | 0,06 |
+| 262.144 | 0,79 | 0,30 | 1,55 | 0,40 |
+| 1.048.576 | 3,73 | 0,98 | 4,45 | 1,49 |
+
+TCP trơn (chỉ dội byte) cho cùng cỡ: 0,12 / 0,92 / 4,43 ms.
+
+**Đã sửa**
+- Máy chủ đổi byte thành số ngay khi nhận (không còn mảng byte trung gian), dành
+  chỗ trước nhưng không quá 8 lần số byte đã thật sự tới.
+- Mảng dài hơn `--max-batch` được chia khúc trên cùng một vùng nhớ.
+- Lô chỉ có một yêu cầu mảng thì đưa thẳng vào lõi và trả thẳng đáp án.
+- Thân trả lời dùng luôn vùng nhớ đáp án.
+- `ServerClient` gửi thẳng mảng của người gọi (không `tobytes`); đáp án từ 64 KiB
+  trở lên đọc thẳng vào mảng NumPy.
+
+**Cả hai đầu cũ so với cả hai đầu mới** (thư viện Python, mili giây, hai lượt đo
+xen kẽ cùng ngày; lượt 1 giả lập thư viện cũ bằng đúng các phép chép của nó, lượt
+2 chạy đúng tệp thư viện cũ):
+
+| Số hàng | Lượt 1: trước → sau | Lượt 2: trước → sau |
+|---:|---|---|
+| 65.536 | 0,93 → 0,71 | 1,40 → 0,84 |
+| 262.144 | 5,47 → 4,43 | 7,63 → 5,07 |
+| 1.048.576 | 23,3 → 15,8 | 29,0 → 17,9 |
+
+- Mảng lớn nhanh hơn khoảng 20–40%.
+- Lượt 3 (sau khi người kiểm độc lập tìm ra thư viện vẫn chép mảng đúng kiểu một
+  lần rồi mới sửa, kiểm bằng `np.shares_memory`; trước sửa cấp 15,3 MiB cho mảng
+  15,3 MiB, sau sửa gần 0), thư viện, mili giây trung bình: 65.536 hàng 0,84 → 0,67;
+  262.144 hàng 4,43 → 3,39; 1.048.576 hàng 17,1 → 14,4. Cùng chiều với hai lượt trên.
+- 1 đến 16.384 hàng: không đổi trong sai số (chênh dưới 0,02 ms).
+- Đã thử và bỏ: đọc thẳng vào mảng cho cả đáp án nhỏ (không lợi gì).
+- Đã thử, chưa đổi mặc định: `--max-batch 1048576` làm thời gian trong lõi của
+  mảng 1 triệu hàng giảm từ khoảng 12 xuống 8 ms, nhưng cả lượt đi về chỉ lợi
+  khoảng 7–10%. Giữ 65.536: việc nặng mà chạy một lần quá lớn sẽ chiếm card lâu,
+  yêu cầu khác phải chờ (suy luận, chưa đo). Ai chỉ làm việc nhẹ với mảng lớn có
+  thể tự tăng.
+
+Cách đo lại: `python bench/transport_ab.py before=<exe cũ> after=<exe mới>
+--old-client <client.py cũ>` (tìm nhị phân 1 triệu số, seed 2024, `--backend gpu
+--pipeline-depth 2 --max-wait-us 0`, 8 lượt, mỗi lượt 0,25 giây mỗi cỡ, đã tắt
+chế độ tiết kiệm điện của Windows cho các tiến trình). RTX 4070 driver 610.88,
+i5-13600K, Windows 11, Python 3.14.5, NumPy 2.5.4, rustc 1.100.1 (gnu). CPU bận
+khoảng 33% do việc khác; số ở mảng lớn dao động tới 1,5 lần giữa các lượt.
+
+Chưa đo: mạng thật, Linux, đường CPU và Vulkan (đúng sai thì có kiểm), việc nặng.
+Thư viện Go và Node không đổi.

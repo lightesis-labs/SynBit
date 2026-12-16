@@ -18,6 +18,7 @@ import inspect
 import struct
 import textwrap
 
+from . import linear_loops
 from .desugar import DesugarError, is_shared_declaration, locals_of, prepare
 from .isa import ATOMICS, LEGACY_REGS, MAX_REGS, MAX_SHARED, MAX_SHARED_WORDS, Program, pack, verify
 from .registers import compact
@@ -42,6 +43,10 @@ def mismatch(ta, tb):
     if {ta, tb} == {"i32", "u32"}:
         text += "; a variable first given a plain integer is i32: start it with `x: u32 = 0`"
     return text + ")"
+
+
+class TooLarge(CompileError):
+    """Over a program limit; a smaller translation of the same source may still fit."""
 
 
 class _Compiler:
@@ -437,6 +442,11 @@ class _Compiler:
             else:
                 self.patch(skip, len(self.code))
         elif isinstance(s, ast.While) and not s.orelse:
+            types = {name: t for name, (_, t) in self.vars.items()}
+            plan = linear_loops.analyze(s, types) if self.jump else None
+            slow, past = linear_loops.emit(self, s, plan, self.budget) if plan else (None, None)
+            if slow is not None:
+                self.patch(slow, len(self.code))
             top = len(self.code)
             cond, _ = self.expr(s.test)
             exit_at = self.emit("JZ", cond)
@@ -450,6 +460,8 @@ class _Compiler:
                 self.patch(at, top)
             for at in breaks:
                 self.patch(at, len(self.code))
+            if past is not None:
+                self.patch(past, len(self.code))
         elif isinstance(s, (ast.Break, ast.Continue)) and self.loops:
             self.loops[-1][isinstance(s, ast.Break)].append(self.emit("JMP"))
         elif isinstance(s, ast.Return):
@@ -465,7 +477,9 @@ class _Compiler:
         else:
             raise CompileError(f"unsupported statement: {type(s).__name__}")
 
-    def build(self, fn, budget):
+    def build(self, fn, budget, jump_linear_loops):
+        self.budget = budget
+        self.jump = jump_linear_loops and linear_loops.single_loop(fn)
         # reserve one register per local so temporaries never overwrite them
         self.locals = {}
         for name in locals_of(fn):
@@ -510,7 +524,7 @@ class _Compiler:
         base = self.max_reg
         n = len(self.consts)
         if n > 256:
-            raise CompileError("kernel has too many constants")  # CONST holds an 8-bit index
+            raise TooLarge("kernel has too many constants")  # CONST holds an 8-bit index
 
         def reg(x):
             return base + x[1] if isinstance(x, tuple) else x
@@ -532,7 +546,7 @@ class _Compiler:
             if count < n_regs:
                 code, n_regs = again, count
         if n_regs > MAX_REGS:
-            raise CompileError("kernel needs too many registers")
+            raise TooLarge("kernel needs too many registers")
         words = [pack(*instruction) for instruction in code]
         return verify(Program(words, self.consts, n_regs, self.scalars,
                               [t for _, t in self.arrays.values()], self.returns, budget,
@@ -546,7 +560,10 @@ def compile_source(source, budget=1 << 24):
         fn = prepare(tree)
     except DesugarError as e:
         raise CompileError(str(e), e.lineno) from e
-    return _Compiler(fn).build(fn, budget)
+    try:
+        return _Compiler(fn).build(fn, budget, jump_linear_loops=True)
+    except TooLarge:  # the jump needs extra registers and constants
+        return _Compiler(fn).build(fn, budget, jump_linear_loops=False)
 
 
 def compile_kernel(fn, budget=1 << 24):

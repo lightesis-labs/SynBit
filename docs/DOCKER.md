@@ -76,6 +76,20 @@ SYNBIT_TOKEN=khoa-cua-ban docker compose up -d --build
 Đặt thêm khi cần: `SYNBIT_DATA` (đường dẫn thư mục dữ liệu, bắt đầu bằng `./`
 hoặc `/`), `SYNBIT_PORT`, `SYNBIT_BIND=0.0.0.0`, `SYNBIT_ADMIN_TOKEN`.
 
+## CPU chạy nhanh trong ảnh (không bắt buộc)
+
+Máy chủ `synbit-server` không dùng trình biên dịch ISPC. Nếu bạn chạy hàm tính
+**bằng Python** trong ảnh và muốn CPU nhanh hơn nhiều lần, dựng ảnh kèm ISPC
+(nặng thêm khoảng 300 MB: 554 → 848 MB):
+
+```sh
+docker build --build-arg ISPC=1 -t synbit .
+```
+
+ISPC được tải lúc dựng ảnh và kiểm mã SHA-256; ảnh không tải gì lúc chạy. Mã đã
+dịch nằm ở `/tmp/synbit-cpu` trong container, nên container mới dịch lại từ đầu
+(đổi bằng `SYNBIT_CACHE_DIR`). Kiểm tra: `docker run --rm synbit synbit doctor`.
+
 ## Lệnh khác trong ảnh
 
 ```sh
@@ -97,10 +111,10 @@ Docker 29.8.0, Docker Desktop (WSL2), Windows 11, RTX 4070 driver 610.88.
 SYNBIT_DOCKER_IMAGE=synbit python -m unittest tests.test_docker
 ```
 
-**Chip ARM (2026-12-14):** lõi và máy chủ biên dịch được cho
+**Chip ARM (2026-12-15):** lõi và máy chủ biên dịch được cho
 `aarch64-unknown-linux-gnu` (biên dịch chéo trong ảnh `rust:1-bookworm` với
-`gcc-aarch64-linux-gnu`), nhưng **chưa chạy thử lần nào**. Đường CPU nhanh (ISPC)
-chỉ dành cho x86-64 có AVX2, nên trên ARM chạy bằng đường thường.
+`gcc-aarch64-linux-gnu`). Đường CPU nhanh đã chạy thử **bằng giả lập** (QEMU,
+`--platform linux/arm64`), chưa thử dựng và chạy cả ảnh này trên ARM.
 
 **Chưa kiểm chứng:** máy Linux thật (không qua WSL2), chạy trên máy tại biên ARM
 (kể cả Jetson), card AMD/Intel. Đường Vulkan trong ảnh mới

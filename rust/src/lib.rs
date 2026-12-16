@@ -1,7 +1,9 @@
 //! SynBit v2-v5: checked programs, checksummed program bytes, direct PTX (NVIDIA)
 //! and direct SPIR-V for Vulkan (any vendor).
 pub mod auto;
+pub mod columns;
 pub mod compiler;
+pub mod coop;
 pub mod cpu;
 pub mod gpu;
 pub mod progfile;
@@ -273,6 +275,10 @@ struct RunRequest {
     /// Vulkan only: measure GPU kernel time with a one-shot session.
     #[serde(default)]
     timing: bool,
+    /// CUDA only: the output memory has been written before (the caller reuses
+    /// it), so pinning it for the copy back pays. Same results either way.
+    #[serde(default)]
+    out_in_use: bool,
 }
 
 /// One kept Vulkan session per device for `synbit_run`, with the kernel key of
@@ -398,13 +404,14 @@ pub unsafe extern "C" fn synbit_run(
         let mut used = None;
         let kernel_ms = match request.backend.as_str() {
             "auto" => {
-                used = Some(auto::run_into(p, &request.scalars, &mut slices, out, request.device, |arrays, out| {
+                let vulkan = |arrays: &mut [&mut [u32]], out: &mut [u32]| {
                     vulkan_kept(p, &request.scalars, arrays, out, request.device)
-                })?);
+                };
+                used = Some(auto::run_into(p, &request.scalars, &mut slices, out, request.device, request.out_in_use, vulkan)?);
                 None
             }
             "cpu" => cpu::run_into(p, &request.scalars, &mut slices, out).map(|()| None)?,
-            "gpu" => gpu::run_into(p, &request.scalars, &mut slices, out, request.device)
+            "gpu" => gpu::run_into(p, &request.scalars, &mut slices, out, request.device, request.out_in_use)
                 .map(|()| None)?,
             "vulkan" if !request.timing => {
                 if n > 0 {

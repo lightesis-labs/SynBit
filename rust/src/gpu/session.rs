@@ -9,6 +9,11 @@ const QUEUE_DEPTH: usize = 64;
 const LENGTHS_AT: usize = 8 * 8;
 const SCALARS_AT: usize = LENGTHS_AT + 8 * 4;
 const ARGUMENT_BYTES: usize = SCALARS_AT + 16 * 4;
+/// Scratch memory of the table operations that a session keeps between calls: allocating
+/// and freeing it again for every sort took a tenth to a fifth of the call.
+const SPARE_WORDS: usize = (128 << 20) / 4;
+/// Most scratch allocations kept, so that many small ones cannot pile up.
+const SPARE_COUNT: usize = 64;
 
 struct Built {
     function: Handle,
@@ -24,6 +29,11 @@ struct Held {
     capacity: usize,
 }
 
+/// Arrays the table operations made for themselves; no caller can name them.
+fn scratch(id: u64) -> bool {
+    id & crate::tables::INTERNAL != 0
+}
+
 struct Session {
     /// Owns the context, which is current on no thread between calls.
     kernel: Kernel,
@@ -34,8 +44,11 @@ struct Session {
     ring: u64,
     staged: *mut u8,
     held: HashMap<u64, Held>,
-    /// Allocations dropped while launches that may use them were still queued.
-    retired: Vec<u64>,
+    /// Allocations dropped while launches that may use them were still queued, with
+    /// their size when they are scratch that may be used again.
+    retired: Vec<(u64, Option<usize>)>,
+    /// Scratch ready for reuse as (words, address), oldest first.
+    spare: std::collections::VecDeque<(usize, u64)>,
     kernels: HashMap<u64, Built>,
     /// Output of each launch not yet waited for.
     queued: Vec<u64>,
@@ -82,6 +95,7 @@ impl Session {
                 staged: staged.cast(),
                 held: HashMap::new(),
                 retired: vec![],
+                spare: Default::default(),
                 kernels: HashMap::new(),
                 queued: vec![],
                 deferred: None,
@@ -131,20 +145,33 @@ impl Session {
     /// so memory a queued launch may use is freed once the queue has drained.
     fn release(&mut self, id: u64) {
         if let Some(held) = self.held.remove(&id) {
-            self.retired.push(held.ptr);
+            self.retired.push((held.ptr, scratch(id).then_some(held.capacity)));
             if self.queued.is_empty() {
                 self.sweep();
             }
         }
     }
 
-    /// Free retired allocations; no launch is queued.
+    /// Free retired allocations, keeping the latest scratch; no launch is queued.
     fn sweep(&mut self) {
-        for ptr in std::mem::take(&mut self.retired) {
-            let d = &self.kernel.driver;
-            if let Err(error) = d.check(unsafe { (d.cu_mem_free_v2)(ptr) }) {
-                self.deferred.get_or_insert(error);
+        for (ptr, words) in std::mem::take(&mut self.retired) {
+            match words {
+                Some(words) if words <= SPARE_WORDS => self.spare.push_back((words, ptr)),
+                _ => self.discard(ptr),
             }
+        }
+        let mut kept: usize = self.spare.iter().map(|&(words, _)| words).sum();
+        while kept > SPARE_WORDS || self.spare.len() > SPARE_COUNT {
+            let Some((words, ptr)) = self.spare.pop_front() else { break };
+            kept -= words;
+            self.discard(ptr);
+        }
+    }
+
+    fn discard(&mut self, ptr: u64) {
+        let d = &self.kernel.driver;
+        if let Err(error) = d.check(unsafe { (d.cu_mem_free_v2)(ptr) }) {
+            self.deferred.get_or_insert(error);
         }
     }
 
@@ -172,9 +199,24 @@ impl Session {
             self.release(id);
         }
         let bytes = words.checked_mul(4).ok_or("array too large")?;
+        if scratch(id) {
+            // The newest of the right size; kernels write scratch before they read it.
+            if let Some(at) = self.spare.iter().rposition(|&(size, _)| size == words) {
+                if let Some((_, ptr)) = self.spare.remove(at) {
+                    self.held.insert(id, Held { ptr, words, capacity: words });
+                    return Ok(ptr);
+                }
+            }
+        }
         if self.room_for(bytes).is_err() && !self.retired.is_empty() {
             // Retired memory may be what fills the card: wait for it and retry.
             self.complete();
+        }
+        if self.room_for(bytes).is_err() {
+            // Kept scratch is the next thing to give back.
+            for (_, ptr) in std::mem::take(&mut self.spare) {
+                self.discard(ptr);
+            }
         }
         self.room_for(bytes)?;
         let ptr = self.kernel.driver.alloc_empty(bytes)?;

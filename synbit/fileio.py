@@ -166,6 +166,7 @@ class FileReader:
         with self._lock:
             if need > length:
                 self.gpu._ck(cu.cuMemsetD8_v2(C.c_uint64(out.ptr.value + length), 0, C.c_size_t(need - length)))
+                self.gpu.sync_stream(None)  # a memset does not wait; the reader may use another stream
             workers = min(self.depth, -(-(end - first) // self.block))
             jobs = [self._pool.submit(work, i) for i in range(workers)]
             wait(jobs)  # every thread is done with the buffers before an error surfaces
