@@ -1,0 +1,68 @@
+name: ISA Lavapipe
+on:
+  push:
+    branches: [verify/isa-foundation, main]
+    paths:
+      - '.github/workflows/isa-lavapipe.yml'
+      - 'rust/src/**'
+      - 'rust/Cargo.*'
+      - 'synbit/**'
+      - 'tests/*isa*.py'
+      - 'tests/isa_vectors.json'
+      - 'tests/machine.py'
+      - 'tests/test_vulkan*.py'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  vulkan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      SYNBIT_REQUIRE_BACKENDS: vulkan
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Cài Mesa và chọn duy nhất Lavapipe
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mesa-vulkan-drivers vulkan-tools
+          dpkg-query -W mesa-vulkan-drivers
+          icd=$(dpkg -L mesa-vulkan-drivers | grep -E '/lvp_icd[^/]*\.json$')
+          test -f "$icd"
+          echo "VK_DRIVER_FILES=$icd" >> "$GITHUB_ENV"
+          echo "VK_ICD_FILENAMES=$icd" >> "$GITHUB_ENV"
+          echo "XDG_RUNTIME_DIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - name: Dựng lõi và xác nhận thiết bị Vulkan
+        run: |
+          vulkaninfo --summary
+          rustc --version
+          python -V
+          python -m pip install numpy==2.5.5
+          python -m synbit.rust_core build
+          python - <<'PY'
+          from synbit.multi import listed_devices
+          devices = listed_devices("vulkan")
+          print(devices)
+          assert len(devices) == 1 and devices[0]["kind"] == "cpu"
+          assert "llvmpipe" in devices[0]["name"].lower()
+          PY
+      - name: Kiểm tra ISA và các bộ Vulkan, cấm bỏ qua
+        run: |
+          python - <<'PY'
+          import unittest
+          modules = ["tests.test_isa_conformance", "tests.test_vulkan_cpu_device",
+                     "tests.test_vulkan_features", "tests.test_vulkan_lifecycle"]
+          suite = unittest.defaultTestLoader.loadTestsFromNames(modules)
+          result = unittest.TextTestRunner(verbosity=2).run(suite)
+          print("ISA_RUN", result.testsRun, "skipped", len(result.skipped),
+                "expected failures", len(result.expectedFailures))
+          if not result.wasSuccessful() or result.skipped or not result.testsRun:
+              raise SystemExit(1)
+          PY
