@@ -19,6 +19,15 @@ from synbit.multi import listed_devices
 DATA = json.loads(Path(__file__).with_name("isa_vectors.json").read_text(encoding="utf8"))
 CASES = {c["id"]: c for c in DATA["vectors"]}
 
+# F-NAN, D3 run 49703815507. These are observed deviations, never the oracle.
+LAVAPIPE = "llvmpipe (LLVM 20.1.2, 256 bits)"
+_NAN_WORDS = [0x7FC12345, 0xFFC00001] * 3 + [0xFFC00000] * 2
+LAVAPIPE_NAN = {
+    "fadd": _NAN_WORDS, "fsub": _NAN_WORDS, "fmul": _NAN_WORDS,
+    "nan_const_fadd": [0x7FC00000], "nan_const_fsub": [0x7FC12345],
+    "nan_const_fmul": [0x7FC00000],
+}
+
 
 def targets():
     yield "python", 0, "cpu_ref"
@@ -128,7 +137,7 @@ class OversizedInstruction(unittest.TestCase):
 
 
 def known_fields(case, target):
-    """D1 and D2 regressions. Never mark an entire backend as an expected failure."""
+    """D1–D3 regressions. Never mark an entire backend as an expected failure."""
     mode, _, device = target
     name = case["id"]
     fields = set()
@@ -151,6 +160,8 @@ def known_fields(case, target):
         "idiv", "fadd", "fsub", "fmul", "nan_const_fadd", "nan_const_fsub", "nan_const_fmul"
     ):
         fields.add("out")  # I-DIV and F-NAN
+    if mode == "vulkan" and device == LAVAPIPE and name in LAVAPIPE_NAN:
+        fields.add("out")  # F-NAN
     return fields
 
 
@@ -169,6 +180,10 @@ def test_for(case, target):
                          "fsub": [0, 1, 2, 3, 4, 5, 14, 15],
                          "fmul": [0, 1, 2, 3, 4, 5, 16, 17]}
                 self.assertEqual(lanes, known.get(case["id"], [0]))
+                if target[2] == LAVAPIPE:
+                    before, after = self.diff["out"]
+                    self.assertEqual([before[i] for i in lanes], [0x7FFFFFFF] * len(lanes))
+                    self.assertEqual([after[i] for i in lanes], LAVAPIPE_NAN[case["id"]])
 
     def compare(self):
         self.assertEqual(self.diff, {})

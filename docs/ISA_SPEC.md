@@ -297,3 +297,7 @@ Mỗi hàng thử cùng giả thuyết bit và lỗi của các bảng chính. *
 | M1-META | Cả 14 ca lỗi thiếu tid qua binding Rust. CPU thiếu pc khi hết ngân sách, CUDA và Vulkan thiếu pc trong cả 14 ca. Xem `cpu.rs:355-359,377-382`, `ptx.rs:170`, `spirv.rs:708-714`, `synbit/rust_core.py:26-34,67-77`. | Cao. Không đáp ứng đầy đủ hợp đồng chẩn đoán ngay cả khi loại lỗi đúng. |
 | M2 | `fault_write_bounds`, `fault_write_budget`, `fault_atomic_bounds` để lại thay đổi trên Python và Rust CPU. Ca ngân sách đổi cả hai mảng. | Cao. Vi phạm hoàn tác trong cả ghi thường và nguyên tử. |
 | F-NAN | Intel UHD Vulkan lệch 8/38 phần tử trên mỗi phép cộng, trừ, nhân và ba ca hằng. FDIV khớp. | Cao. Cùng lỗi sinh mã đã xác nhận sau D1. |
+
+## Discrepancies · D3 và D4
+
+**O ·** [D3](PAPER_NOTES.md) ghi 27 từ sai F-NAN trên Lavapipe với FADD, FSUB, FMUL. FDIV và IDIV khớp các vector đã thử. Sáu ca F-NAN trong [kiểm thử](../tests/test_isa_conformance.py) giữ nguyên so sánh và chỉ đánh dấu expectedFailure cho đúng thiết bị, vị trí và mẫu lệch đã ghi. D4 tái hiện M1-META, M1-BARRIER và M2 trên CPU, xem [số đo](VERIFY_REPORT.md#d4). **I ·** Các lỗi này giữ mức cao như D2. Không thể xác nhận tid nội bộ của Rust khi giao diện không trả trường đó.

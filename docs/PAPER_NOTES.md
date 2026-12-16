@@ -884,3 +884,24 @@ Máy: RTX 4070 driver 610.88, i5-13600K (20 luồng), Windows 11; Docker 29.8.0 
 **O ·** Windows x64, Python 3.12.10, NumPy 2.5.5, Rust 1.92.0, NVRTC 12.9.86, NVIDIA RTX 3050 Laptop 610.78, Intel UHD 101.6078. 69 ca × 8 đường, một kiểm tra định dạng và một ca M6 ngoại tuyến. 480 đạt, 74 expectedFailure, 0 bỏ qua. So sánh log trước và sau khi đánh dấu cho cùng 73 dòng ISA_DIFF. Python 4, CPU Rust 14, CUDA binding 14, CUDA Runner rust/native/interp mỗi chế độ 2, Vulkan NVIDIA 14, Vulkan Intel 21.
 
 **O ·** I-DIV chỉ lệch trên Vulkan Intel, 11/32 từ. F-NAN lệch 27 từ ở cùng đích. M1-BARRIER chọn sai loại lỗi trên tất cả các đường. M1-META thiếu tid qua binding Rust và thiếu pc ở một số ca. M2 còn ghi sau lỗi ở hai CPU. M6 vẫn phát mã. Dẫn chiếu, ca và mức độ ở mục D2 của đặc tả. **I ·** Số ca đạt không chứng minh hai backend tương đương ngoài các đầu vào đã kiểm tra.
+
+### D3 · GitHub Actions 49703815507 · 16/12/2026
+
+**O ·** [Workflow](../.github/workflows/isa-lavapipe.yml) tại `822f5d2`, job 153107388330, ubuntu-24.04, Rust 1.100.1, Python 3.12.16, NumPy 2.5.5, mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, llvmpipe LLVM 20.1.2 256 bits. Log `ISA_RUN 222 skipped 0 expected failures 33`, 183 đạt gồm 13 kiểm thử Vulkan ngoài ISA, 6 thất bại F-NAN. Dưới đây là toàn bộ 38 dòng ISA_DIFF và M6. Tên ca theo [vector](../tests/isa_vectors.json), bỏ tiền tố fault_ ở các ca lỗi.
+
+| O · Đích | O · Sai khác |
+|---|---|
+| Lavapipe F-NAN | fadd, fsub, fmul cần 7fffffff. Vị trí 0–5 nhận cặp 7fc12345 và ffc00001 lặp 3 lần. Hai vị trí tiếp theo bị lệch là 12–13, 14–15, 16–17 tương ứng, cùng nhận ffc00000. nan_const_fadd, nan_const_fsub, nan_const_fmul tại 0 lần lượt nhận 7fc00000, 7fc12345, 7fc00000. |
+| Python 4 ca | deferred_low_tid cần lỗi chỉ số tại tid 0 pc 4, nhận hết ngân sách tại tid 1 pc 1. Ba ca M2 như dưới. |
+| Rust CPU 14 ca | Thiếu tid cả 14. Thiếu pc ở budget, budget_nonzero_tid, mixed_budget_first, write_budget, deferred_low_tid. Ca cuối cũng sai loại như Python. Ba ca M2 như dưới. |
+| M2 trên cả hai CPU | write_bounds đổi [0] thành [1], write_budget đổi [[2147483648],[2143363909]] thành [[1],[1]], atomic_bounds đổi [4294967295] thành [0]. |
+| Lavapipe 14 ca | Thiếu cả tid và pc trong 14 ca. mixed_bounds_first và deferred_low_tid còn trả hết ngân sách thay cho lỗi chỉ số. Bảy tên còn lại của bộ 14 ca trên Rust và Vulkan là bounds_nonzero_tid, mixed_bounds_first, store_oob, atomic_add_oob, atomic_min_oob, sload_oob, sstore_oob. |
+| M6 ngoại tuyến | test_m6_no_module thất bại như dự kiến. |
+
+**I ·** Lavapipe là một trình điều khiển Vulkan ngoài NVIDIA chạy trên CPU. Kết quả không xác lập hành vi trên GPU AMD, Intel hay di động.
+
+### D4 · WSL Ubuntu · 16/12/2026
+
+**O ·** [Số đo và phiên bản](VERIFY_REPORT.md#d4). Từ rust, chạy đồng thời bốn lệnh dạng `cargo +nightly fuzz run TARGET -- -seed=SEED -max_total_time=1200 -max_len=256 -print_final_stats=1` với corpus trống, OPENBLAS_NUM_THREADS=1, Python 3 có NumPy và SYNBIT_FINDINGS trỏ đến thư mục kết quả trống. [Bộ sinh](../rust/fuzz/src/generate.rs) giới hạn thân 48 lệnh, ngân sách 0–7, 1–8 luồng cho differential và 2–9 cho fault_semantics. [Bộ so sánh](../rust/fuzz/worker.py) giữ nguyên trường thiếu và so cả hai mảng. [Trình chạy](../rust/fuzz/src/lib.rs) ghi đếm các sai khác M1/M2 và lưu mẫu đầu từng loại khi đặt SYNBIT_FINDINGS. Các sai khác khác làm dừng ngay. Khi bỏ biến này, mọi sai khác đều làm dừng.
+
+**O ·** Mẫu fault_semantics đầu tiên của rust_priority là một byte 0a. Để đọc lại từ rust, chạy `printf '\012' > witness.bin` trong thư mục tạm rồi truyền tệp cho `cargo +nightly run --manifest-path fuzz/Cargo.toml --example replay -- fault_semantics FILE`. Cần lỗi chỉ số tid 0 pc 11, Python báo hết ngân sách tid 1 pc 12, Rust báo hết ngân sách thiếu tid và pc. **I ·** Đây là M1-BARRIER. Tỷ lệ trên corpus do bộ fuzz chọn không ước lượng tần suất ngoài thực tế.
