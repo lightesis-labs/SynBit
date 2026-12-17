@@ -148,7 +148,9 @@ class _Values:
         for pc, word in enumerate(p.code):
             if self.reach[pc] is not None:
                 for r in _reads(word):
-                    first, *rest = self.reach[pc][r]
+                    # Sorted: which variable stands for the group (and so its name) must not depend
+                    # on the order of a set, so that rust/src/ispc_translate.rs gives the same text.
+                    first, *rest = sorted(self.reach[pc][r])
                     for other in rest:
                         self.parent[self.find(other)] = self.find(first)
 

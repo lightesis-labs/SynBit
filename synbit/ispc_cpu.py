@@ -280,11 +280,17 @@ def _each(n, span, workers, native=None):
     and the pieces of a fast one are made bigger. No threads are left behind.
     """
     small = _whole_gangs(n // (workers * CHUNKS_PER_WORKER))
+    # A piece costs microseconds of Python however few threads it holds, so while the run looks
+    # cheap this thread takes twice as many at a time (never more than a late slow part can bear).
+    most = max(small, MIN_THREADS, _whole_gangs(n // (workers * MIN_CHUNKS_PER_WORKER)))
+    step = small
     done, spent, begin = 0, 0.0, time.perf_counter()
     while done < n:
-        span(done, min(n, done + small))
-        done = min(n, done + small)
+        span(done, min(n, done + step))
+        done = min(n, done + step)
         spent = time.perf_counter() - begin
+        if spent < ALONE_SECONDS / 10:
+            step = min(2 * step, most)
         # Others are worth starting once the rest looks long. The first pieces can be the
         # cheap ones, so after ALONE_SECONDS they are started whatever it looks like.
         long_left = spent > ALONE_SECONDS / 10 and spent * (n - done) > ALONE_SECONDS * done
@@ -349,7 +355,8 @@ def try_run(p, n, scalars, arrays):
     `scalars` are 32-bit patterns, `arrays` distinct contiguous uint32 arrays (rust_core sees
     to both). None leaves the arrays as they were.
     """
-    if not MIN_THREADS <= n <= 0x7FFF0000 or any(a.size > MAX_WORDS for a in arrays):
+    # The same signed byte offset limit applies to the output array.
+    if not MIN_THREADS <= n <= MAX_WORDS or any(a.size > MAX_WORDS for a in arrays):
         return None
     ispc, linker, why = _setup(fetch=True)
     workers = _workers()
@@ -366,14 +373,15 @@ def try_run(p, n, scalars, arrays):
     saved = [arrays[slot].copy() for slot in written]
     failed = threading.Event()
 
+    # Looked up once: asking NumPy for an address takes longer than a small piece does.
+    s, sizes, results = words.ctypes.data, lengths.ctypes.data, out.ctypes.data
+
     def span(first, end):
-        if not failed.is_set() and entry.span(first, end, words.ctypes.data, pointers, lengths.ctypes.data,
-                                              out.ctypes.data):
+        if not failed.is_set() and entry.span(first, end, s, pointers, sizes, results):
             failed.set()
 
     def native(counters, first, end, piece):
-        if entry.drain(counters, first, end, piece, words.ctypes.data, pointers, lengths.ctypes.data,
-                       out.ctypes.data):
+        if entry.drain(counters, first, end, piece, s, pointers, sizes, results):
             failed.set()
 
     _each(n, span, workers, native)

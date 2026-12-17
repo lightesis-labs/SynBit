@@ -39,16 +39,34 @@ const RETRYABLE = new Set(["ECONNRESET", "EPIPE", "ECONNABORTED"]);
 
 function encode(values: ArrayLike<number>, type: WireType): Buffer {
   if (values.length === 0) throw new RangeError("batch must not be empty");
-  const typed =
-    type === "i32" ? Int32Array.from(values) : type === "u32" ? Uint32Array.from(values) : Float32Array.from(values);
   // The wire is little-endian; every platform this runs on is too, and the check keeps it honest.
   if (new Uint8Array(new Uint16Array([1]).buffer)[0] !== 1) throw new Error("big-endian hosts are not supported");
+  const typed =
+    type === "i32"
+      ? values instanceof Int32Array
+        ? values
+        : Int32Array.from(values)
+      : type === "u32"
+        ? values instanceof Uint32Array
+          ? values
+          : Uint32Array.from(values)
+        : values instanceof Float32Array
+          ? values
+          : Float32Array.from(values);
   return Buffer.from(typed.buffer, typed.byteOffset, typed.byteLength);
 }
 
 function decode(raw: Buffer, type: WireType): WireArray {
   if (raw.length % 4 !== 0) throw new Error(`server returned ${raw.length} bytes, not a multiple of 4`);
-  const bytes = new Uint8Array(raw).buffer; // copy: Buffer slices share a pool and may be unaligned
+  if (raw.byteOffset % 4 === 0) {
+    const len = raw.byteLength / 4;
+    return type === "i32"
+      ? new Int32Array(raw.buffer, raw.byteOffset, len)
+      : type === "u32"
+        ? new Uint32Array(raw.buffer, raw.byteOffset, len)
+        : new Float32Array(raw.buffer, raw.byteOffset, len);
+  }
+  const bytes = new Uint8Array(raw).buffer; // copy only when the slice is unaligned
   return type === "i32" ? new Int32Array(bytes) : type === "u32" ? new Uint32Array(bytes) : new Float32Array(bytes);
 }
 

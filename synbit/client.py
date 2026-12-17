@@ -7,9 +7,9 @@ binary batch request over the wire.
 """
 import asyncio
 from collections import deque
-import http.client
 import json
 import queue
+import socket
 import threading
 from urllib.parse import quote, urlsplit
 
@@ -67,17 +67,131 @@ def _decode_batch(raw, dtype: str) -> np.ndarray:
     return wire.astype(DTYPES[dtype], copy=not wire.flags.writeable)
 
 
-def _read_into_array(resp: http.client.HTTPResponse) -> np.ndarray:
-    """A response of known length, received straight into the array it becomes."""
-    data = np.empty(resp.length, np.uint8)
-    view = memoryview(data)
-    got = 0
-    while got < len(view):
-        count = resp.readinto(view[got:])
-        if not count:
-            raise http.client.IncompleteRead(bytes(view[:got]), len(view) - got)
-        got += count
-    return data
+class _FastConnection:
+    """One keep-alive HTTP/1.1 connection with only what `synbit-server` needs.
+
+    `http.client` spends about 160 us per call on header objects and the email-style
+    header parser; the server's replies are a status line, a few headers and a body,
+    so this reads them directly. Same request/response bytes on the wire."""
+
+    def __init__(self, host: str, port: int, host_header: str, timeout: float):
+        self._sock = socket.create_connection((host, port), timeout)
+        self._sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        self._host_header = host_header
+        self._buf = bytearray(4096)
+        self._have = 0  # bytes of _buf received but not yet consumed (body bytes after the head)
+        self._start = 0
+
+    def close(self):
+        self._sock.close()
+
+    def _recv(self, view: memoryview) -> int:
+        n = self._sock.recv_into(view)
+        if not n:
+            raise ConnectionResetError("server closed the connection")
+        return n
+
+    def _head(self) -> tuple[int, int, bool, bool]:
+        """(status, content length or -1, chunked, close) of the next response."""
+        buf, got = self._buf, self._have
+        while True:
+            end = buf.find(b"\r\n\r\n", 0, got)
+            if end >= 0:
+                break
+            if got == len(buf):
+                buf.extend(bytes(len(buf)))
+            got += self._recv(memoryview(buf)[got:])
+        lines = bytes(buf[:end]).split(b"\r\n")
+        status_parts = lines[0].split(b" ", 2)
+        if len(status_parts) < 2 or not status_parts[0].startswith(b"HTTP/1."):
+            raise RuntimeError(f"malformed HTTP status line: {lines[0]!r}")
+        length, chunked = -1, False
+        close = status_parts[0] == b"HTTP/1.0"
+        for line in lines[1:]:
+            name, _, value = line.partition(b":")
+            name = name.strip().lower()
+            if name == b"content-length":
+                length = int(value)
+            elif name == b"transfer-encoding":
+                chunked = b"chunked" in value.lower()
+            elif name == b"connection":
+                close = value.strip().lower() == b"close"
+        self._start, self._have = end + 4, got
+        return int(status_parts[1]), length, chunked, close
+
+    def _take(self, count: int, into: memoryview | None = None) -> memoryview:
+        """Exactly `count` body bytes, received straight into `into` when given."""
+        out = into if into is not None else memoryview(bytearray(count))
+        have = min(self._have - self._start, count)
+        out[:have] = memoryview(self._buf)[self._start:self._start + have]
+        self._start += have
+        while have < count:
+            have += self._recv(out[have:])
+        return out
+
+    def _chunked(self) -> bytes:
+        data = bytearray()
+        while True:
+            line = self._line()
+            size = int(line.split(b";", 1)[0].strip(), 16)
+            if size == 0:
+                while self._line():  # trailers, then the blank line
+                    pass
+                return bytes(data)
+            data += self._take(size)
+            self._line()
+
+    def _line(self) -> bytes:
+        while True:
+            end = self._buf.find(b"\r\n", self._start, self._have)
+            if end >= 0:
+                line = bytes(self._buf[self._start:end])
+                self._start = end + 2
+                return line
+            if self._have == len(self._buf):
+                if self._start:
+                    self._buf[:self._have - self._start] = self._buf[self._start:self._have]
+                    self._have -= self._start
+                    self._start = 0
+                else:
+                    self._buf.extend(bytes(len(self._buf)))
+            self._have += self._recv(memoryview(self._buf)[self._have:])
+
+    def request(self, method: str, path: str, body, as_array: bool) -> tuple[int, object, bool]:
+        """Send one request; (status, body, connection may be reused)."""
+        head = f"{method} {path} HTTP/1.1\r\nHost: {self._host_header}\r\n"
+        if body is not None:
+            head += f"Content-Type: application/octet-stream\r\nContent-Length: {len(body)}\r\n"
+        elif method != "GET":
+            head += "Content-Length: 0\r\n"
+        head = (head + "\r\n").encode("ascii")
+        if body is not None and len(body) >= _DIRECT_READ_BYTES:
+            self._sock.sendall(head)
+            self._sock.sendall(body)
+        else:
+            self._sock.sendall(head + bytes(body) if body is not None else head)
+        self._have = self._start = 0
+        status, length, chunked, close = self._head()
+        if chunked:
+            data = self._chunked()
+        elif length >= 0:
+            if as_array and status < 400 and length >= _DIRECT_READ_BYTES:
+                array = np.empty(length, np.uint8)
+                self._take(length, memoryview(array))
+                data = array
+            else:
+                data = bytes(self._take(length))
+        else:  # no length: the body ends when the server closes
+            close = True
+            data = bytes(self._buf[self._start:self._have])
+            view = memoryview(bytearray(1 << 16))
+            while True:
+                try:
+                    n = self._recv(view)
+                except ConnectionResetError:
+                    break
+                data += view[:n]
+        return status, data, not close
 
 
 def _decode_json_error(status: int, body: bytes) -> ServerError:
@@ -90,7 +204,7 @@ class ServerClient:
     def __init__(self, url: str = "http://127.0.0.1:8080", timeout: float = 30.0, pool_size: int = 16):
         self.host, self.port, self.host_header, self.base_path = _parse_url(url)
         self.timeout = timeout
-        self._pool: queue.LifoQueue[http.client.HTTPConnection] = queue.LifoQueue(maxsize=pool_size)
+        self._pool: queue.LifoQueue[_FastConnection] = queue.LifoQueue(maxsize=pool_size)
         self._lock = threading.Lock()
         self._closed = False
         self._argument: str | None = None
@@ -102,15 +216,15 @@ class ServerClient:
     def __exit__(self, *_):
         self.close()
 
-    def _borrow(self) -> tuple[http.client.HTTPConnection, bool]:
+    def _borrow(self) -> tuple[_FastConnection, bool]:
         if self._closed:
             raise RuntimeError("ServerClient is closed")
         try:
             return self._pool.get_nowait(), True
         except queue.Empty:
-            return http.client.HTTPConnection(self.host, self.port, timeout=self.timeout), False
+            return _FastConnection(self.host, self.port, self.host_header, self.timeout), False
 
-    def _release(self, conn: http.client.HTTPConnection, healthy: bool):
+    def _release(self, conn: _FastConnection, healthy: bool):
         if not healthy or self._closed:
             conn.close()
             return
@@ -119,27 +233,19 @@ class ServerClient:
         except queue.Full:
             conn.close()
 
-    def _request(self, method: str, path: str, body=None, headers: dict | None = None, as_array: bool = False):
+    def _request(self, method: str, path: str, body=None, as_array: bool = False):
         full_path = f"{self.base_path}{path}"
-        hdrs = dict(headers or {})
         for attempt in range(2):
             conn, reused = self._borrow()
             healthy = False
             try:
-                conn.request(method, full_path, body=body, headers=hdrs)
-                resp = conn.getresponse()
-                if as_array and resp.status < 400 and (resp.length or 0) >= _DIRECT_READ_BYTES:
-                    data = _read_into_array(resp)
-                else:
-                    data = resp.read()
-                will_close = resp.will_close
-                healthy = not will_close
-                if resp.status >= 400:
-                    raise _decode_json_error(resp.status, data)
+                status, data, healthy = conn.request(method, full_path, body, as_array)
+                if status >= 400:
+                    raise _decode_json_error(status, bytes(data))
                 return data
-            except ConnectionError:  # includes RemoteDisconnected, reset, aborted, broken pipe
+            except (ConnectionError, TimeoutError) as exc:  # reset, aborted, broken pipe, closed
                 conn.close()
-                if reused and attempt == 0:
+                if reused and attempt == 0 and not isinstance(exc, TimeoutError):
                     continue
                 raise
             finally:
@@ -175,7 +281,6 @@ class ServerClient:
             "POST",
             "/batch",
             body=payload,
-            headers={"Content-Type": "application/octet-stream"},
             as_array=True,
         )
         return _decode_batch(raw, out_type)

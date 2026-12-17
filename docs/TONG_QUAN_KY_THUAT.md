@@ -101,15 +101,15 @@ Lỗi vượt biên mảng, hết ngân sách vòng lặp và chương trình sa
 
 ## Chạy nhanh trên CPU bằng ISPC
 
-Bộ chạy CPU viết bằng Rust đọc và thi hành từng lệnh nên chậm. Khi có [ISPC](https://github.com/ispc/ispc/releases)
-(trình biên dịch của Intel, mỗi nhân chạy nhiều luồng một lúc: 8 trên x86-64, 4 trên ARM),
-`synbit.run(..., backend="cpu")` từ Python tự dịch chương trình ra mã máy (`synbit/ispc_cpu.py`,
-`synbit/ispc_translate.py`).
+[ISPC](https://github.com/ispc/ispc/releases) dịch chương trình ra mã máy để mỗi nhân xử lý
+8 phần tử cùng lúc trên x86-64 hoặc 4 trên ARM. Go, Node, C, Rust, máy chủ và `run_timed`
+dùng chung đường này trong lõi Rust. Chế độ `auto` cũng dùng khi chọn CPU và bỏ thời gian dịch
+khỏi số đo so với card. Python gọi trực tiếp `backend="cpu"` vẫn có bản dịch độc lập để đối chiếu.
 
 **Khi nào dùng.** Phải đủ mọi điều kiện, thiếu một điều thì chạy bằng bộ chạy cũ, không báo gì:
 
 - các luồng không ảnh hưởng nhau (không vùng nhớ dùng chung, không rào chờ, mảng bị ghi chỉ đọc/ghi ở phần tử của chính luồng);
-- các lệnh nhảy tạo thành `if` và vòng lặp bình thường (mã do trình biên dịch SynBit sinh ra luôn vậy);
+- các lệnh nhảy tạo thành `if` và vòng lặp lồng nhau mà bộ dịch nhận được;
 - từ 1024 luồng trở lên (dịch lần đầu mất vài phần mười giây);
 - máy x86-64 có AVX2 (Windows hoặc Linux), hoặc ARM 64 bit chạy Linux; tìm được ISPC và trình ghép thư viện
   (Windows: `rust-lld` có sẵn trong bộ Rust, hoặc `lld-link`; Linux: `cc` hoặc `ld`). Không cần trình biên
@@ -117,10 +117,12 @@ Bộ chạy CPU viết bằng Rust đọc và thi hành từng lệnh nên chậ
 
 **Vẫn an toàn và giống từng bit.** Kiểm tra ngoài mảng và giới hạn vòng lặp còn nguyên; số thực không gộp
 phép nhân-cộng, không xấp xỉ. Gặp lỗi thì khôi phục các mảng đã bị ghi rồi chạy lại bằng bộ chạy cũ, nên
-thông báo lỗi và dữ liệu dở dang y hệt trước đây. Dịch hỏng thì có cảnh báo `RuntimeWarning` một lần.
+thông báo lỗi và dữ liệu dở dang y hệt trước đây. Lõi Rust khôi phục cả vùng kết quả mà ứng dụng
+truyền vào. Nếu dịch hỏng, Python phát cảnh báo còn Rust ghi nguyên nhân vào luồng báo lỗi.
 
 **Cài đặt.** ISPC được tìm ở `SYNBIT_ISPC`, rồi PATH, rồi thư mục dữ liệu (`%LOCALAPPDATA%\synbit\ispc`
-hoặc `~/.cache/synbit/ispc`). Không thấy mà mọi điều kiện khác đủ thì **lần chạy đầu tự tải** bản 1.32.0
+hoặc `~/.cache/synbit/ispc`). Lõi Rust chỉ dùng công cụ đã cài, không tự tải qua mạng.
+Khi còn thiếu ISPC, **Python gọi trực tiếp CPU** có thể tự tải bản 1.32.0
 chính thức từ GitHub (`synbit/ispc_setup.py`): tệp tải về 140–160 MB, so đúng mã SHA-256 ghi trong mã nguồn
 rồi mới giải nén; chỉ giữ chương trình `ispc` và giấy phép, vào `<thư mục dữ liệu>/ispc/1.32.0`. Mỗi tiến
 trình chỉ thử tải một lần; không có mạng thì có cảnh báo và chạy đường thường. Tải trước: `synbit setup-cpu`.
@@ -130,9 +132,10 @@ là mã băm của mã nguồn, cờ dịch và bản ISPC nên đổi bất c�
 thẳng vào chương trình: thư mục đó phải chỉ mình người dùng ghi được. Trình ghép khác: `SYNBIT_LINKER`.
 Tắt hẳn: `SYNBIT_CPU_ISPC=0`.
 
-**Giới hạn.** Chỉ có khi gọi từ Python; Go, Node và C gọi thẳng lõi Rust vẫn dùng bộ chạy cũ.
-`run_timed` cũng dùng bộ chạy cũ. Chương trình lỗi chạy hai lần. Mảng lớn hơn 2²⁹ phần tử (2 GB) dùng bộ chạy cũ,
-vì ISPC tính địa chỉ phần tử bằng số 32 bit.
+**Giới hạn.** Mảng đầu vào hoặc đầu ra lớn hơn 2²⁹ phần tử dùng bộ chạy cũ
+vì ISPC tính địa chỉ bằng số 32 bit. Rust cũng dùng bộ chạy cũ khi việc phân tích chương trình
+đòi hỏi quá nhiều bộ nhớ. Hai bản dịch lưu mã máy riêng, nên lần đầu gọi từ mỗi bên có thể mất
+thêm thời gian. Việc chỉ chạy một lần có thể chậm hơn.
 
 **Luồng hệ điều hành.** Lượt chạy ngắn (dưới 2 ms) nằm gọn trên luồng đang gọi; lâu hơn mới mở thêm luồng phụ
 (tổng số theo `SYNBIT_CPU_THREADS`), xong lượt thì đóng hết.
@@ -154,8 +157,9 @@ biến hoặc điều kiện "chung cho cả nhóm" (`uniform`) gặp việc t�
 chung làm vòng lặp kết thúc luôn cho cả luồng đã `continue`; (2) vòng lặp mà mọi luồng đã `return` thì quay mãi;
 (3) biến chung vẫn bị cộng thêm sau khi luồng cuối cùng đã rời vòng lặp. Cách tránh: nếu có một lệnh nhảy nào
 có thể làm các luồng trong nhóm đi khác nhau thì dịch toàn bộ biến và điều kiện theo từng luồng; chỉ chương
-trình mà các luồng luôn đi cùng nhau mới dùng biến chung. Ai sửa `ispc_translate.py` phải chạy
-`tests/test_ispc_cpu.py`.
+trình mà các luồng luôn đi cùng nhau mới dùng biến chung. Khi sửa một trong hai bộ dịch
+(`synbit/ispc_translate.py`, `rust/src/ispc_translate.rs`), chạy cả `tests/test_ispc_cpu.py`
+và `tests/test_ispc_rust.py`.
 
 ## Chọn k giá trị lớn nhất
 

@@ -128,9 +128,10 @@ pub fn run_into(
         CARD
     };
     let began = Instant::now();
+    let mut cpu_time = None;
     let mut used = if side == CPU { "cpu" } else { card };
     let result = match used {
-        "cpu" => cpu::run_into(p, scalars, arrays, out),
+        "cpu" => cpu::run_measured(p, scalars, arrays, out, true).map(|time| cpu_time = Some(time)),
         "gpu" => gpu::run_into(p, scalars, arrays, out, device, out_in_use),
         _ => vulkan_run(arrays, out),
     };
@@ -145,7 +146,7 @@ pub fn run_into(
         Err(e) => return Err(e),
     }
     if free && (side == CPU) == (used == "cpu") {
-        let took = began.elapsed().as_secs_f64();
+        let took = cpu_time.unwrap_or_else(|| began.elapsed()).as_secs_f64();
         with(|h| {
             if side == CARD && h.compiled.insert((key.clone(), device)) {
                 return;

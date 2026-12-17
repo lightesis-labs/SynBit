@@ -234,6 +234,7 @@ def _run(program, n, scalars, arrays, backend, device, timing):
                 return out, None
         out, used_before = _results.take(n) if backend == "gpu" else (np.zeros(n, np.uint32), False)
         text = json.dumps({"backend": backend, "program": asdict(program), "scalars": bits,
+                           "interpreted": backend == "cpu" and not timing,
                            "device": int(device), "timing": timing, "out_in_use": used_before},
                           allow_nan=False).encode("utf8")
         count = len(work)

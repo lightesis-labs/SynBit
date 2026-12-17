@@ -12,9 +12,8 @@ COPY server server
 RUN cargo build --release --locked --lib --manifest-path rust/Cargo.toml \
     && cargo build --release --locked --manifest-path server/Cargo.toml
 
-# ISPC, the compiler of the fast CPU path, for CPU runs from Python in this image. Left out
-# unless asked for with --build-arg ISPC=1: it adds about 300 MB and synbit-server does not
-# use it. Its official release, checked by SHA-256.
+# ISPC speeds up CPU runs from Python and the server. Optional (--build-arg ISPC=1)
+# because it adds about 300 MB. Official release, checked by SHA-256.
 FROM debian:${DEBIAN}-slim AS ispc
 ARG ISPC=0
 COPY synbit/ispc_setup.py /tmp/

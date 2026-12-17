@@ -78,8 +78,8 @@ hoặc `/`), `SYNBIT_PORT`, `SYNBIT_BIND=0.0.0.0`, `SYNBIT_ADMIN_TOKEN`.
 
 ## CPU chạy nhanh trong ảnh (không bắt buộc)
 
-Máy chủ `synbit-server` không dùng trình biên dịch ISPC. Nếu bạn chạy hàm tính
-**bằng Python** trong ảnh và muốn CPU nhanh hơn nhiều lần, dựng ảnh kèm ISPC
+Máy chủ và Python đều tự dùng ISPC khi chạy trên CPU với ít nhất 1.024 luồng
+độc lập và chương trình đủ điều kiện. Muốn dùng tính năng này, dựng ảnh kèm ISPC
 (nặng thêm khoảng 300 MB: 554 → 848 MB):
 
 ```sh

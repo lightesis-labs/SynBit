@@ -357,7 +357,7 @@ Số Vulkan của bản cũ dao động mạnh theo tình huống (a·x+y từ 9
 
 ## 16. Chạy nhanh trên CPU bằng ISPC
 
-Nếu máy có ISPC, lời gọi `backend="cpu"` từ Python tự dịch chương trình đủ điều kiện ra mã máy; kết quả giống từng bit với bộ chạy cũ. Điều kiện và giới hạn: [TONG_QUAN_KY_THUAT.md](TONG_QUAN_KY_THUAT.md#chạy-nhanh-trên-cpu-bằng-ispc). Phương pháp đầy đủ: [PAPER_NOTES.md](PAPER_NOTES.md), các mục ISPC.
+Nếu máy có ISPC, Python và lõi Rust đều tự dịch chương trình đủ điều kiện ra mã máy khi chạy trên CPU. Go, Node, máy chủ và chế độ tự chọn dùng chung lõi Rust. Xem [điều kiện](TONG_QUAN_KY_THUAT.md#chạy-nhanh-trên-cpu-bằng-ispc), [số đo riêng cho lõi Rust](../results/ispc_vs_rust.md) và [phương pháp](PAPER_NOTES.md).
 
 Đo ngày 14/12/2026: ISPC 1.32.0, i5-13600K, Windows 11; cả tiến trình (gồm mở Python), giây, trung vị các lượt sau lượt đầu; máy đang có việc khác chiếm khoảng 3–4 trên 20 luồng.
 

@@ -156,3 +156,10 @@ Phần còn lại (một lượt đo tách riêng): mở Python và nạp NumPy 
 - **Tự tải.** ISPC 1.32.0 bản chính thức, so SHA-256 ghi trong `synbit/ispc_setup.py`. Đã tải thật và chạy được trên Windows, Linux x86-64 và Linux aarch64 (giả lập). Chương trình `ispc` đứng một mình: chép riêng `ispc.exe` sang thư mục trống vẫn dịch được kernel; trên Linux `ldd` chỉ thấy thư viện hệ thống. Thư viện `libispc` cùng cỡ (khoảng 220–310 MB) không cần nên không giải nén.
 - **ARM mới kiểm bằng giả lập** (Docker Desktop, QEMU, Debian 12 arm64, lõi Rust biên dịch chéo): `tests.test_ispc_cpu`, `test_ispc_setup`, `test_power` chạy 31 bài, 28 đạt, 3 bỏ qua (chỉ dành cho Windows), gồm cả so từng bit chương trình ngẫu nhiên và NaN. Linux x86-64 trong Docker cùng bộ: đạt. Số đo tốc độ trong giả lập không có ý nghĩa, **tốc độ trên ARM thật chưa đo**. Cách đo đã gắn vào CI: `bench/arm_cpu.py` (ba bài Benchmarks Game, tắt/bật ISPC, so đầu ra từng byte).
 - `bench/arm_cpu.py` chạy thử trên máy Windows i5-13600K 20 luồng (trung vị 3 lượt, riêng phần tính, máy đang có việc khác): mandelbrot-4000 707 → 65 ms, spectral-norm-2000 682 → 93 ms, fannkuch-11 2874 → 166 ms.
+
+## Việc nhỏ bị cắt quá vụn (17/12/2026)
+
+- **Lỗi.** `_each` cho luồng đầu chạy các mẩu `n // (số lõi × 16)` luồng; với 10.000 luồng và 20 lõi là mẩu 32 luồng, hơn 300 lời gọi Python/ctypes mỗi lần. Phí chia (~0,8 ms) lớn gấp hàng chục lần phần tính.
+- **Sửa** (`synbit/ispc_cpu.py`): khi lần chạy còn rẻ (< 0,2 ms) mẩu sau to gấp đôi, trần `max(1024, n // (số lõi × 4))`; địa chỉ mảng chỉ lấy một lần. Kết quả giống từng bit.
+- **Số đo** (i5-13600K, Windows 11, `rust_core.run(backend="cpu")`, `a[i]*3+1`, trung vị 21 lượt, card đang bị dùng 28%): 10k luồng 0,862 → 0,050 ms; 100k 0,852 → 0,120; 1M 1,65 → 1,10; 10M không đổi (11,5 → 12,3, nhiễu). Vòng lặp nặng và không đều (2.000–100.000 luồng, xen kẽ cũ/mới 30 lượt) đều nhanh hơn, 1,3–4 lần.
+- NumPy vẫn nhanh hơn ở việc này (10k: 0,007 ms) vì phí cố định mỗi lời gọi còn ~0,05 ms. `backend="auto"` chạy phía CPU trong lõi Rust (bộ thông dịch), không qua ISPC.

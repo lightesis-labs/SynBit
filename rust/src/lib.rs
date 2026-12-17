@@ -6,6 +6,8 @@ pub mod compiler;
 pub mod coop;
 pub mod cpu;
 pub mod gpu;
+mod ispc;
+mod ispc_translate;
 pub mod progfile;
 pub mod ptx;
 pub mod registers;
@@ -189,6 +191,11 @@ pub fn dispatch(input: &str) -> Result<serde_json::Value> {
     verify(&p)?;
     match op {
         "verify" => Ok(json!(true)),
+        "ispc" => Ok(json!(if !grouped(&p) && cpu::independent(&p) {
+            ispc_translate::translate(&p)
+        } else {
+            None
+        })),
         "encode" => Ok(json!(progfile::encode(&p)?)),
         "ptx" => Ok(json!(ptx::translate_with(
             &p,
@@ -268,6 +275,9 @@ pub unsafe extern "C" fn synbit_free(s: *mut c_char) {
 #[derive(serde::Deserialize)]
 struct RunRequest {
     backend: String,
+    /// The Python CPU binding already tried its own compiler (including fault recovery).
+    #[serde(default)]
+    interpreted: bool,
     program: Program,
     scalars: Vec<u32>,
     #[serde(default)]
@@ -410,7 +420,10 @@ pub unsafe extern "C" fn synbit_run(
                 used = Some(auto::run_into(p, &request.scalars, &mut slices, out, request.device, request.out_in_use, vulkan)?);
                 None
             }
-            "cpu" => cpu::run_into(p, &request.scalars, &mut slices, out).map(|()| None)?,
+            "cpu" => {
+                cpu::run_measured(p, &request.scalars, &mut slices, out, !request.interpreted)?;
+                None
+            }
             "gpu" => gpu::run_into(p, &request.scalars, &mut slices, out, request.device, request.out_in_use)
                 .map(|()| None)?,
             "vulkan" if !request.timing => {

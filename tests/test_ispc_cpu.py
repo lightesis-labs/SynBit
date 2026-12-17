@@ -197,6 +197,14 @@ class IspcCpuTest(unittest.TestCase):
                     ispc_cpu._each(n, span, workers)
                     np.testing.assert_array_equal(seen, 1, f"n={n} workers={workers} {alone} {piece}")
 
+    def test_a_small_cheap_run_is_taken_in_few_pieces(self):
+        # A piece costs microseconds of Python: hundreds of tiny ones outweighed the work itself.
+        calls = []
+        with mock.patch.object(ispc_cpu, "ALONE_SECONDS", 1.0):
+            ispc_cpu._each(10_000, lambda first, end: calls.append(end - first), 20)
+        self.assertEqual(sum(calls), 10_000)
+        self.assertLess(len(calls), 20)
+
     def test_native_pieces_cover_every_thread_once_and_faults_stop_them(self):
         # Helpers start at once (ALONE_SECONDS 0), so the shared counter in the compiled code is what
         # hands out the pieces. saxpy adds to y, so a thread run twice or never would show.

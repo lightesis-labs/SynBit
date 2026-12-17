@@ -16,7 +16,7 @@
 //!     [--shutdown-timeout-ms 5000]
 mod batcher;
 
-use batcher::{BatchError, Command, Metrics, Payload, Reply, Rows};
+use batcher::{BatchAnswer, BatchError, Command, Metrics, Payload, Reply, Rows};
 use http_body_util::{BodyExt, Full};
 use hyper::body::{Bytes, Incoming};
 use hyper::header::{HeaderValue, AUTHORIZATION, CONNECTION, CONTENT_LENGTH, CONTENT_TYPE, WWW_AUTHENTICATE};
@@ -117,12 +117,15 @@ fn format_scalar(kind: &str, bits: u32) -> String {
     }
 }
 
-fn reply_bytes(status: StatusCode, content_type: &str, body: Bytes) -> Response<Full<Bytes>> {
+const CT_TEXT: HeaderValue = HeaderValue::from_static("text/plain; charset=utf-8");
+const CT_JSON: HeaderValue = HeaderValue::from_static("application/json");
+const CT_OCTET: HeaderValue = HeaderValue::from_static("application/octet-stream");
+const CT_METRICS: HeaderValue = HeaderValue::from_static("text/plain; version=0.0.4; charset=utf-8");
+
+fn reply_bytes(status: StatusCode, content_type: HeaderValue, body: Bytes) -> Response<Full<Bytes>> {
     let mut response = Response::new(Full::new(body));
     *response.status_mut() = status;
-    response
-        .headers_mut()
-        .insert(CONTENT_TYPE, content_type.parse().unwrap());
+    response.headers_mut().insert(CONTENT_TYPE, content_type);
     response
 }
 
@@ -136,11 +139,11 @@ fn closing(mut response: Response<Full<Bytes>>) -> Response<Full<Bytes>> {
 }
 
 fn reply_text(status: StatusCode, body: impl Into<Bytes>) -> Response<Full<Bytes>> {
-    reply_bytes(status, "text/plain; charset=utf-8", body.into())
+    reply_bytes(status, CT_TEXT, body.into())
 }
 
 fn reply_json(status: StatusCode, body: impl Into<Bytes>) -> Response<Full<Bytes>> {
-    reply_bytes(status, "application/json", body.into())
+    reply_bytes(status, CT_JSON, body.into())
 }
 
 fn batch_error_response(err: BatchError) -> Response<Full<Bytes>> {
@@ -266,18 +269,27 @@ impl BodySink for WordBody {
 }
 
 /// The answers as the response body, without copying them.
-fn le_body(mut words: Vec<u32>) -> Bytes {
-    for word in &mut words {
-        *word = word.to_le(); // compiles to nothing on a little-endian machine
-    }
-    struct Owned(Vec<u32>);
-    impl AsRef<[u8]> for Owned {
-        fn as_ref(&self) -> &[u8] {
-            // Any u32 is four valid bytes, and bytes need no alignment.
-            unsafe { std::slice::from_raw_parts(self.0.as_ptr().cast(), self.0.len() * 4) }
+fn le_body(answer: BatchAnswer) -> Bytes {
+    #[cfg(target_endian = "little")]
+    {
+        struct Owned(BatchAnswer);
+        impl AsRef<[u8]> for Owned {
+            fn as_ref(&self) -> &[u8] {
+                let words: &[u32] = &self.0;
+                // Any u32 is four valid bytes, and bytes need no alignment.
+                unsafe { std::slice::from_raw_parts(words.as_ptr().cast(), words.len() * 4) }
+            }
         }
+        Bytes::from_owner(Owned(answer))
     }
-    Bytes::from_owner(Owned(words))
+    #[cfg(not(target_endian = "little"))]
+    {
+        let mut out = Vec::with_capacity(answer.len() * 4);
+        for &word in &*answer {
+            out.extend_from_slice(&word.to_le_bytes());
+        }
+        Bytes::from(out)
+    }
 }
 
 /// Room reserved ahead is at most this many times what has really arrived, so a
@@ -392,18 +404,17 @@ async fn handle_batch(service: &Service, request: Request<Incoming>) -> Response
         .split(';')
         .next()
         .unwrap_or("")
-        .trim()
-        .to_ascii_lowercase();
+        .trim();
 
-    let is_json = match content_type.as_str() {
-        "" | "application/octet-stream" => false,
-        "application/json" => true,
-        other => {
-            return closing(reply_text(
-                StatusCode::UNSUPPORTED_MEDIA_TYPE,
-                format!("unsupported Content-Type: {other}; expected application/octet-stream or application/json"),
-            ));
-        }
+    let is_json = if content_type.is_empty() || content_type.eq_ignore_ascii_case("application/octet-stream") {
+        false
+    } else if content_type.eq_ignore_ascii_case("application/json") {
+        true
+    } else {
+        return closing(reply_text(
+            StatusCode::UNSUPPORTED_MEDIA_TYPE,
+            format!("unsupported Content-Type: {content_type}; expected application/octet-stream or application/json"),
+        ));
     };
 
     let content_length = request
@@ -468,11 +479,25 @@ async fn handle_batch(service: &Service, request: Request<Incoming>) -> Response
         };
     }
     let total = words.len() / kinds.len();
+    if !is_json && total == 1 && kinds.len() == 1 {
+        let (sender, answer) = oneshot::channel();
+        let req = batcher::Request {
+            payload: Payload::Single(words[0]),
+            deadline,
+            reply: Reply::Single(sender),
+        };
+        if service.queue.send(Command::Run(req)).is_err() {
+            return reply_text(StatusCode::SERVICE_UNAVAILABLE, "worker stopped");
+        }
+        return match await_answer(service, answer, deadline).await {
+            Ok(bits) => reply_bytes(StatusCode::OK, CT_OCTET, Bytes::copy_from_slice(&bits.to_le_bytes())),
+            Err(resp) => resp,
+        };
+    }
     let answers = if total <= service.max_batch {
         let (sender, answer) = oneshot::channel();
-        let all = 0..words.len();
         let req = batcher::Request {
-            payload: Payload::Batch(Rows::new(Arc::new(words), all)),
+            payload: Payload::Owned(words),
             deadline,
             reply: Reply::Batch(sender),
         };
@@ -512,7 +537,7 @@ async fn handle_batch(service: &Service, request: Request<Incoming>) -> Response
                 Err(resp) => return resp,
             }
         }
-        combined
+        BatchAnswer::Owned(combined)
     };
 
     if is_json {
@@ -521,7 +546,7 @@ async fn handle_batch(service: &Service, request: Request<Incoming>) -> Response
             Err(msg) => reply_text(StatusCode::INTERNAL_SERVER_ERROR, msg),
         }
     } else {
-        reply_bytes(StatusCode::OK, "application/octet-stream", le_body(answers))
+        reply_bytes(StatusCode::OK, CT_OCTET, le_body(answers))
     }
 }
 
@@ -617,7 +642,7 @@ fn handle_metrics(service: &Service) -> Response<Full<Bytes>> {
     );
     reply_bytes(
         StatusCode::OK,
-        "text/plain; version=0.0.4; charset=utf-8",
+        CT_METRICS,
         Bytes::from(text),
     )
 }
@@ -1006,6 +1031,6 @@ mod tests {
         let mut short = WordBody::default();
         short.push(&bytes[..7]);
         assert_eq!((short.byte_len(), short.words.len()), (7, 1));
-        assert_eq!(le_body(words).as_ref(), bytes.as_slice());
+        assert_eq!(le_body(BatchAnswer::Owned(words)).as_ref(), bytes.as_slice());
     }
 }

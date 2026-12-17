@@ -18,7 +18,23 @@ pub enum BatchError {
 
 pub enum Payload {
     Single(u32),
+    Owned(Vec<u32>),
     Batch(Rows),
+}
+
+pub enum BatchAnswer {
+    Owned(Vec<u32>),
+    Slice(Rows),
+}
+
+impl std::ops::Deref for BatchAnswer {
+    type Target = [u32];
+    fn deref(&self) -> &[u32] {
+        match self {
+            Self::Owned(v) => v,
+            Self::Slice(r) => r,
+        }
+    }
 }
 
 /// Some rows of one request body. A long request is queued in parts that all
@@ -43,7 +59,7 @@ impl std::ops::Deref for Rows {
 
 pub enum Reply {
     Single(oneshot::Sender<std::result::Result<u32, BatchError>>),
-    Batch(oneshot::Sender<std::result::Result<Vec<u32>, BatchError>>),
+    Batch(oneshot::Sender<std::result::Result<BatchAnswer, BatchError>>),
 }
 
 impl Reply {
@@ -76,6 +92,7 @@ impl Request {
     fn len(&self, fields: usize) -> usize {
         match &self.payload {
             Payload::Single(_) => 1,
+            Payload::Owned(v) => v.len() / fields,
             Payload::Batch(v) => v.len() / fields,
         }
     }
@@ -355,29 +372,40 @@ impl Pending {
         self.reply(result, metrics, fields);
     }
 
-    fn reply(self, result: Result<Vec<u32>>, metrics: &Metrics, fields: usize) {
+    fn reply(mut self, result: Result<Vec<u32>>, metrics: &Metrics, fields: usize) {
         match result {
-            Ok(mut answers) => {
+            Ok(answers) => {
                 metrics.batches.fetch_add(1, Ordering::Relaxed);
                 metrics.requests.fetch_add(self.rows as u64, Ordering::Relaxed);
                 metrics.batch_ns_total.fetch_add(self.started.elapsed().as_nanos() as u64, Ordering::Relaxed);
                 metrics.record_largest(self.rows);
-                let mut offset = 0;
-                for req in self.requests {
-                    let len = req.len(fields);
+                if self.requests.len() == 1 {
+                    let req = self.requests.pop().unwrap();
                     match req.reply {
-                        Reply::Single(tx) => { let _ = tx.send(Ok(answers[offset])); }
-                        Reply::Batch(tx) => {
-                            // A request that is the whole batch takes the answers as they are.
-                            let part = if len == answers.len() {
-                                std::mem::take(&mut answers)
-                            } else {
-                                answers[offset..offset + len].to_vec()
-                            };
-                            let _ = tx.send(Ok(part));
+                        Reply::Single(tx) => { let _ = tx.send(Ok(answers[0])); }
+                        Reply::Batch(tx) => { let _ = tx.send(Ok(BatchAnswer::Owned(answers))); }
+                    }
+                    return;
+                }
+                if self.requests.iter().any(|r| matches!(r.reply, Reply::Batch(_))) {
+                    let shared = Arc::new(answers);
+                    let mut offset = 0;
+                    for req in self.requests {
+                        let len = req.len(fields);
+                        match req.reply {
+                            Reply::Single(tx) => { let _ = tx.send(Ok(shared[offset])); }
+                            Reply::Batch(tx) => {
+                                let _ = tx.send(Ok(BatchAnswer::Slice(Rows::new(shared.clone(), offset..offset + len))));
+                            }
+                        }
+                        offset += len;
+                    }
+                } else {
+                    for (offset, req) in self.requests.into_iter().enumerate() {
+                        if let Reply::Single(tx) = req.reply {
+                            let _ = tx.send(Ok(answers[offset]));
                         }
                     }
-                    offset += len;
                 }
             }
             Err(error) => {
@@ -390,11 +418,11 @@ impl Pending {
     }
 }
 
-fn admit(req: Request, max_batch: usize, fields: usize, now: Instant, metrics: &Metrics) -> Option<Request> {
+fn admit(req: Request, max_batch: usize, fields: usize, metrics: &Metrics) -> Option<Request> {
     if req.reply.is_closed() {
         return None;
     }
-    if req.deadline.is_some_and(|d| now >= d) {
+    if req.deadline.is_some_and(|d| Instant::now() >= d) {
         metrics.timed_out.fetch_add(1, Ordering::Relaxed);
         req.reply.send_err(BatchError::TimedOut);
         return None;
@@ -402,7 +430,7 @@ fn admit(req: Request, max_batch: usize, fields: usize, now: Instant, metrics: &
     let len = req.len(fields);
     if len == 0 {
         if let Reply::Batch(tx) = req.reply {
-            let _ = tx.send(Ok(Vec::new()));
+            let _ = tx.send(Ok(BatchAnswer::Owned(Vec::new())));
         }
         return None;
     }
@@ -436,10 +464,12 @@ pub fn start(
         if ready.send(Ok(())).is_err() {
             return;
         }
+        let wait = !max_wait.is_zero();
         let mut held = None;
         let mut pending: Option<Pending> = None;
         let mut slot = 0;
         let mut values = Vec::new();
+        let mut batch = Vec::new();
         loop {
             // Trả lô đang chạy trước khi ngủ, đổi bảng hoặc dừng.
             let next = held.take().or_else(|| queue.try_recv().ok());
@@ -462,15 +492,16 @@ pub fn start(
                 }
                 Some(Command::Shutdown) | None => break,
             };
-            let now = Instant::now();
-            let Some(first) = admit(first, max_batch, fields, now, &metrics) else { continue };
+            let Some(first) = admit(first, max_batch, fields, &metrics) else { continue };
             let mut rows = first.len(fields);
-            let mut batch = vec![first];
-            let wait_until = now + max_wait;
+            batch.clear();
+            batch.push(first);
+            let wait_until = (wait && pending.is_none()).then(|| Instant::now() + max_wait);
+            let mut waited = false;
             while rows < max_batch {
                 match queue.try_recv() {
                     Ok(Command::Run(req)) if req.len(fields) <= max_batch - rows => {
-                        if let Some(req) = admit(req, max_batch, fields, Instant::now(), &metrics) {
+                        if let Some(req) = admit(req, max_batch, fields, &metrics) {
                             rows += req.len(fields);
                             batch.push(req);
                         }
@@ -479,25 +510,37 @@ pub fn start(
                         held = Some(other);
                         break;
                     }
-                    Err(mpsc::error::TryRecvError::Empty) if pending.is_none() && Instant::now() < wait_until => {
-                        std::hint::spin_loop()
+                    Err(mpsc::error::TryRecvError::Empty)
+                        if wait_until.is_some_and(|until| Instant::now() < until) =>
+                    {
+                        waited = true;
+                        std::hint::spin_loop();
                     }
                     Err(_) => break,
                 }
             }
-            let now = Instant::now();
-            let active: Vec<_> = batch.into_iter()
-                .filter_map(|req| admit(req, max_batch, fields, now, &metrics))
-                .collect();
-            if active.is_empty() { continue; }
+            let active = if waited {
+                let mut kept = Vec::with_capacity(batch.len());
+                for req in batch.drain(..) {
+                    if let Some(req) = admit(req, max_batch, fields, &metrics) {
+                        kept.push(req);
+                    }
+                }
+                if kept.is_empty() { continue; }
+                kept
+            } else {
+                std::mem::take(&mut batch)
+            };
             // An array request alone in its batch is already in the engine's layout.
             let words: &[u32] = match active.as_slice() {
                 [Request { payload: Payload::Batch(rows), .. }] => rows,
+                [Request { payload: Payload::Owned(words), .. }] => words,
                 _ => {
                     values.clear();
                     for req in &active {
                         match &req.payload {
                             Payload::Single(v) => values.push(*v),
+                            Payload::Owned(vs) => values.extend_from_slice(vs),
                             Payload::Batch(vs) => values.extend_from_slice(vs),
                         }
                     }

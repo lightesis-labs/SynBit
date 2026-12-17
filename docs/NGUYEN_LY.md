@@ -172,4 +172,4 @@ Việc so từng bit giữa CPU, CUDA, Vulkan và Python là phần khó nhất 
 - Hệ điều hành vẫn có bộ giám sát giờ, cắt kernel chạy quá lâu.
 - Mỗi chương trình tối đa 256 thanh ghi (sau khi dùng lại; quá 64 thì lưu ở định dạng phiên bản 6, thanh ghi nhiều làm card chạy ít luồng cùng lúc hơn), 8 mảng và 16 số vô hướng.
 - Việc đơn giản trên mảng nhỏ: NumPy nhanh hơn.
-- Chế độ `cpu` mặc định là bộ thông dịch để đối chiếu, không nhanh. Máy có ISPC thì gọi từ Python sẽ chạy nhanh hơn nhiều với phần lớn chương trình các luồng độc lập ([chi tiết](TONG_QUAN_KY_THUAT.md#chạy-nhanh-trên-cpu-bằng-ispc)).
+- Máy có ISPC tự dịch chương trình đủ điều kiện ra mã máy khi chạy trên CPU từ Python, Go, Node, C, Rust, máy chủ hoặc chế độ tự chọn. Việc dưới 1.024 luồng vẫn chạy bằng bộ thông dịch ([chi tiết](TONG_QUAN_KY_THUAT.md#chạy-nhanh-trên-cpu-bằng-ispc)).

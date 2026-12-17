@@ -18,6 +18,13 @@ pub fn run<A: AsMut<[u32]>>(p: &Program, n: u32, scalars: &[u32], arrays: &mut [
 
 /// Like `run` with `out.len()` threads, writing their return values into `out`.
 pub fn run_into<A: AsMut<[u32]>>(p: &Program, scalars: &[u32], arrays: &mut [A], out: &mut [u32]) -> Result<()> {
+    run_measured(p, scalars, arrays, out, true).map(|_| ())
+}
+
+/// Exclude one-time compilation from the time auto uses to choose a backend.
+pub(crate) fn run_measured<A: AsMut<[u32]>>(
+    p: &Program, scalars: &[u32], arrays: &mut [A], out: &mut [u32], compile: bool,
+) -> Result<Duration> {
     verify(p)?;
     if scalars.len() != p.scalars.len() || arrays.len() != p.arrays.len() {
         return Err("wrong number of arguments".into());
@@ -26,17 +33,28 @@ pub fn run_into<A: AsMut<[u32]>>(p: &Program, scalars: &[u32], arrays: &mut [A],
     if arrays.iter().any(|a| a.len() > u32::MAX as usize) || out.len() > u32::MAX as usize {
         return Err("array exceeds u32 indexing".into());
     }
-    let workers = if independent(p) && default_floats() { workers()? } else { 1 };
+    let free = independent(p) && default_floats();
+    let workers = if free { workers()? } else { 1 };
     let n = out.len();
+    let kernel = if compile && free && !grouped(p) {
+        crate::ispc::kernel(p, &arrays, n)
+    } else {
+        None
+    };
+    let start = Instant::now();
+    if let Some(kernel) = kernel {
+        if attempt(p, &mut arrays, out, 0, |arrays, out| kernel.run(scalars, arrays, out, workers)) {
+            return Ok(start.elapsed());
+        }
+    }
     let mut done = 0;
     // Sequential blocks of doubling size until the run proves long. A group is
     // never split, so grouped programs start with a whole one.
     let mut block = if grouped(p) { GROUP as usize } else { 1 };
-    let began = Instant::now();
     while done < n {
-        if workers > 1 && began.elapsed() >= PROBE {
-            if parallel(p, scalars, &mut arrays, out, done, workers) {
-                return Ok(());
+        if workers > 1 && start.elapsed() >= PROBE {
+            if attempt(p, &mut arrays, out, done, |arrays, out| parallel(p, scalars, arrays, out, done, workers)) {
+                return Ok(start.elapsed());
             }
             // A thread faulted and everything it touched is restored: finishing
             // in order gives the same fault and the same partial data as ever.
@@ -47,7 +65,7 @@ pub fn run_into<A: AsMut<[u32]>>(p: &Program, scalars: &[u32], arrays: &mut [A],
         done = end;
         block = block.saturating_mul(2);
     }
-    Ok(())
+    Ok(start.elapsed())
 }
 
 /// `SYNBIT_CPU_THREADS` limits the workers (1 keeps every run on the calling
@@ -93,15 +111,13 @@ pub(crate) fn independent(p: &Program) -> bool {
     })
 }
 
-/// Run threads `done..out.len()` on `workers` threads. On any fault the written
-/// arrays and `out` are put back as they were and `false` is returned.
-fn parallel(
+/// Both parallel execution and ISPC can touch later elements before a fault.
+fn attempt(
     p: &Program,
-    scalars: &[u32],
     arrays: &mut [&mut [u32]],
     out: &mut [u32],
     done: usize,
-    workers: usize,
+    run: impl FnOnce(&mut [&mut [u32]], &mut [u32]) -> bool,
 ) -> bool {
     let n = out.len();
     let written = written_arrays(p);
@@ -113,6 +129,28 @@ fn parallel(
         .map(|(a, &w)| if w { a[touched(a)].to_vec() } else { vec![] })
         .collect();
     let saved_out = out[done..].to_vec();
+    if run(arrays, out) {
+        return true;
+    }
+    for ((a, before), &w) in arrays.iter_mut().zip(&saved).zip(&written) {
+        if w {
+            let range = touched(a);
+            a[range].copy_from_slice(before);
+        }
+    }
+    out[done..].copy_from_slice(&saved_out);
+    false
+}
+
+fn parallel(
+    p: &Program,
+    scalars: &[u32],
+    arrays: &mut [&mut [u32]],
+    out: &mut [u32],
+    done: usize,
+    workers: usize,
+) -> bool {
+    let n = out.len();
     let failed = AtomicBool::new(false);
     {
         let views: Vec<&[AtomicU32]> = arrays.iter_mut().map(|a| atomics(a)).collect();
@@ -139,27 +177,21 @@ fn parallel(
                 }
             }
         };
-        std::thread::scope(|scope| {
-            for _ in 1..workers.min(chunks) {
-                // Without a new thread the calling one takes over its chunks.
-                if std::thread::Builder::new().spawn_scoped(scope, work).is_err() {
-                    break;
-                }
+        run_workers(workers.min(chunks), work);
+    }
+    !failed.into_inner()
+}
+
+pub(crate) fn run_workers(workers: usize, work: impl Fn() + Sync) {
+    std::thread::scope(|scope| {
+        for _ in 1..workers {
+            // Without a new thread the calling one takes over its chunks.
+            if std::thread::Builder::new().spawn_scoped(scope, &work).is_err() {
+                break;
             }
-            work();
-        });
-    }
-    if !failed.into_inner() {
-        return true;
-    }
-    for ((a, before), &w) in arrays.iter_mut().zip(&saved).zip(&written) {
-        if w {
-            let range = touched(a);
-            a[range].copy_from_slice(before);
         }
-    }
-    out[done..].copy_from_slice(&saved_out);
-    false
+        work();
+    });
 }
 
 /// The same words seen as atomics, so workers may share them without a data race.

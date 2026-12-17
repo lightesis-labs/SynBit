@@ -21,13 +21,43 @@ pub enum Node {
 /// Bounds the recursion here and the nesting handed to drivers (SPIR-V allows 1023).
 const MAX_DEPTH: usize = 256;
 
-fn jump(word: u32) -> Option<(usize, usize)> {
+pub(crate) fn jump(word: u32) -> Option<(usize, usize)> {
     let (op, _, a, b) = unpack(word);
     matches!(op, 39 | 40).then(|| (op, a | (b << 8)))
 }
 
 /// The program must already be verified.
 pub fn structure(p: &Program) -> Option<Vec<Node>> {
+    build(p, &mut Plain)
+}
+
+/// ISPC also needs the original jump targets and identities for nested blocks.
+/// Both shapes use exactly the same rules for which jumps can be structured.
+pub(crate) trait Builder {
+    type Item;
+    fn op(pc: usize) -> Self::Item;
+    fn ret(pc: usize) -> Self::Item;
+    fn leave(pc: usize) -> Self::Item;
+    fn again(pc: usize) -> Self::Item;
+    fn repeat(&mut self, start: usize, end: usize, body: Vec<Self::Item>) -> Self::Item;
+    fn branch(&mut self, pc: usize, target: usize, join: usize, then: Vec<Self::Item>, other: Vec<Self::Item>) -> Self::Item;
+}
+
+struct Plain;
+
+impl Builder for Plain {
+    type Item = Node;
+    fn op(pc: usize) -> Node { Node::Op(pc) }
+    fn ret(pc: usize) -> Node { Node::Ret(pc) }
+    fn leave(pc: usize) -> Node { Node::Break(pc) }
+    fn again(pc: usize) -> Node { Node::Continue(pc) }
+    fn repeat(&mut self, _: usize, _: usize, body: Vec<Node>) -> Node { Node::Loop(body) }
+    fn branch(&mut self, pc: usize, _: usize, _: usize, then: Vec<Node>, other: Vec<Node>) -> Node {
+        Node::If { pc, then, other }
+    }
+}
+
+pub(crate) fn build<B: Builder>(p: &Program, builder: &mut B) -> Option<Vec<B::Item>> {
     // ends[h]: one past the last jump back to h, or 0 when h starts no loop.
     let mut ends = vec![0; p.code.len()];
     for (pc, &word) in p.code.iter().enumerate() {
@@ -37,25 +67,26 @@ pub fn structure(p: &Program) -> Option<Vec<Node>> {
             }
         }
     }
-    Walker { code: &p.code, ends }.region(0, p.code.len(), None, 0)
+    Walker { code: &p.code, ends, builder }.region(0, p.code.len(), None, 0)
 }
 
-struct Walker<'a> {
+struct Walker<'a, B> {
     code: &'a [u32],
     ends: Vec<usize>,
+    builder: &'a mut B,
 }
 
-impl Walker<'_> {
+impl<B: Builder> Walker<'_, B> {
     /// Nodes for `code[pc..end]`, where reaching `end` leaves the construct.
     /// `enclosing` is the (start, exit) of the innermost loop. Instructions
     /// after a return or jump cannot be reached and are dropped.
     fn region(
-        &self,
+        &mut self,
         mut pc: usize,
         end: usize,
         enclosing: Option<(usize, usize)>,
         depth: usize,
-    ) -> Option<Vec<Node>> {
+    ) -> Option<Vec<B::Item>> {
         if depth > MAX_DEPTH {
             return None;
         }
@@ -67,25 +98,25 @@ impl Walker<'_> {
                     return None;
                 }
                 let body = self.region(pc, loop_end, Some((pc, loop_end)), depth + 1)?;
-                nodes.push(Node::Loop(body));
+                nodes.push(self.builder.repeat(pc, loop_end, body));
                 pc = loop_end;
                 continue;
             }
             let op = unpack(self.code[pc]).0;
             if op == 41 {
-                nodes.push(Node::Ret(pc));
+                nodes.push(B::ret(pc));
                 return Some(nodes);
             }
             let Some((_, target)) = jump(self.code[pc]) else {
                 if op != 0 {
-                    nodes.push(Node::Op(pc));
+                    nodes.push(B::op(pc));
                 }
                 pc += 1;
                 continue;
             };
             let leaving = match enclosing {
-                Some((_, exit)) if target == exit => Some(Node::Break(pc)),
-                Some((start, _)) if target == start => Some(Node::Continue(pc)),
+                Some((_, exit)) if target == exit => Some(B::leave(pc)),
+                Some((start, _)) if target == start => Some(B::again(pc)),
                 _ => None,
             };
             if let Some(node) = leaving {
@@ -121,7 +152,7 @@ impl Walker<'_> {
                 Some(join) => self.region(target, join, enclosing, depth + 1)?,
                 None => vec![],
             };
-            nodes.push(Node::If { pc, then, other });
+            nodes.push(self.builder.branch(pc, target, join.unwrap_or(target), then, other));
             pc = join.unwrap_or(target);
         }
         Some(nodes)

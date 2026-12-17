@@ -29,6 +29,22 @@ Kết luận: không phải đối thủ trực tiếp. Hai bên trùng ở ý t
 
 Lưu ý khi trích số của Rul: các số đo do chính dự án công bố, phần đã đọc không ghi phần cứng hay lệnh chạy. Ví dụ "4,72 lần so với C" dùng bản C một lõi làm mốc, còn Rul chạy nhiều lõi và bỏ qua khối dữ liệu nhờ dữ liệu mẫu tăng dần.
 
+### Rul đạt tốc độ CPU bằng cách nào (xem thêm ngày 17/12/2026, bản 1.3.1)
+
+Đọc README, [trang phát hành](https://github.com/rul-lang/rul/releases) (bản mới nhất 1.3.1, ngày 15/12/2026) và [đặc tả](https://github.com/rul-lang/rul/blob/main/docs/rul_spec_v1.md) qua công cụ đọc trang (một phần là bản tóm tắt), **chưa đọc mã nguồn, chưa chạy**.
+
+- Dịch sẵn chương trình ra mã máy bằng bộ dịch tự viết một lượt (không LLVM, không dịch lúc chạy).
+- Nhân viết sẵn bằng lệnh AVX2 / NEON, gộp nhiều phép trên từng khối 1024 phần tử cho vừa bộ đệm L1; chia khối cho nhiều lõi.
+- README nói có bỏ qua khối dữ liệu theo giá trị nhỏ nhất/lớn nhất (đặc tả phần đã đọc không nhắc). Đặc tả dùng cả phép nhân-cộng gộp (FMA).
+- `rul autotune` thử ba cách chạy rồi chọn cách nhanh nhất.
+- Số công bố (10 triệu số f64, bản C một lõi 7,32 ms): một lõi 1,24 lần, nhiều lõi 2,29 lần, thêm bỏ khối 4,72 lần. Không ghi phần cứng, cờ dịch hay lệnh chạy.
+
+Điều rút ra cho SynBit
+
+1. Đã mở đường dịch ra mã máy bằng ISPC cho Go, Node, máy chủ và phía CPU của chế độ tự chọn. [Số đo](../results/ispc_vs_rust.md) tách riêng lần dịch đầu và các lần chạy lại.
+2. Ý xử lý theo khối của Rul có thể áp cho bộ thông dịch (cho máy không có ISPC và chương trình ISPC không nhận).
+3. Tự viết assembly ít đáng: ISPC đã tự dùng lệnh đảo byte; chỗ chậm còn lại so với viết tay nằm ở cách xử lý làn đã dừng (`experiments/cpu_native/README.md`).
+
 ## Tính năng sửa lỗi bit có ích ở đâu (lịch sử, cơ chế đã bỏ)
 
 Đo ngày 2026-12-13, trước khi bỏ cơ chế ảnh. Khi lật bit giả lập, Synbit phục hồi phần lớn lỗi nhẹ và không lần nào chạy chương trình sai ([số liệu](../results/bitflip_notes.md)). RAM, ổ đĩa và mạng đã có cơ chế sửa lỗi riêng, nên ở đó tính năng này ít giá trị. Nơi đáng thử là kênh hình ảnh: in ra giấy rồi chụp lại. Trên ảnh chụp giả lập, Synbit đọc được ở cỡ ô nhỏ ngang hoặc hơn mã QR khi đọc bằng OpenCV, nhưng chưa có ảnh chụp thật ([kết quả](../results/photo_test.md)).
